@@ -17,7 +17,10 @@ const LOWER_HALF = "7.38,24.62 10.95,28.2 21.05,28.2 28.2,21.05 28.2,10.95 24.62
 
 type Props = { size?: number; className?: string };
 
-/** Decorative: the word "Foundry" always sits next to it, so it is hidden from screen readers. */
+/**
+ * Decorative, so hidden from screen readers. In the nav the word "Foundry" sits next to the mark. In the hero the
+ * h1 "Foundry" is screen-reader only, so the mark itself is hidden from screen readers.
+ */
 export default function Logo({ size = 32, className }: Props) {
   return (
     <svg
