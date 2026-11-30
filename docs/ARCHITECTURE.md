@@ -113,13 +113,13 @@ The route aborts an `AbortController` when the visitor disconnects. The signal r
 
 ## Deliberately not done
 
-These are choices, not gaps. They match Anthropic's advice to use the simplest design, cap every loop and check against real results ("Building effective agents", Dec 2024). Do not add them without a decision from Alex.
+These are choices, not gaps. They match Anthropic's advice to use the simplest design, cap every loop and check against real results ([Building effective agents](https://www.anthropic.com/engineering/building-effective-agents), Dec 2024). Do not add them without a decision from Alex.
 
-- **No loop until pass.** A run gets at most `MAX_ROUNDS` (2) rounds: the first attempt and one send-back. If round 2 also fails, the run finishes as "not approved". More rounds would push a run past the `MAX_RUN_COST_USD` ($0.60) cap and the monthly spend limit, and make the visitor wait longer. Round 2 is also skipped once a run has used `ROUND_TIME_BUDGET_MS` (100 s). Both are in `lib/pipeline/config.ts`.
+- **No loop until pass.** A run gets at most `MAX_ROUNDS` (2) rounds: the first attempt and one send-back. If round 2 also fails, the run finishes as "not approved": `release` still runs and the run ends with `approved: false`, but no `files` event is sent, so the visitor gets no app. More rounds would push a run past the `MAX_RUN_COST_USD` ($0.60) cap and the Anthropic console spend limit that `CLAUDE.md` says to keep in place, and make the visitor wait longer. Round 2 is also skipped once a run has used `ROUND_TIME_BUDGET_MS` (100 s). Both values are in `lib/pipeline/config.ts`.
 - **No self-improvement.** `lib/eval/results.json` is an append-only record of real runs, written by `scripts/run-eval.ts`. Nothing in `lib/pipeline` reads it, so prompts change only when a person edits `lib/pipeline/prompts.ts`. Tuning prompts to eval results would also strain the honesty rules in `CLAUDE.md` (no "success rate" or "reliable" claims from a few runs).
-- **No model opinion as the pass/fail gate.** The gate is real results: the unit tests and the headless-browser test run in the sandbox. A failing real test or browser run overrides an LLM saying PASS (`flowsPass` in `lib/pipeline/index.ts`). The validator reads those results; it does not replace them.
+- **Real results gate the Validator; a model still gives the final verdict.** A failing unit test or browser run fails the round even if the Browser Tester says PASS (`flowsPass` in `lib/pipeline/index.ts`), and only then does the Validator run. The Validator reads the real results and answers APPROVE or REVISE, and its answer sets `approved`. So real results are necessary, not sufficient. A test run that could not happen, or a browser that could not start, does not block the run. Do not let a model's opinion override a failing real result.
 - **No typecheck or lint of the generated app.** It is plain JavaScript bundled into one HTML file, checked by its own unit tests and the browser test.
-- **No human review of the apps.** See the honesty rules in `CLAUDE.md`.
+- **No human review of the apps.** Nobody reads a finished app before the visitor sees it, which is why `CLAUDE.md` forbids the words "reviewed", "success rate" and "reliable". Do not add or promise a review step without a decision from Alex.
 
 ## Reference notes (moved from CLAUDE.md)
 
