@@ -111,6 +111,16 @@ The route aborts an `AbortController` when the visitor disconnects. The signal r
 - Every mode is labelled on the page. Simulated text is never shown as model output (`MODE_COPY` in `Stage.tsx`, `runSummary` in `lib/summary.ts`).
 - `lib/reality.ts` and the project copy in `lib/profile.ts` must keep the caveats listed in `CLAUDE.md`.
 
+## Deliberately not done
+
+These are choices, not gaps. They match Anthropic's advice to use the simplest design, cap every loop and check against real results ("Building effective agents", Dec 2024). Do not add them without a decision from Alex.
+
+- **No loop until pass.** A run gets at most `MAX_ROUNDS` (2) rounds: the first attempt and one send-back. If round 2 also fails, the run finishes as "not approved". More rounds would push a run past the `MAX_RUN_COST_USD` ($0.60) cap and the monthly spend limit, and make the visitor wait longer. Round 2 is also skipped once a run has used `ROUND_TIME_BUDGET_MS` (100 s). Both are in `lib/pipeline/config.ts`.
+- **No self-improvement.** `lib/eval/results.json` is an append-only record of real runs, written by `scripts/run-eval.ts`. Nothing in `lib/pipeline` reads it, so prompts change only when a person edits `lib/pipeline/prompts.ts`. Tuning prompts to eval results would also strain the honesty rules in `CLAUDE.md` (no "success rate" or "reliable" claims from a few runs).
+- **No model opinion as the pass/fail gate.** The gate is real results: the unit tests and the headless-browser test run in the sandbox. A failing real test or browser run overrides an LLM saying PASS (`flowsPass` in `lib/pipeline/index.ts`). The validator reads those results; it does not replace them.
+- **No typecheck or lint of the generated app.** It is plain JavaScript bundled into one HTML file, checked by its own unit tests and the browser test.
+- **No human review of the apps.** See the honesty rules in `CLAUDE.md`.
+
 ## Reference notes (moved from CLAUDE.md)
 
 Facts about specific files that the layer map and the run walkthrough above do not hold.
