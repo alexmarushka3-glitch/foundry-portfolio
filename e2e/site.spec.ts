@@ -84,11 +84,20 @@ test("the scope lines open and close from the keyboard, show a focus ring, and o
   if (!animates) return; // this browser opens the line instantly, which is the intended fallback
   const style = (prop: "transitionDuration" | "transitionProperty") =>
     item.evaluate((el, p) => getComputedStyle(el, "::details-content")[p], prop);
+  // These reads retry for up to 5 s. The check failed once against the live site right after a deploy
+  // and could not be reproduced afterwards (cause not found: it may have been the previous deploy's
+  // CSS still being served). A wrong style still fails, after the poll timeout.
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  expect(await style("transitionDuration")).not.toBe("0s");
-  expect(await style("transitionProperty")).toContain("height");
+  await expect
+    .poll(() => style("transitionDuration"), { message: "transition duration with motion allowed" })
+    .not.toBe("0s");
+  await expect
+    .poll(() => style("transitionProperty"), { message: "transition property with motion allowed" })
+    .toContain("height");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  expect(await style("transitionDuration")).toBe("0s");
+  await expect
+    .poll(() => style("transitionDuration"), { message: "transition duration with reduced motion" })
+    .toBe("0s");
 });
 
 test("a scope line opens and closes smoothly, with no snap when the animation ends", async ({
