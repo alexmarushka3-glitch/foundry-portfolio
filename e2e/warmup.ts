@@ -22,7 +22,7 @@ const ROUTES: { path: string; headers?: Record<string, string> }[] = [
   // the catch-all route that answers ids that could never be a link ("short", an extra path part, none at all)
   { path: "/a/short" },
   { path: `/a/${HOSTED_ID}/other` },
-  { path: "/a/" },
+  { path: "/a" }, // no id at all; "/a/" would only redirect here, and a redirect compiles nothing
 ];
 
 const PER_ROUTE_MS = 60_000;
