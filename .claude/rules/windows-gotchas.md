@@ -13,4 +13,4 @@ Tips learned the hard way in this repo. Short on purpose.
 - Campus Wi-Fi (eduroam) blocks device-to-device traffic: a phone cannot reach this PC by its Wi-Fi address. Use a `cloudflared` quick tunnel.
 - Testing hosted links locally needs Redis: use a throwaway fake Upstash REST server and `KV_REST_API_URL`/`KV_REST_API_TOKEN` pointed at it, with `FOUNDRY_LIVE=off next start`. Stop the server, fake DB and tunnel when done.
 - Subagents (code-reviewer) are read-only with no git: put diffs in a file in the scratchpad for them.
-- Diffs for code-reviewer: in Windows PowerShell 5.1 a `>` redirect writes UTF-16 and breaks the diff, so use `git diff --output=<file>`.
+- Diffs for code-reviewer: a PowerShell `>` redirect is not plain UTF-8. Windows PowerShell 5.1 writes UTF-16 by default; the PowerShell tool here wrote UTF-8 with a BOM (tested Nov 30, 2026). Either can confuse code-reviewer, so use `git diff --output=<file>`, which writes plain UTF-8.
