@@ -13,3 +13,4 @@ Tips learned the hard way in this repo. Short on purpose.
 - Campus Wi-Fi (eduroam) blocks device-to-device traffic: a phone cannot reach this PC by its Wi-Fi address. Use a `cloudflared` quick tunnel.
 - Testing hosted links locally needs Redis: use a throwaway fake Upstash REST server and `KV_REST_API_URL`/`KV_REST_API_TOKEN` pointed at it, with `FOUNDRY_LIVE=off next start`. Stop the server, fake DB and tunnel when done.
 - Subagents (code-reviewer) are read-only with no git: put diffs in a file in the scratchpad for them.
+- Diffs for code-reviewer: a PowerShell `>` redirect writes UTF-16 and breaks the diff, so use `git diff --output=<file>`. The Bash tool strips backslashes, so write the scratchpad path with forward slashes.
