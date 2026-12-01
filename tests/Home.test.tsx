@@ -42,6 +42,25 @@ describe("Home page", () => {
     expect(marks.length).toBeGreaterThanOrEqual(2);
   });
 
+  it("builds the hero from three direct children: the logo lockup with the only h1, the tagline, and the side column", () => {
+    const { container } = render(<Home />);
+    const hero = container.querySelector("section.hero")!;
+    expect([...hero.children].map((c) => c.className)).toEqual([
+      "lockup",
+      "hero-tagline",
+      "hero-side",
+    ]);
+    expect(hero.querySelectorAll("h1").length).toBe(1);
+    expect(container.querySelectorAll("h1").length).toBe(1);
+    expect(hero.querySelector(":scope > .lockup > .hero-mark")).toBeTruthy();
+    expect(hero.querySelector(":scope > .lockup > h1")).toBeTruthy();
+    expect(hero.querySelector(".hero-main")).toBeNull();
+    const side = hero.querySelector(":scope > .hero-side")!;
+    expect(side.querySelector(".hero-lede")).toBeTruthy();
+    expect(side.querySelector(".hero-actions")).toBeTruthy();
+    expect(side.querySelector(".byline")).toBeTruthy();
+  });
+
   it("names the site in the nav and links the sections in page order, with no projects or made-up dashboard on the home page", () => {
     render(<Home />);
     const nav = within(screen.getByRole("navigation", { name: "Sections" }));

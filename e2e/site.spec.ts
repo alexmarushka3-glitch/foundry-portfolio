@@ -79,6 +79,38 @@ test("on a phone the hero stacks: the logo above the title, nothing wider than t
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
+for (const width of [641, 700, 768, 900, 1000]) {
+  test(`at ${width}px the hero keeps the logo beside the title, with no sideways scroll`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
+    const [mark, title, lede, actions] = await Promise.all([
+      box(".hero .hero-mark"),
+      box(".hero-tagline"),
+      box(".hero-lede"),
+      box(".hero-actions"),
+    ]);
+    // side by side: the logo ends before the title starts and they overlap vertically
+    expect(mark.x + mark.width).toBeLessThanOrEqual(title.x);
+    expect(mark.y).toBeLessThan(title.y + title.height);
+    expect(title.y).toBeLessThan(mark.y + mark.height);
+    // the description and buttons sit under the title, at its left edge, inside the screen
+    expect(lede.y).toBeGreaterThanOrEqual(title.y + title.height);
+    expect(Math.abs(lede.x - title.x)).toBeLessThan(2);
+    expect(actions.y).toBeGreaterThanOrEqual(lede.y + lede.height);
+    for (const b of [mark, title, lede, actions]) {
+      expect(b.x).toBeGreaterThanOrEqual(0);
+      expect(b.x + b.width).toBeLessThanOrEqual(width);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+  });
+}
+
 test("the closing band ends the page with the demo and resume links, above the footer", async ({
   page,
 }) => {
