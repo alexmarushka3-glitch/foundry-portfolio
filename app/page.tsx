@@ -1,13 +1,6 @@
-import ContactLinks from "@/components/ContactLinks";
 import DemoLink from "@/components/DemoLink";
 import { FactsStrip, Statement, Steps } from "@/components/home/Intro";
-import {
-  AboutSection,
-  ClosingBand,
-  ProjectSection,
-  ScopeSection,
-  SiteFooter,
-} from "@/components/home/Lower";
+import { AboutSection, ProjectSection, ScopeSection, SiteFooter } from "@/components/home/Lower";
 import Logo from "@/components/Logo";
 import Stage from "@/components/Stage";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -42,13 +35,11 @@ export default function Home() {
 
       <main id="top">
         <section className="hero">
-          <div className="hero-main">
-            <div className="lockup">
-              <Logo className="hero-mark" />
-              <h1 className="sr-only">{profile.headline}</h1>
-            </div>
-            <p className="hero-tagline">{profile.tagline}</p>
+          <div className="lockup">
+            <Logo className="hero-mark" />
+            <h1 className="sr-only">{profile.headline}</h1>
           </div>
+          <p className="hero-tagline">{profile.tagline}</p>
           <div className="hero-side">
             <p className="hero-lede">{profile.intro}</p>
             <div className="hero-actions">
@@ -57,10 +48,6 @@ export default function Home() {
                 Scope and limits
               </a>
             </div>
-            <p className="byline">
-              {profile.name}, Business Economics student at the University of Chicago, class of
-              2029. Recruiting for consulting and tech roles. <ContactLinks label="Email" />
-            </p>
           </div>
         </section>
 
@@ -74,7 +61,6 @@ export default function Home() {
         <ProjectSection />
         <ScopeSection />
         <AboutSection />
-        <ClosingBand />
       </main>
 
       <SiteFooter />

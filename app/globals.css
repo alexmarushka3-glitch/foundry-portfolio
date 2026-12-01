@@ -351,13 +351,19 @@ main,
 }
 
 /* ---------- hero ---------- */
+/* The logo sits at the left edge of the page's content and the title spreads across beside it (two lines on a
+   wide screen, three on a tablet), with some room left on the right. The description and the buttons go under the title and start at its left edge.
+   Below 640px the logo stacks above the title. */
 .hero {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  align-items: end;
-  column-gap: clamp(32px, 6vw, 80px);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: clamp(20px, 3vw, 32px);
   row-gap: 28px;
   padding: 80px 0 56px;
+}
+.hero-side {
+  grid-column: 2;
 }
 /* a soft warm and cool glow behind the top of the page, edge to edge, fading out downwards.
    It is sized to the body (the hero itself is not positioned), so it can never be wider than the page. */
@@ -382,20 +388,18 @@ main,
 }
 .hero-mark {
   flex: none;
-  width: 48px;
+  width: clamp(64px, 8vw, 88px);
   height: auto;
 }
 .hero-tagline {
-  margin: 24px 0 0;
-  max-width: 24ch;
+  margin: 0;
+  /* 38ch depends on the font, so the room on the right is reserved outright */
+  max-width: min(38ch, 100% - 40px);
   font-size: clamp(2rem, 3.7vw, 3rem);
   font-weight: 550;
   line-height: 1.06;
   letter-spacing: -0.03em;
   text-wrap: balance;
-}
-.hero-side {
-  padding-bottom: 6px;
 }
 .hero-lede {
   margin: 0;
@@ -410,20 +414,6 @@ main,
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 24px;
-}
-.byline {
-  margin: 20px 0 0;
-  color: var(--muted);
-  font-size: 0.95rem;
-  max-width: 30rem;
-}
-.byline a {
-  display: inline-block;
-  padding: 10px 2px;
-  margin-block: -10px;
-  color: var(--ink);
-  font-weight: 500;
-  margin-left: 2px;
 }
 
 /* what a live run includes: one quiet row under the hero */
@@ -536,7 +526,6 @@ html[data-theme="dark"] .step-card {
 }
 @media (max-width: 900px) {
   .hero {
-    grid-template-columns: minmax(0, 1fr);
     padding: 44px 0 36px;
   }
   .statement {
@@ -545,6 +534,18 @@ html[data-theme="dark"] .step-card {
   .steps {
     grid-template-columns: minmax(0, 1fr);
     gap: 32px;
+  }
+}
+@media (max-width: 640px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 24px;
+  }
+  .hero-side {
+    grid-column: auto;
+  }
+  .hero-tagline {
+    max-width: 100%;
   }
 }
 @media (max-width: 760px) {
@@ -621,8 +622,7 @@ html[data-theme="dark"] .step-card {
 .hero .lockup,
 .hero-tagline,
 .hero-lede,
-.hero-actions,
-.hero .byline {
+.hero-actions {
   animation: rise 520ms var(--ease-out) both;
 }
 .hero-tagline {
@@ -633,9 +633,6 @@ html[data-theme="dark"] .step-card {
 }
 .hero-actions {
   animation-delay: 210ms;
-}
-.hero .byline {
-  animation-delay: 280ms;
 }
 @keyframes rise {
   from {
@@ -1789,13 +1786,12 @@ html[data-theme="dark"] .stage {
   font-size: 1.1rem;
 }
 
-/* The project in short: the heading on the left, the case rows on the right; stacked below 860px. */
+/* The project in short and About: the heading on top, the content underneath it. */
 .project-head,
 .about-section {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
-  gap: 24px 56px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
 }
 .project-head {
   margin-bottom: 48px;
@@ -1806,6 +1802,8 @@ html[data-theme="dark"] .stage {
 .case {
   margin: 0;
   display: grid;
+  /* the 9rem term column and its 24px gap, then answers as wide as the About text and no wider */
+  max-width: calc(9rem + 24px + var(--measure));
 }
 .case > div {
   display: grid;
@@ -1823,13 +1821,8 @@ html[data-theme="dark"] .stage {
 }
 .case-sub {
   margin: 56px 0 0;
-  font-size: 1.15rem;
-}
-@media (max-width: 860px) {
-  .project-head,
-  .about-section {
-    grid-template-columns: 1fr;
-  }
+  /* larger than before (1.15rem), but always under the section heading, which is 1.5rem up to 800px wide */
+  font-size: clamp(1.25rem, 2.4vw, 1.5rem);
 }
 @media (max-width: 640px) {
   .case > div {
@@ -1854,53 +1847,6 @@ html[data-theme="dark"] .stage {
   display: inline-block;
   padding: 10px 2px;
   margin: -10px 12px -10px 0;
-}
-
-/* the closing band: a dark panel that ends the page, like the demo window */
-.closing {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px 40px;
-  margin-top: 96px;
-  padding: clamp(28px, 5vw, 56px);
-  border-radius: 20px;
-  background: radial-gradient(circle at 100% 0, rgb(240 162 58 / 0.16), transparent 55%),
-    var(--iron);
-  color: var(--on-iron);
-}
-.closing :focus-visible {
-  outline-color: var(--amber); /* verdigris is too dark on iron (same fix as .stage) */
-}
-.closing h2 {
-  font-size: clamp(1.5rem, 3vw, 2rem);
-}
-.closing p {
-  max-width: 44ch;
-  margin: 10px 0 0;
-  color: var(--on-iron-muted);
-}
-.closing-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-.btn-on-iron {
-  color: var(--on-iron);
-  background: transparent;
-  border-color: var(--field-line);
-}
-@media (hover: hover) and (pointer: fine) {
-  .btn-on-iron:hover {
-    border-color: var(--on-iron);
-  }
-}
-@media (max-width: 560px) {
-  .closing-actions,
-  .closing-actions .btn {
-    width: 100%;
-  }
 }
 
 .footer {
@@ -2037,7 +1983,6 @@ html[data-theme="dark"] .stage {
   .hero-tagline,
   .hero-lede,
   .hero-actions,
-  .hero .byline,
   .summary,
   .node.done .node-mark path {
     animation: none;

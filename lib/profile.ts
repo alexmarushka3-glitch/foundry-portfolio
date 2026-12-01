@@ -41,16 +41,10 @@ export const profile = {
       text: "Real tests can fail the build and send it back. A Validator agent checks it against the story and the tests, and Release writes it up.",
     },
   ] satisfies { title: string; agents: AgentName[]; text: string }[],
-  /** The closing band at the bottom of the page. It makes no claim: it only points at the demo and says the page names the mode. */
-  closing: {
-    title: "Try it yourself",
-    text: "Pick a recorded example or describe your own idea. The page always says whether a live run, a replay or a simulation ran.",
-  },
   /** The one-line version, used for the page description in search results and link previews. */
-  title: "Student at the University of Chicago",
   pitch:
     "Describe a small web app and eight AI agents build it, test it in a real browser, and hand it to you as one file.",
-  /** The resume PDF in public/. The nav, the closing band and the contact links all point here. */
+  /** The resume PDF in public/. The nav and the contact links point here. */
   resume: RESUME,
   email: "alex.marushka3@gmail.com",
   links: [
@@ -65,9 +59,8 @@ export const profile = {
     note: "The Figma file holds the icons, the diagram and the share picture.",
   },
   about: [
-    "I'm a Business Economics student at the University of Chicago. I built Foundry with Claude Code to see how much of a software job a team of AI agents can do on its own, and how to check their work.",
+    "I'm Alex Marushka, a Business Economics student at the University of Chicago, class of 2029. I built Foundry with Claude Code to see how much of a software job a team of AI agents can do on its own, and how to check their work.",
     "The web apps are small on purpose: one page, no accounts, no internet. That keeps them safe to run and quick to build.",
-    "I'm recruiting for consulting and tech roles.",
   ],
   /**
    * "The project in short": the case study for recruiters who skim. The numbers come from the three recordings in

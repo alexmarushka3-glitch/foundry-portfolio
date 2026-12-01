@@ -24,26 +24,149 @@ test("home page loads with the main sections and no browser errors", async ({ pa
   expect(errors).toEqual([]);
 });
 
-test("the closing band ends the page with the demo and resume links, above the footer", async ({
+test("the hero puts a large logo at the far left with the title spread across beside it and the description under the title; the project and about text sit under their headings", async ({
+  page,
+}) => {
+  // reduced motion: the hero's rise animation would move the boxes while they are measured
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready); // measure with the web font in, never mid-swap
+  const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
+
+  const [mark, title, lede, actions] = await Promise.all([
+    box(".hero .hero-mark"),
+    box(".hero-tagline"),
+    box(".hero-lede"),
+    box(".hero-actions"),
+  ]);
+  expect(mark.width).toBeGreaterThanOrEqual(80);
+  expect(mark.x + mark.width).toBeLessThanOrEqual(title.x);
+  // the logo starts at the left edge of the page's content (the same edge as the facts row under the hero)
+  const content = await box(".facts");
+  expect(Math.abs(mark.x - content.x)).toBeLessThan(2);
+  // The title spreads across most of the page, in at most two lines, and leaves some room on the right.
+  // Its box may never come within 40px of the right edge, whatever the font: the CSS reserves that room
+  // (with the fallback font the box once reached the edge, in a full run on Dec 1, 2026).
+  const contentRight = content.x + content.width;
+  expect(title.x + title.width).toBeLessThanOrEqual(contentRight - 40);
+  // and the words themselves spread across most of the page
+  const words = await page.locator(".hero-tagline").evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const r = range.getBoundingClientRect();
+    return { width: r.width, right: r.right };
+  });
+  expect(words.width).toBeGreaterThan(content.width * 0.6);
+  expect(words.right).toBeLessThanOrEqual(contentRight - 40);
+  const titleLines = await page
+    .locator(".hero-tagline")
+    .evaluate((el) =>
+      Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)),
+    );
+  expect(titleLines).toBeLessThanOrEqual(2);
+  // the hero no longer carries the byline and its contact links
+  await expect(page.locator(".hero .byline")).toHaveCount(0);
+  // the description and the buttons are under the title and start at its left edge (not centered)
+  expect(lede.y).toBeGreaterThanOrEqual(title.y + title.height);
+  expect(Math.abs(lede.x - title.x)).toBeLessThan(2);
+  expect(actions.y).toBeGreaterThanOrEqual(lede.y + lede.height);
+  expect(Math.abs(actions.x - title.x)).toBeLessThan(2);
+
+  const [projectTitle, rows] = await Promise.all([box("#project-title"), box("#project .case")]);
+  expect(rows.y).toBeGreaterThanOrEqual(projectTitle.y + projectTitle.height);
+  expect(Math.abs(rows.x - projectTitle.x)).toBeLessThan(2);
+  // the rows do not run the full width of the page: each answer is as wide as the About text, no wider
+  const [answer, aboutText] = await Promise.all([box("#project .case dd"), box("#about .about")]);
+  expect(answer.width).toBeLessThanOrEqual(aboutText.width + 2);
+  expect(rows.x + rows.width).toBeLessThan(contentRight - 200);
+
+  const [aboutTitle, about] = await Promise.all([box("#about-title"), box("#about .about")]);
+  expect(about.y).toBeGreaterThanOrEqual(aboutTitle.y + aboutTitle.height);
+  expect(Math.abs(about.x - aboutTitle.x)).toBeLessThan(2);
+
+  const decisions = page.getByRole("heading", { level: 3, name: "Decisions that mattered" });
+  expect(await decisions.evaluate((el) => getComputedStyle(el).fontSize)).toBe("24px");
+});
+
+test("on a phone the hero stacks: the logo above the title, nothing wider than the screen", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready); // measure with the web font in, never mid-swap
+  const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
+  const [mark, title, lede] = await Promise.all([
+    box(".hero .hero-mark"),
+    box(".hero-tagline"),
+    box(".hero-lede"),
+  ]);
+  expect(mark.y + mark.height).toBeLessThanOrEqual(title.y);
+  expect(lede.y).toBeGreaterThanOrEqual(title.y + title.height);
+  for (const b of [mark, title, lede]) expect(b.x + b.width).toBeLessThanOrEqual(390);
+  // the "Decisions that mattered" sub-heading stays smaller than its section heading
+  const size = (name: string, level: number) =>
+    page
+      .getByRole("heading", { level, name })
+      .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(await size("Decisions that mattered", 3)).toBeLessThan(
+    await size("The project in short", 2),
+  );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+for (const width of [641, 700, 768, 900, 1000]) {
+  test(`at ${width}px the hero keeps the logo beside the title, with no sideways scroll`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready); // measure with the web font in, never mid-swap
+    const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
+    const [mark, title, lede, actions] = await Promise.all([
+      box(".hero .hero-mark"),
+      box(".hero-tagline"),
+      box(".hero-lede"),
+      box(".hero-actions"),
+    ]);
+    // side by side: the logo ends before the title starts and they overlap vertically
+    expect(mark.x + mark.width).toBeLessThanOrEqual(title.x);
+    expect(mark.y).toBeLessThan(title.y + title.height);
+    expect(title.y).toBeLessThan(mark.y + mark.height);
+    // the description and buttons sit under the title, at its left edge, inside the screen
+    expect(lede.y).toBeGreaterThanOrEqual(title.y + title.height);
+    expect(Math.abs(lede.x - title.x)).toBeLessThan(2);
+    expect(actions.y).toBeGreaterThanOrEqual(lede.y + lede.height);
+    for (const b of [mark, title, lede, actions]) {
+      expect(b.x).toBeGreaterThanOrEqual(0);
+      expect(b.x + b.width).toBeLessThanOrEqual(width);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+  });
+}
+
+// The closing band ("Try it yourself") was removed on Dec 1, 2026 at Alex's request.
+test("the page ends with About and its contact links, then the footer, with no closing band", async ({
   page,
 }) => {
   await page.goto("/");
-  const band = page.locator("section.closing");
-  await band.scrollIntoViewIfNeeded();
-  await expect(band.getByRole("heading", { level: 2, name: "Try it yourself" })).toBeVisible();
-  await expect(band.getByRole("link", { name: "Build a web app" })).toHaveAttribute(
-    "href",
-    "#demo",
-  );
-  await expect(band.getByRole("link", { name: "Resume" })).toHaveAttribute(
+  await expect(page.locator("section.closing")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Try it yourself" })).toHaveCount(0);
+  const about = page.locator("section#about");
+  await about.scrollIntoViewIfNeeded();
+  await expect(about.getByRole("link", { name: "Resume" })).toHaveAttribute(
     "href",
     "/Alex-Marushka-Resume.pdf",
   );
-  const [bandBox, footerBox] = await Promise.all([
-    band.boundingBox(),
+  const [aboutBox, footerBox] = await Promise.all([
+    about.boundingBox(),
     page.locator("footer.footer").boundingBox(),
   ]);
-  expect(bandBox!.y + bandBox!.height).toBeLessThanOrEqual(footerBox!.y);
+  expect(aboutBox!.y + aboutBox!.height).toBeLessThanOrEqual(footerBox!.y);
 });
 
 test("the scope lines open and close from the keyboard, show a focus ring, and only animate when motion is allowed", async ({

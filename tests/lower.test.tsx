@@ -1,13 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  AboutSection,
-  ClosingBand,
-  ProjectSection,
-  ScopeSection,
-  SiteFooter,
-} from "@/components/home/Lower";
+import { AboutSection, ProjectSection, ScopeSection, SiteFooter } from "@/components/home/Lower";
 import { profile } from "@/lib/profile";
 import { REALITY } from "@/lib/reality";
 
@@ -75,20 +69,20 @@ describe("lower home sections", () => {
     expect(section.querySelector(`a[href='mailto:${profile.email}']`)).toBeTruthy();
   });
 
-  it("ends with a closing band that links the demo and the resume, and makes no new claim", () => {
-    const { container } = render(<ClosingBand />);
-    const band = container.querySelector("section.closing")!;
-    expect(band).toBeTruthy();
-    expect(band.getAttribute("aria-labelledby")).toBeTruthy();
-    expect(
-      within(band as HTMLElement).getByRole("heading", { level: 2, name: profile.closing.title }),
-    ).toBeTruthy();
-    expect(band.textContent).toContain(profile.closing.text);
-    expect(band.querySelector("a[href='#demo']")).toBeTruthy();
-    expect(band.querySelector(`a[href='${profile.resume}']`)).toBeTruthy();
+  // The closing band ("Try it yourself") was removed on Dec 1, 2026 at Alex's request. What it linked is still
+  // on the page: the resume from About and the footer, the demo from the hero.
+  it("keeps the resume link in About and the footer now that the closing band is gone", () => {
     expect(profile.resume).toBe("/Alex-Marushka-Resume.pdf");
-    expect(band.textContent).not.toMatch(BANNED);
-    expect(webApps(band.textContent ?? "")).toBeLessThanOrEqual(1); // "web app" once per section
+    expect("closing" in profile).toBe(false);
+    // `title` was read by nothing (the page description comes from `pitch`); removed Dec 1, 2026
+    expect("title" in profile).toBe(false);
+    const about = render(<AboutSection />).container;
+    expect(about.querySelector(`a[href='${profile.resume}']`)).toBeTruthy();
+    expect(about.textContent).not.toMatch(BANNED);
+    expect(webApps(about.textContent ?? "")).toBeLessThanOrEqual(1); // "web app" once per section
+    cleanup();
+    const footer = render(<SiteFooter />).container;
+    expect(footer.querySelector(`a[href='${profile.resume}']`)).toBeTruthy();
   });
 
   it("keeps the footer text, the site-code link and the Figma link with its note", () => {
