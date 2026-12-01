@@ -62,7 +62,6 @@ export const profile = {
   about: [
     "I'm Alex Marushka, a Business Economics student at the University of Chicago, class of 2029. I built Foundry with Claude Code to see how much of a software job a team of AI agents can do on its own, and how to check their work.",
     "The web apps are small on purpose: one page, no accounts, no internet. That keeps them safe to run and quick to build.",
-    "I'm recruiting for consulting and tech roles.",
   ],
   /**
    * "The project in short": the case study for recruiters who skim. The numbers come from the three recordings in

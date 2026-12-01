@@ -36,6 +36,8 @@ describe("Home page", () => {
     expect(hero.textContent).not.toContain(profile.name);
     expect(container.querySelector(`#about a[href='mailto:${profile.email}']`)).toBeTruthy();
     expect(container.querySelector(`footer a[href='mailto:${profile.email}']`)).toBeTruthy();
+    // the "recruiting for consulting and tech roles" line was taken off the page on Dec 1, 2026 (Alex's request)
+    expect(container.textContent).not.toMatch(/recruiting/i);
     // with the byline gone, About is the one place on the page that names Alex and his class year
     expect(container.querySelector("#about")!.textContent).toMatch(
       /I'm Alex Marushka, a Business Economics student at the University of Chicago, class of 2029/,
