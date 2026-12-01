@@ -400,9 +400,6 @@ main,
   letter-spacing: -0.03em;
   text-wrap: balance;
 }
-.hero-side {
-  padding-bottom: 6px;
-}
 .hero-lede {
   margin: 0;
   max-width: 30rem;
