@@ -1,5 +1,4 @@
 import ContactLinks from "@/components/ContactLinks";
-import DemoLink from "@/components/DemoLink";
 import HowItWorks from "@/components/HowItWorks";
 import { profile } from "@/lib/profile";
 import { REALITY } from "@/lib/reality";
@@ -73,24 +72,6 @@ export function AboutSection() {
         <p className="contact">
           <ContactLinks />
         </p>
-      </div>
-    </section>
-  );
-}
-
-/** A dark band that ends the page. It points at the demo and the resume and claims nothing new. */
-export function ClosingBand() {
-  return (
-    <section className="closing" aria-labelledby="closing-title">
-      <div>
-        <h2 id="closing-title">{profile.closing.title}</h2>
-        <p>{profile.closing.text}</p>
-      </div>
-      <div className="closing-actions">
-        <DemoLink className="btn btn-primary">Build a web app</DemoLink>
-        <a className="btn btn-on-iron" href={profile.resume} target="_blank" rel="noreferrer">
-          Resume
-        </a>
       </div>
     </section>
   );

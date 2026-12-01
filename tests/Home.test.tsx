@@ -25,13 +25,31 @@ afterEach(() => {
 });
 
 describe("Home page", () => {
-  it("opens with the Foundry title, the longer description, and who built it", () => {
+  it("opens with the Foundry title and the longer description; who built it is in About and the footer, not the hero", () => {
     const { container } = render(<Home />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Foundry");
     expect(screen.getByText(profile.intro)).toBeTruthy();
-    expect(container.querySelector(".hero .byline")?.textContent).toMatch(
-      /Alex Marushka, Business Economics student at the University of Chicago, class of 2029/,
+    // the byline and its contact links were taken out of the hero on Dec 1, 2026 (Alex: they repeat further down)
+    const hero = container.querySelector(".hero")!;
+    expect(hero.querySelector(".byline")).toBeNull();
+    expect(hero.querySelector("a[href^='mailto:']")).toBeNull();
+    expect(hero.textContent).not.toContain(profile.name);
+    expect(container.querySelector(`#about a[href='mailto:${profile.email}']`)).toBeTruthy();
+    expect(container.querySelector(`footer a[href='mailto:${profile.email}']`)).toBeTruthy();
+    // with the byline gone, About is the one place on the page that names Alex and his class year
+    expect(container.querySelector("#about")!.textContent).toMatch(
+      /I'm Alex Marushka, a Business Economics student at the University of Chicago, class of 2029/,
     );
+  });
+
+  it("has no closing band: the page ends with About and then the footer", () => {
+    const { container } = render(<Home />);
+    expect(container.querySelector("section.closing")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Try it yourself" })).toBeNull();
+    const main = container.querySelector("main")!;
+    expect(main.lastElementChild?.id).toBe("about");
+    // one "Build a web app" link is left (the hero's), plus the demo's own heading
+    expect(screen.getAllByRole("link", { name: "Build a web app" })).toHaveLength(1);
   });
 
   it("shows the logo in the nav and next to the title, hidden from screen readers", () => {
@@ -58,7 +76,7 @@ describe("Home page", () => {
     const side = hero.querySelector(":scope > .hero-side")!;
     expect(side.querySelector(".hero-lede")).toBeTruthy();
     expect(side.querySelector(".hero-actions")).toBeTruthy();
-    expect(side.querySelector(".byline")).toBeTruthy();
+    expect([...side.children].map((c) => c.className)).toEqual(["hero-lede", "hero-actions"]);
   });
 
   it("names the site in the nav and links the sections in page order, with no projects or made-up dashboard on the home page", () => {

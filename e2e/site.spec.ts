@@ -24,7 +24,7 @@ test("home page loads with the main sections and no browser errors", async ({ pa
   expect(errors).toEqual([]);
 });
 
-test("the hero centers a large logo and the title, with the description under the title; the project and about text sit under their headings", async ({
+test("the hero puts a large logo at the far left with the title spread across beside it and the description under the title; the project and about text sit under their headings", async ({
   page,
 }) => {
   // reduced motion: the hero's rise animation would move the boxes while they are measured
@@ -41,8 +41,21 @@ test("the hero centers a large logo and the title, with the description under th
   ]);
   expect(mark.width).toBeGreaterThanOrEqual(80);
   expect(mark.x + mark.width).toBeLessThanOrEqual(title.x);
-  // the logo and the title together sit in the middle of the page
-  expect(Math.abs((mark.x + title.x + title.width) / 2 - 640)).toBeLessThan(40);
+  // the logo starts at the left edge of the page's content (the same edge as the facts row under the hero)
+  const content = await box(".facts");
+  expect(Math.abs(mark.x - content.x)).toBeLessThan(2);
+  // the title spreads across most of the page, in at most two lines, and leaves some room on the right
+  const contentRight = content.x + content.width;
+  expect(title.width).toBeGreaterThan(content.width * 0.6);
+  expect(title.x + title.width).toBeLessThanOrEqual(contentRight - 40);
+  const titleLines = await page
+    .locator(".hero-tagline")
+    .evaluate((el) =>
+      Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)),
+    );
+  expect(titleLines).toBeLessThanOrEqual(2);
+  // the hero no longer carries the byline and its contact links
+  await expect(page.locator(".hero .byline")).toHaveCount(0);
   // the description and the buttons are under the title and start at its left edge (not centered)
   expect(lede.y).toBeGreaterThanOrEqual(title.y + title.height);
   expect(Math.abs(lede.x - title.x)).toBeLessThan(2);
@@ -111,26 +124,24 @@ for (const width of [641, 700, 768, 900, 1000]) {
   });
 }
 
-test("the closing band ends the page with the demo and resume links, above the footer", async ({
+// The closing band ("Try it yourself") was removed on Dec 1, 2026 at Alex's request.
+test("the page ends with About and its contact links, then the footer, with no closing band", async ({
   page,
 }) => {
   await page.goto("/");
-  const band = page.locator("section.closing");
-  await band.scrollIntoViewIfNeeded();
-  await expect(band.getByRole("heading", { level: 2, name: "Try it yourself" })).toBeVisible();
-  await expect(band.getByRole("link", { name: "Build a web app" })).toHaveAttribute(
-    "href",
-    "#demo",
-  );
-  await expect(band.getByRole("link", { name: "Resume" })).toHaveAttribute(
+  await expect(page.locator("section.closing")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Try it yourself" })).toHaveCount(0);
+  const about = page.locator("section#about");
+  await about.scrollIntoViewIfNeeded();
+  await expect(about.getByRole("link", { name: "Resume" })).toHaveAttribute(
     "href",
     "/Alex-Marushka-Resume.pdf",
   );
-  const [bandBox, footerBox] = await Promise.all([
-    band.boundingBox(),
+  const [aboutBox, footerBox] = await Promise.all([
+    about.boundingBox(),
     page.locator("footer.footer").boundingBox(),
   ]);
-  expect(bandBox!.y + bandBox!.height).toBeLessThanOrEqual(footerBox!.y);
+  expect(aboutBox!.y + aboutBox!.height).toBeLessThanOrEqual(footerBox!.y);
 });
 
 test("the scope lines open and close from the keyboard, show a focus ring, and only animate when motion is allowed", async ({
