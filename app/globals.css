@@ -1802,6 +1802,8 @@ html[data-theme="dark"] .stage {
 .case {
   margin: 0;
   display: grid;
+  /* the 9rem term column and its 24px gap, then answers as wide as the About text and no wider */
+  max-width: calc(9rem + 24px + var(--measure));
 }
 .case > div {
   display: grid;

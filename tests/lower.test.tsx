@@ -74,6 +74,8 @@ describe("lower home sections", () => {
   it("keeps the resume link in About and the footer now that the closing band is gone", () => {
     expect(profile.resume).toBe("/Alex-Marushka-Resume.pdf");
     expect("closing" in profile).toBe(false);
+    // `title` was read by nothing (the page description comes from `pitch`); removed Dec 1, 2026
+    expect("title" in profile).toBe(false);
     const about = render(<AboutSection />).container;
     expect(about.querySelector(`a[href='${profile.resume}']`)).toBeTruthy();
     expect(about.textContent).not.toMatch(BANNED);

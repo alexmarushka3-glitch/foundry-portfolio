@@ -76,6 +76,10 @@ test("the hero puts a large logo at the far left with the title spread across be
   const [projectTitle, rows] = await Promise.all([box("#project-title"), box("#project .case")]);
   expect(rows.y).toBeGreaterThanOrEqual(projectTitle.y + projectTitle.height);
   expect(Math.abs(rows.x - projectTitle.x)).toBeLessThan(2);
+  // the rows do not run the full width of the page: each answer is as wide as the About text, no wider
+  const [answer, aboutText] = await Promise.all([box("#project .case dd"), box("#about .about")]);
+  expect(answer.width).toBeLessThanOrEqual(aboutText.width + 2);
+  expect(rows.x + rows.width).toBeLessThan(contentRight - 200);
 
   const [aboutTitle, about] = await Promise.all([box("#about-title"), box("#about .about")]);
   expect(about.y).toBeGreaterThanOrEqual(aboutTitle.y + aboutTitle.height);

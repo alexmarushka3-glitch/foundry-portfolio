@@ -42,7 +42,6 @@ export const profile = {
     },
   ] satisfies { title: string; agents: AgentName[]; text: string }[],
   /** The one-line version, used for the page description in search results and link previews. */
-  title: "Student at the University of Chicago",
   pitch:
     "Describe a small web app and eight AI agents build it, test it in a real browser, and hand it to you as one file.",
   /** The resume PDF in public/. The nav and the contact links point here. */
