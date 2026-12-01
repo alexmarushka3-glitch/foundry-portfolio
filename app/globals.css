@@ -393,7 +393,8 @@ main,
 }
 .hero-tagline {
   margin: 0;
-  max-width: 38ch;
+  /* 38ch depends on the font, so the room on the right is reserved outright */
+  max-width: min(38ch, 100% - 40px);
   font-size: clamp(2rem, 3.7vw, 3rem);
   font-weight: 550;
   line-height: 1.06;
@@ -542,6 +543,9 @@ html[data-theme="dark"] .step-card {
   }
   .hero-side {
     grid-column: auto;
+  }
+  .hero-tagline {
+    max-width: 100%;
   }
 }
 @media (max-width: 760px) {
@@ -1815,7 +1819,8 @@ html[data-theme="dark"] .stage {
 }
 .case-sub {
   margin: 56px 0 0;
-  font-size: 1.5rem;
+  /* larger than before (1.15rem), but always under the section heading, which is 1.5rem up to 800px wide */
+  font-size: clamp(1.25rem, 2.4vw, 1.5rem);
 }
 @media (max-width: 640px) {
   .case > div {

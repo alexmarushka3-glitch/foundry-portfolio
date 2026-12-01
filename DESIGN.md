@@ -156,10 +156,10 @@ A cool neutral pair, one amber accent, and two status colors that each come in a
 **Character:** a humanist grotesque with a sharp, slightly editorial edge, set tight at large sizes and open at body size. The mono face appears only where something is machine output.
 
 ### Hierarchy
-- **Display** (600, clamp 3.4 to 7rem, 0.95, -0.045em): the single word Foundry, once, beside the logo mark.
-- **Headline** (550, clamp 1.55 to 2.4rem, 1.12, -0.025em): the one-line tagline under it. Max 24 characters wide, balanced wrapping.
+- **Display:** not used at present. The word Foundry is visible only in the nav; in the hero it is a screen-reader-only h1 next to the logo mark.
+- **Headline** (550, clamp 2 to 3rem, 1.06, -0.03em): the tagline, which is the hero's visible title. It sits beside the logo mark (64 to 88px, at the left edge of the content), max 38 characters wide with room kept on its right, balanced wrapping: two lines on a wide screen, three on a tablet. The lede and the buttons go under it at its left edge. Below 640px the mark stacks above it.
 - **Title** (600, clamp 1.5 to 2rem, 1.2): section headings. The stage title is slightly smaller.
-- **Body** (400, 1.0625rem, 1.6): paragraphs, max about 62 characters wide; the hero lede is muted and capped near 40rem.
+- **Body** (400, 1.0625rem, 1.6): paragraphs, max about 62 characters wide; the hero lede is muted and capped at 30rem. In "The project in short" and "About" the content sits under the section heading, not beside it.
 - **Label** (400, 0.9rem): form labels and captions.
 - **Mono** (400, 0.8125rem, 1.55): agent output, the player clock and dashboard numbers, with tabular figures.
 

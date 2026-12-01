@@ -31,6 +31,7 @@ test("the hero puts a large logo at the far left with the title spread across be
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
+  await page.evaluate(() => document.fonts.ready); // measure with the web font in, never mid-swap
   const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
 
   const [mark, title, lede, actions] = await Promise.all([
@@ -44,17 +45,18 @@ test("the hero puts a large logo at the far left with the title spread across be
   // the logo starts at the left edge of the page's content (the same edge as the facts row under the hero)
   const content = await box(".facts");
   expect(Math.abs(mark.x - content.x)).toBeLessThan(2);
-  // The title's words spread across most of the page, in at most two lines, and leave some room on the right.
-  // Measured on the words themselves, once the web font is in: the title's box is 38ch wide, which depends on
-  // the font, and with the fallback font it reached the right edge (one failure in a full run, Dec 1, 2026).
-  await page.evaluate(() => document.fonts.ready);
+  // The title spreads across most of the page, in at most two lines, and leaves some room on the right.
+  // Its box may never come within 40px of the right edge, whatever the font: the CSS reserves that room
+  // (with the fallback font the box once reached the edge, in a full run on Dec 1, 2026).
+  const contentRight = content.x + content.width;
+  expect(title.x + title.width).toBeLessThanOrEqual(contentRight - 40);
+  // and the words themselves spread across most of the page
   const words = await page.locator(".hero-tagline").evaluate((el) => {
     const range = document.createRange();
     range.selectNodeContents(el);
     const r = range.getBoundingClientRect();
     return { width: r.width, right: r.right };
   });
-  const contentRight = content.x + content.width;
   expect(words.width).toBeGreaterThan(content.width * 0.6);
   expect(words.right).toBeLessThanOrEqual(contentRight - 40);
   const titleLines = await page
@@ -89,6 +91,7 @@ test("on a phone the hero stacks: the logo above the title, nothing wider than t
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
+  await page.evaluate(() => document.fonts.ready); // measure with the web font in, never mid-swap
   const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
   const [mark, title, lede] = await Promise.all([
     box(".hero .hero-mark"),
@@ -98,6 +101,14 @@ test("on a phone the hero stacks: the logo above the title, nothing wider than t
   expect(mark.y + mark.height).toBeLessThanOrEqual(title.y);
   expect(lede.y).toBeGreaterThanOrEqual(title.y + title.height);
   for (const b of [mark, title, lede]) expect(b.x + b.width).toBeLessThanOrEqual(390);
+  // the "Decisions that mattered" sub-heading stays smaller than its section heading
+  const size = (name: string, level: number) =>
+    page
+      .getByRole("heading", { level, name })
+      .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(await size("Decisions that mattered", 3)).toBeLessThan(
+    await size("The project in short", 2),
+  );
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
@@ -108,6 +119,7 @@ for (const width of [641, 700, 768, 900, 1000]) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
+    await page.evaluate(() => document.fonts.ready); // measure with the web font in, never mid-swap
     const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
     const [mark, title, lede, actions] = await Promise.all([
       box(".hero .hero-mark"),
