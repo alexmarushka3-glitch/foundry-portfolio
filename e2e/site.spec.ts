@@ -44,10 +44,19 @@ test("the hero puts a large logo at the far left with the title spread across be
   // the logo starts at the left edge of the page's content (the same edge as the facts row under the hero)
   const content = await box(".facts");
   expect(Math.abs(mark.x - content.x)).toBeLessThan(2);
-  // the title spreads across most of the page, in at most two lines, and leaves some room on the right
+  // The title's words spread across most of the page, in at most two lines, and leave some room on the right.
+  // Measured on the words themselves, once the web font is in: the title's box is 38ch wide, which depends on
+  // the font, and with the fallback font it reached the right edge (one failure in a full run, Dec 1, 2026).
+  await page.evaluate(() => document.fonts.ready);
+  const words = await page.locator(".hero-tagline").evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const r = range.getBoundingClientRect();
+    return { width: r.width, right: r.right };
+  });
   const contentRight = content.x + content.width;
-  expect(title.width).toBeGreaterThan(content.width * 0.6);
-  expect(title.x + title.width).toBeLessThanOrEqual(contentRight - 40);
+  expect(words.width).toBeGreaterThan(content.width * 0.6);
+  expect(words.right).toBeLessThanOrEqual(contentRight - 40);
   const titleLines = await page
     .locator(".hero-tagline")
     .evaluate((el) =>

@@ -351,8 +351,8 @@ main,
 }
 
 /* ---------- hero ---------- */
-/* The logo sits at the far left and the title spreads across the page beside it, in two lines, with some
-   room left on the right. The description and the buttons go under the title and start at its left edge.
+/* The logo sits at the left edge of the page's content and the title spreads across beside it (two lines on a
+   wide screen, three on a tablet), with some room left on the right. The description and the buttons go under the title and start at its left edge.
    Below 640px the logo stacks above the title. */
 .hero {
   display: grid;
