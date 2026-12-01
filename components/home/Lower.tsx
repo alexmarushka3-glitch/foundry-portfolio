@@ -4,7 +4,7 @@ import HowItWorks from "@/components/HowItWorks";
 import { profile } from "@/lib/profile";
 import { REALITY } from "@/lib/reality";
 
-/** The project in short: the case rows beside the heading, the diagram, then the decisions as numbered cards. */
+/** The project in short: the case rows under the heading, the diagram, then the decisions as numbered cards. */
 export function ProjectSection() {
   return (
     <section id="project" className="section" aria-labelledby="project-title">

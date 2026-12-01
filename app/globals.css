@@ -351,13 +351,19 @@ main,
 }
 
 /* ---------- hero ---------- */
+/* The logo and the title sit side by side in the middle of the page. The description, the buttons and the
+   byline go under the title and start at its left edge. Below 640px the logo stacks above the title. */
 .hero {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  align-items: end;
-  column-gap: clamp(32px, 6vw, 80px);
+  grid-template-columns: auto minmax(0, auto);
+  justify-content: center;
+  align-items: center;
+  column-gap: clamp(20px, 3vw, 32px);
   row-gap: 28px;
   padding: 80px 0 56px;
+}
+.hero-side {
+  grid-column: 2;
 }
 /* a soft warm and cool glow behind the top of the page, edge to edge, fading out downwards.
    It is sized to the body (the hero itself is not positioned), so it can never be wider than the page. */
@@ -382,11 +388,11 @@ main,
 }
 .hero-mark {
   flex: none;
-  width: 48px;
+  width: clamp(64px, 8vw, 88px);
   height: auto;
 }
 .hero-tagline {
-  margin: 24px 0 0;
+  margin: 0;
   max-width: 24ch;
   font-size: clamp(2rem, 3.7vw, 3rem);
   font-weight: 550;
@@ -536,7 +542,6 @@ html[data-theme="dark"] .step-card {
 }
 @media (max-width: 900px) {
   .hero {
-    grid-template-columns: minmax(0, 1fr);
     padding: 44px 0 36px;
   }
   .statement {
@@ -545,6 +550,16 @@ html[data-theme="dark"] .step-card {
   .steps {
     grid-template-columns: minmax(0, 1fr);
     gap: 32px;
+  }
+}
+@media (max-width: 640px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
+    row-gap: 24px;
+  }
+  .hero-side {
+    grid-column: auto;
   }
 }
 @media (max-width: 760px) {
@@ -1789,13 +1804,12 @@ html[data-theme="dark"] .stage {
   font-size: 1.1rem;
 }
 
-/* The project in short: the heading on the left, the case rows on the right; stacked below 860px. */
+/* The project in short and About: the heading on top, the content underneath it. */
 .project-head,
 .about-section {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
-  gap: 24px 56px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
 }
 .project-head {
   margin-bottom: 48px;
@@ -1823,13 +1837,7 @@ html[data-theme="dark"] .stage {
 }
 .case-sub {
   margin: 56px 0 0;
-  font-size: 1.15rem;
-}
-@media (max-width: 860px) {
-  .project-head,
-  .about-section {
-    grid-template-columns: 1fr;
-  }
+  font-size: 1.5rem;
 }
 @media (max-width: 640px) {
   .case > div {

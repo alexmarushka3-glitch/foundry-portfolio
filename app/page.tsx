@@ -42,13 +42,11 @@ export default function Home() {
 
       <main id="top">
         <section className="hero">
-          <div className="hero-main">
-            <div className="lockup">
-              <Logo className="hero-mark" />
-              <h1 className="sr-only">{profile.headline}</h1>
-            </div>
-            <p className="hero-tagline">{profile.tagline}</p>
+          <div className="lockup">
+            <Logo className="hero-mark" />
+            <h1 className="sr-only">{profile.headline}</h1>
           </div>
+          <p className="hero-tagline">{profile.tagline}</p>
           <div className="hero-side">
             <p className="hero-lede">{profile.intro}</p>
             <div className="hero-actions">

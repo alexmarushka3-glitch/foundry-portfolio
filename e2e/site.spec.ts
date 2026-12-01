@@ -24,6 +24,61 @@ test("home page loads with the main sections and no browser errors", async ({ pa
   expect(errors).toEqual([]);
 });
 
+test("the hero centers a large logo and the title, with the description under the title; the project and about text sit under their headings", async ({
+  page,
+}) => {
+  // reduced motion: the hero's rise animation would move the boxes while they are measured
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
+
+  const [mark, title, lede, actions] = await Promise.all([
+    box(".hero .hero-mark"),
+    box(".hero-tagline"),
+    box(".hero-lede"),
+    box(".hero-actions"),
+  ]);
+  expect(mark.width).toBeGreaterThanOrEqual(80);
+  expect(mark.x + mark.width).toBeLessThanOrEqual(title.x);
+  // the logo and the title together sit in the middle of the page
+  expect(Math.abs((mark.x + title.x + title.width) / 2 - 640)).toBeLessThan(40);
+  // the description and the buttons are under the title and start at its left edge (not centered)
+  expect(lede.y).toBeGreaterThanOrEqual(title.y + title.height);
+  expect(Math.abs(lede.x - title.x)).toBeLessThan(2);
+  expect(actions.y).toBeGreaterThanOrEqual(lede.y + lede.height);
+  expect(Math.abs(actions.x - title.x)).toBeLessThan(2);
+
+  const [projectTitle, rows] = await Promise.all([box("#project-title"), box("#project .case")]);
+  expect(rows.y).toBeGreaterThanOrEqual(projectTitle.y + projectTitle.height);
+  expect(Math.abs(rows.x - projectTitle.x)).toBeLessThan(2);
+
+  const [aboutTitle, about] = await Promise.all([box("#about-title"), box("#about .about")]);
+  expect(about.y).toBeGreaterThanOrEqual(aboutTitle.y + aboutTitle.height);
+  expect(Math.abs(about.x - aboutTitle.x)).toBeLessThan(2);
+
+  const decisions = page.getByRole("heading", { level: 3, name: "Decisions that mattered" });
+  expect(await decisions.evaluate((el) => getComputedStyle(el).fontSize)).toBe("24px");
+});
+
+test("on a phone the hero stacks: the logo above the title, nothing wider than the screen", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
+  const [mark, title, lede] = await Promise.all([
+    box(".hero .hero-mark"),
+    box(".hero-tagline"),
+    box(".hero-lede"),
+  ]);
+  expect(mark.y + mark.height).toBeLessThanOrEqual(title.y);
+  expect(lede.y).toBeGreaterThanOrEqual(title.y + title.height);
+  for (const b of [mark, title, lede]) expect(b.x + b.width).toBeLessThanOrEqual(390);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
 test("the closing band ends the page with the demo and resume links, above the footer", async ({
   page,
 }) => {
