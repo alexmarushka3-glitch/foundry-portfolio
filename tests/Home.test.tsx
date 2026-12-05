@@ -81,6 +81,15 @@ describe("Home page", () => {
     expect([...side.children].map((c) => c.className)).toEqual(["hero-lede", "hero-actions"]);
   });
 
+  it("has no <mark> element and no duplicate id on the full page, and the steps section is named by its heading", () => {
+    const { container } = render(<Home />);
+    expect(container.querySelectorAll("mark")).toHaveLength(0);
+    const ids = [...container.querySelectorAll("[id]")].map((e) => e.id);
+    expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+    expect(container.querySelectorAll("#steps-title")).toHaveLength(1);
+    expect(screen.getByRole("region", { name: "What a live run does" })).toBeTruthy();
+  });
+
   it("shows the word Foundry under the hero logo, as the page's visible h1", () => {
     const { container } = render(<Home />);
     const h1 = container.querySelector(".hero .lockup > h1")!;
