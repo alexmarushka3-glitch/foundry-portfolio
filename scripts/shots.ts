@@ -3,7 +3,7 @@
 //
 //   npm run shots                              the home page, saved in .shots/after/
 //   npm run shots -- --label before            the same, saved in .shots/before/ (take these before the change)
-//   npm run shots -- /admin-demo               another page
+//   npm run shots -- admin-demo                another page (in PowerShell /admin-demo works too)
 //   BASE_URL=http://localhost:3111 npm run shots   a dev server on another port, or a deployed site
 //
 // It never starts a server: run `npm run dev` first. It uses the Chrome installed on this machine, like `npm run test:ui`.
@@ -30,10 +30,11 @@ let path = "/";
 for (let i = 0; i < args.length; i++) {
   if (args[i] === "--label") {
     label = args[++i] ?? "";
-  } else if (args[i].startsWith("/")) {
-    path = args[i];
+  } else if (!args[i].startsWith("-")) {
+    // "admin-demo" works as well as "/admin-demo": Git Bash on Windows rewrites an argument that starts with "/"
+    path = args[i].startsWith("/") ? args[i] : `/${args[i]}`;
   } else {
-    fail(`Unknown argument "${args[i]}". Usage: npm run shots -- [--label <name>] [/path]`);
+    fail(`Unknown argument "${args[i]}". Usage: npm run shots -- [--label <name>] [path]`);
   }
 }
 // the label becomes a folder name, so keep it to plain characters
@@ -70,7 +71,13 @@ async function main() {
           reducedMotion: "reduce",
         });
         const page = await context.newPage();
-        await page.goto(url, { waitUntil: "load", timeout: ANSWER_MS });
+        const response = await page.goto(url, { waitUntil: "load", timeout: ANSWER_MS });
+        // A mistyped path would otherwise give four tidy pictures of the 404 page.
+        if (!response || !response.ok()) {
+          throw new Error(
+            `${url} answered ${response?.status() ?? "nothing"}, so no shots were taken`,
+          );
+        }
         // The page asks the server a few things after it loads (for example whether live runs are on) and shows
         // the answer. Wait for those, but not for ever: a page that keeps a request open still gets its shot.
         await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
