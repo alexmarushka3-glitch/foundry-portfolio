@@ -201,7 +201,8 @@ describe("app/globals.css and shadcn", () => {
   it("keeps the hero name visible and sized from the mark width", () => {
     const rule = code.match(/\.hero-name\s*\{([^}]*)\}/);
     expect(rule, "a .hero-name rule").toBeTruthy();
-    expect(rule![1]).toMatch(/font-size:\s*calc\(var\(--mark\) \/ 4\)/);
+    // from the logo's width, and never under 1rem
+    expect(rule![1]).toMatch(/font-size:\s*max\(1rem, calc\(var\(--mark\) \/ 4\.4\)\)/);
     expect(rule![1]).not.toMatch(/display:\s*none|visibility:\s*hidden|clip|position:\s*absolute/);
     // no other rule may hide it
     expect(code).not.toMatch(/\.hero-name[^{]*\{[^}]*display:\s*none/);

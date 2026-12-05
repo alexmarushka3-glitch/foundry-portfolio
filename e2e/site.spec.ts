@@ -111,13 +111,14 @@ for (const width of [1280, 900, 390]) {
       const r = range.getBoundingClientRect();
       return { x: r.x, y: r.y, width: r.width, height: r.height };
     });
-    // really on screen: readable size, not clipped to a pixel, and in the ink colour at full opacity
+    // really on screen: readable size, at full opacity, and not the screen-reader-only clip
     const style = await name.evaluate((el) => {
       const s = getComputedStyle(el);
       return { size: parseFloat(s.fontSize), opacity: s.opacity, clip: s.clip, pos: s.position };
     });
     expect(style.size).toBeGreaterThanOrEqual(16);
     expect(style.opacity).toBe("1");
+    expect(style.clip).toBe("auto");
     expect(style.pos).not.toBe("absolute");
     expect(word.width).toBeGreaterThan(40);
     // under the logo, centred on it, and no wider than it

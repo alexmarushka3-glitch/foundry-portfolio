@@ -351,9 +351,9 @@ main,
 }
 
 /* ---------- hero ---------- */
-/* The logo sits at the left edge of the page's content and the title spreads across beside it (two lines on a
+/* The logo, with the word Foundry under it, sits at the left edge of the page's content and the title spreads across beside it (two lines on a
    wide screen, three on a tablet), with some room left on the right. The description and the buttons go under the title and start at its left edge.
-   Below 640px the logo stacks above the title. */
+   Below 640px the logo and the word stack above the title. */
 .hero {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -381,9 +381,10 @@ main,
   -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent);
   mask-image: linear-gradient(to bottom, #000 45%, transparent);
 }
-/* the logo with the word Foundry centred under it. The lockup is exactly as wide as the logo, so the word can
-   never push the logo off the left edge or the title to the right; its size follows the logo's (a quarter of
-   it: 16 to 22px), which keeps the seven letters narrower than the logo. */
+/* the logo with the word Foundry centred under it. The lockup is exactly as wide as the logo, so the word's
+   width never moves the logo or the title. The word's size follows the logo's (16 to 20px), which leaves the
+   seven letters a little narrower than the logo in the site's font; in a much wider font they would spill
+   evenly past both sides by a pixel or two, without moving anything. */
 .lockup {
   --mark: clamp(64px, 8vw, 88px);
   display: flex;
@@ -400,7 +401,7 @@ main,
 }
 .hero-name {
   margin: 0;
-  font-size: calc(var(--mark) / 4);
+  font-size: max(1rem, calc(var(--mark) / 4.4));
   font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.01em;
