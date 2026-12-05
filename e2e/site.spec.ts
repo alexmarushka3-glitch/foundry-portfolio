@@ -24,7 +24,9 @@ test("home page loads with the main sections and no browser errors", async ({ pa
   expect(errors).toEqual([]);
 });
 
-test("the hero puts a large logo at the far left with the title spread across beside it and the description under the title; the project and about text sit under their headings", async ({
+// The hero was rearranged on Dec 4, 2026 at Alex's request: the word Foundry, large and bold, beside the logo;
+// the title under them; the description and the buttons in a right-hand column (two columns from 901px).
+test("the hero puts the logo and a large bold Foundry at the far left, the title under them, and the description and buttons in a right-hand column; the project and about text sit under their headings", async ({
   page,
 }) => {
   // reduced motion: the hero's rise animation would move the boxes while they are measured
@@ -34,44 +36,90 @@ test("the hero puts a large logo at the far left with the title spread across be
   await page.evaluate(() => document.fonts.ready); // measure with the web font in, never mid-swap
   const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
 
-  const [mark, title, lede, actions] = await Promise.all([
+  const [mark, title, lede, actions, side] = await Promise.all([
     box(".hero .hero-mark"),
     box(".hero-tagline"),
     box(".hero-lede"),
     box(".hero-actions"),
+    box(".hero-side"),
   ]);
   expect(mark.width).toBeGreaterThanOrEqual(80);
-  expect(mark.x + mark.width).toBeLessThanOrEqual(title.x);
   // the logo starts at the left edge of the page's content (the same edge as the facts row under the hero)
   const content = await box(".facts");
   expect(Math.abs(mark.x - content.x)).toBeLessThan(2);
-  // The title spreads across most of the page, in at most two lines, and leaves some room on the right.
-  // Its box may never come within 40px of the right edge, whatever the font: the CSS reserves that room
-  // (with the fallback font the box once reached the edge, in a full run on Dec 1, 2026).
   const contentRight = content.x + content.width;
-  expect(title.x + title.width).toBeLessThanOrEqual(contentRight - 40);
-  // and the words themselves spread across most of the page
-  const words = await page.locator(".hero-tagline").evaluate((el) => {
+
+  // the word Foundry: the page's h1, beside the logo, large and bold
+  const name = page.locator(".hero h1");
+  await expect(name).toHaveText("Foundry");
+  const word = await name.evaluate((el) => {
     const range = document.createRange();
     range.selectNodeContents(el);
     const r = range.getBoundingClientRect();
-    return { width: r.width, right: r.right };
+    const s = getComputedStyle(el);
+    return {
+      x: r.x,
+      y: r.y,
+      right: r.right,
+      bottom: r.bottom,
+      size: parseFloat(s.fontSize),
+      weight: Number(s.fontWeight),
+      opacity: s.opacity,
+      clip: s.clip,
+    };
   });
-  expect(words.width).toBeGreaterThan(content.width * 0.6);
-  expect(words.right).toBeLessThanOrEqual(contentRight - 40);
-  const titleLines = await page
-    .locator(".hero-tagline")
-    .evaluate((el) =>
-      Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)),
-    );
-  expect(titleLines).toBeLessThanOrEqual(2);
+  expect(word.size).toBeGreaterThanOrEqual(64);
+  expect(word.weight).toBeGreaterThanOrEqual(700);
+  expect(word.opacity).toBe("1");
+  expect(word.clip).toBe("auto"); // not the screen-reader-only clip
+  expect(word.x).toBeGreaterThanOrEqual(mark.x + mark.width);
+  expect(word.x - (mark.x + mark.width)).toBeLessThan(40);
+  // on the logo's row: the two overlap vertically
+  expect(word.y).toBeLessThan(mark.y + mark.height);
+  expect(word.bottom).toBeGreaterThan(mark.y);
+
+  // the title is under the logo and the name, at the left edge, smaller than the name, in at most two lines
+  expect(title.y).toBeGreaterThanOrEqual(mark.y + mark.height);
+  expect(title.y).toBeGreaterThanOrEqual(word.bottom - 12); // the name's line box runs a little under its letters
+  expect(Math.abs(title.x - content.x)).toBeLessThan(2);
+  const titleStyle = await page.locator(".hero-tagline").evaluate((el) => {
+    const s = getComputedStyle(el);
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const r = range.getBoundingClientRect();
+    return {
+      size: parseFloat(s.fontSize),
+      lines: Math.round(r.height / parseFloat(s.lineHeight)),
+      right: r.right,
+    };
+  });
+  expect(titleStyle.size).toBeLessThan(word.size);
+  expect(titleStyle.size).toBeGreaterThanOrEqual(32);
+  expect(titleStyle.lines).toBeLessThanOrEqual(2);
+
+  // the description and the buttons are in a column on the right: past the title's words and the name,
+  // inside the content, the buttons under the description and on one row
+  expect(side.x).toBeGreaterThan(titleStyle.right);
+  expect(side.x).toBeGreaterThan(word.right);
+  expect(lede.x).toBeGreaterThan(side.x); // room after the rule on the column's left edge
+  expect(lede.x + lede.width).toBeLessThanOrEqual(contentRight + 1);
+  expect(actions.x + actions.width).toBeLessThanOrEqual(contentRight + 1);
+  expect(actions.y).toBeGreaterThanOrEqual(lede.y + lede.height);
+  expect(Math.abs(actions.x - lede.x)).toBeLessThan(2);
+  const buttons = await page
+    .locator(".hero-actions > *")
+    .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+  expect(buttons).toHaveLength(2);
+  expect(buttons[0]).toBe(buttons[1]);
+  // the column starts level with the logo's top and ends level with the title's last line
+  expect(Math.abs(side.y - mark.y)).toBeLessThan(2);
+  expect(Math.abs(actions.y + actions.height - (title.y + title.height))).toBeLessThan(2);
+  // a thin rule divides the two columns
+  expect(
+    await page.locator(".hero-side").evaluate((el) => getComputedStyle(el).borderLeftWidth),
+  ).toBe("1px");
   // the hero no longer carries the byline and its contact links
   await expect(page.locator(".hero .byline")).toHaveCount(0);
-  // the description and the buttons are under the title and start at its left edge (not centered)
-  expect(lede.y).toBeGreaterThanOrEqual(title.y + title.height);
-  expect(Math.abs(lede.x - title.x)).toBeLessThan(2);
-  expect(actions.y).toBeGreaterThanOrEqual(lede.y + lede.height);
-  expect(Math.abs(actions.x - title.x)).toBeLessThan(2);
 
   const [projectTitle, rows] = await Promise.all([box("#project-title"), box("#project .case")]);
   expect(rows.y).toBeGreaterThanOrEqual(projectTitle.y + projectTitle.height);
@@ -88,59 +136,6 @@ test("the hero puts a large logo at the far left with the title spread across be
   const decisions = page.getByRole("heading", { level: 3, name: "Decisions that mattered" });
   expect(await decisions.evaluate((el) => getComputedStyle(el).fontSize)).toBe("24px");
 });
-
-for (const width of [1280, 900, 390]) {
-  test(`at ${width}px the word Foundry shows under the hero logo, centred on it and no wider`, async ({
-    page,
-  }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto("/");
-    await page.evaluate(() => document.fonts.ready); // measure with the web font in, never mid-swap
-    const name = page.locator(".hero h1");
-    await expect(name).toHaveText("Foundry");
-    const [mark, title, content] = await Promise.all(
-      [".hero .hero-mark", ".hero-tagline", ".facts"].map(
-        async (s) => (await page.locator(s).first().boundingBox())!,
-      ),
-    );
-    // the letters themselves, not the h1's box
-    const word = await name.evaluate((el) => {
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      const r = range.getBoundingClientRect();
-      return { x: r.x, y: r.y, width: r.width, height: r.height };
-    });
-    // really on screen: readable size, at full opacity, and not the screen-reader-only clip
-    const style = await name.evaluate((el) => {
-      const s = getComputedStyle(el);
-      return { size: parseFloat(s.fontSize), opacity: s.opacity, clip: s.clip, pos: s.position };
-    });
-    expect(style.size).toBeGreaterThanOrEqual(16);
-    expect(style.opacity).toBe("1");
-    expect(style.clip).toBe("auto");
-    expect(style.pos).not.toBe("absolute");
-    expect(word.width).toBeGreaterThan(40);
-    // under the logo, centred on it, and no wider than it
-    expect(word.y).toBeGreaterThanOrEqual(mark.y + mark.height);
-    expect(word.y - (mark.y + mark.height)).toBeLessThan(24);
-    expect(Math.abs(word.x + word.width / 2 - (mark.x + mark.width / 2))).toBeLessThan(2);
-    expect(word.width).toBeLessThanOrEqual(mark.width);
-    // the logo stays at the left edge of the content
-    expect(Math.abs(mark.x - content.x)).toBeLessThan(2);
-    if (width > 640) {
-      // the title still sits beside the logo and the word, not under them
-      expect(word.x + word.width).toBeLessThanOrEqual(title.x);
-      expect(title.y).toBeLessThan(mark.y + mark.height);
-    } else {
-      // on a phone: logo, then the word, then the title
-      expect(word.y + word.height).toBeLessThanOrEqual(title.y);
-    }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      width,
-    );
-  });
-}
 
 test("on a phone the hero stacks: the logo above the title, nothing wider than the screen", async ({
   page,
@@ -169,8 +164,9 @@ test("on a phone the hero stacks: the logo above the title, nothing wider than t
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
-for (const width of [641, 700, 768, 900, 1000]) {
-  test(`at ${width}px the hero keeps the logo beside the title, with no sideways scroll`, async ({
+for (const width of [320, 390, 641, 768, 900, 901, 1000, 1100, 1600]) {
+  const columns = width > 900;
+  test(`at ${width}px the hero shows Foundry beside the logo and ${columns ? "the description in a right-hand column" : "everything else stacked under them"}, with no sideways scroll`, async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -178,20 +174,50 @@ for (const width of [641, 700, 768, 900, 1000]) {
     await page.goto("/");
     await page.evaluate(() => document.fonts.ready); // measure with the web font in, never mid-swap
     const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
-    const [mark, title, lede, actions] = await Promise.all([
+    const [mark, title, lede, actions, content] = await Promise.all([
       box(".hero .hero-mark"),
       box(".hero-tagline"),
       box(".hero-lede"),
       box(".hero-actions"),
+      box(".facts"),
     ]);
-    // side by side: the logo ends before the title starts and they overlap vertically
-    expect(mark.x + mark.width).toBeLessThanOrEqual(title.x);
-    expect(mark.y).toBeLessThan(title.y + title.height);
-    expect(title.y).toBeLessThan(mark.y + mark.height);
-    // the description and buttons sit under the title, at its left edge, inside the screen
-    expect(lede.y).toBeGreaterThanOrEqual(title.y + title.height);
-    expect(Math.abs(lede.x - title.x)).toBeLessThan(2);
+    // the letters of the name, not the h1's box
+    const word = await page.locator(".hero h1").evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const r = range.getBoundingClientRect();
+      const s = getComputedStyle(el);
+      return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, size: parseFloat(s.fontSize) };
+    });
+    // the logo at the left edge, the name beside it on the same row, large, and inside the screen
+    expect(Math.abs(mark.x - content.x)).toBeLessThan(2);
+    expect(word.x).toBeGreaterThanOrEqual(mark.x + mark.width);
+    expect(word.y).toBeLessThan(mark.y + mark.height);
+    expect(word.bottom).toBeGreaterThan(mark.y);
+    expect(word.size).toBeGreaterThanOrEqual(48);
+    expect(word.right).toBeLessThanOrEqual(content.x + content.width);
+    // the title under them, at the left edge, smaller than the name
+    expect(title.y).toBeGreaterThanOrEqual(mark.y + mark.height);
+    expect(Math.abs(title.x - content.x)).toBeLessThan(2);
+    expect(
+      await page
+        .locator(".hero-tagline")
+        .evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+    ).toBeLessThan(word.size);
+    // the buttons under the description, at its left edge
     expect(actions.y).toBeGreaterThanOrEqual(lede.y + lede.height);
+    expect(Math.abs(actions.x - lede.x)).toBeLessThan(2);
+    if (columns) {
+      // the description is to the right of the title's box and of the name, and starts no lower than the title
+      expect(lede.x).toBeGreaterThanOrEqual(title.x + title.width);
+      expect(lede.x).toBeGreaterThan(word.right);
+      expect(lede.y).toBeLessThan(title.y + title.height);
+      expect(Math.abs(actions.y + actions.height - (title.y + title.height))).toBeLessThan(2);
+    } else {
+      // one column: the description under the title, at the left edge
+      expect(lede.y).toBeGreaterThanOrEqual(title.y + title.height);
+      expect(Math.abs(lede.x - content.x)).toBeLessThan(2);
+    }
     for (const b of [mark, title, lede, actions]) {
       expect(b.x).toBeGreaterThanOrEqual(0);
       expect(b.x + b.width).toBeLessThanOrEqual(width);
@@ -201,6 +227,48 @@ for (const width of [641, 700, 768, 900, 1000]) {
     );
   });
 }
+
+// The nav's small logo and name would repeat the hero's while those are on screen, so they wait (NavBrand).
+for (const width of [1280, 390]) {
+  test(`at ${width}px the nav logo and name are hidden while the hero's are on screen, and come back after scrolling past them`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    const brand = page.locator("header.nav .brand");
+    await expect(brand).toHaveCount(1);
+    await expect(brand).toBeHidden();
+    await expect(page.getByRole("heading", { level: 1, name: "Foundry" })).toBeInViewport();
+    // hidden means out of the tab order too: Tab from the skip link never lands on it
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => document.activeElement?.className)).not.toBe("brand");
+    // it keeps its place in the nav, so nothing moves when it comes back
+    const linksBefore = (await page.locator("header.nav nav").boundingBox())!;
+
+    await page.locator("#about").scrollIntoViewIfNeeded();
+    await expect(page.locator(".hero h1")).not.toBeInViewport();
+    await expect(brand).toBeVisible();
+    await expect(brand).toHaveCSS("opacity", "1");
+    await expect(brand).toHaveText("Foundry");
+    const linksAfter = (await page.locator("header.nav nav").boundingBox())!;
+    expect(Math.abs(linksAfter.x - linksBefore.x)).toBeLessThan(1);
+
+    // it links back to the top, where the hero's own name takes over again
+    await brand.click();
+    await expect(page.locator(".hero h1")).toBeInViewport();
+    await expect(brand).toBeHidden();
+  });
+}
+
+test("a page opened part-way down shows the nav logo and name straight away", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#about");
+  await expect(page.locator(".hero h1")).not.toBeInViewport();
+  await expect(page.locator("header.nav .brand")).toBeVisible();
+});
 
 // The closing band ("Try it yourself") was removed on Dec 1, 2026 at Alex's request.
 test("the page ends with About and its contact links, then the footer, with no closing band", async ({

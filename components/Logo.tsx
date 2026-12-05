@@ -19,7 +19,7 @@ type Props = { size?: number; className?: string };
 
 /**
  * Decorative, so hidden from screen readers. In the nav the word "Foundry" sits next to the mark, and in the hero
- * the h1 "Foundry" sits under it, so the mark itself is hidden from screen readers.
+ * the h1 "Foundry" sits beside it, so the mark itself is hidden from screen readers.
  */
 export default function Logo({ size = 32, className }: Props) {
   return (

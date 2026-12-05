@@ -30,6 +30,7 @@ components/              React UI.
   HowItWorks.tsx         The still "How it works" diagram in the case study (see "Reference notes").
   AgentIcon.tsx          The eight 24px agent glyphs used in the pipeline drawing and the diagram.
   Logo.tsx               The mark, used in the nav and hero.
+  NavBrand.tsx           The nav's small logo and name: hidden while the hero's own are on screen.
   EvalCard.tsx           Measured-runs card. Off the page since Nov 1, 2026 (see "Reference notes").
   admin/                 Dashboard: AdminDashboard, KpiCards, FilterBar, RunsTable, ControlPanel, charts, useAdminData.
 

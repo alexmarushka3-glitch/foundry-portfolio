@@ -246,6 +246,17 @@ h4 {
   font-weight: 600;
   letter-spacing: -0.01em;
   text-decoration: none;
+  transition:
+    opacity 180ms var(--ease-out),
+    visibility 0s;
+}
+/* hidden while the hero's own logo and name are on screen (components/NavBrand.tsx); it keeps its place */
+.brand[data-shown="false"] {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 180ms var(--ease-out),
+    visibility 0s 180ms;
 }
 .nav nav {
   justify-self: center;
@@ -351,19 +362,38 @@ main,
 }
 
 /* ---------- hero ---------- */
-/* The logo, with the word Foundry under it, sits at the left edge of the page's content and the title spreads across beside it (two lines on a
-   wide screen, three on a tablet), with some room left on the right. The description and the buttons go under the title and start at its left edge.
-   Below 640px the logo and the word stack above the title. */
+/* The logo sits at the left edge of the page's content with the word Foundry beside it, and the title goes
+   under them. In one column (900px and below) the description and the buttons follow under the title. */
 .hero {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  column-gap: clamp(20px, 3vw, 32px);
+  grid-template-columns: minmax(0, 1fr);
   row-gap: 28px;
   padding: 80px 0 56px;
 }
-.hero-side {
-  grid-column: 2;
+/* From 901px the hero is two columns: the name and the title on the left, the description and the buttons on
+   the right, behind a thin rule and ending level with the title's last line. The right column has a fixed
+   width, so the left one is wide enough for the title to stay on two lines on a wide screen. */
+@media (min-width: 901px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 27rem);
+    column-gap: clamp(28px, 3.5vw, 48px);
+  }
+  .lockup,
+  .hero-tagline {
+    grid-column: 1;
+  }
+  .hero-tagline {
+    align-self: end;
+  }
+  .hero-side {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding-left: clamp(28px, 3.5vw, 48px);
+    border-left: 1px solid var(--line);
+  }
 }
 /* a soft warm and cool glow behind the top of the page, edge to edge, fading out downwards.
    It is sized to the body (the hero itself is not positioned), so it can never be wider than the page. */
@@ -381,40 +411,35 @@ main,
   -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent);
   mask-image: linear-gradient(to bottom, #000 45%, transparent);
 }
-/* the logo with the word Foundry centred under it. The lockup is exactly as wide as the logo, so the word's
-   width never moves the logo or the title. The word's size follows the logo's (16 to 20px), which leaves the
-   seven letters a little narrower than the logo in the site's font; in a much wider font they would spill
-   evenly past both sides by a pixel or two, without moving anything. */
+/* the logo with the word Foundry beside it, large and bold: the page's name. The word is a little shorter than
+   the logo is tall, so the two read as one mark. */
 .lockup {
-  --mark: clamp(64px, 8vw, 88px);
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-self: start;
-  gap: 8px;
-  width: var(--mark);
+  gap: clamp(14px, 2vw, 22px);
 }
 .hero-mark {
   flex: none;
-  width: var(--mark);
+  width: clamp(64px, 8vw, 88px);
   height: auto;
 }
 .hero-name {
   margin: 0;
-  font-size: max(1rem, calc(var(--mark) / 4.4));
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -0.01em;
+  font-size: clamp(3rem, 7vw, 4.75rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
   white-space: nowrap;
 }
+/* under the name, and smaller than it: the name is the title now, this says what it does */
 .hero-tagline {
   margin: 0;
   /* 38ch depends on the font, so the room on the right is reserved outright */
   max-width: min(38ch, 100% - 40px);
-  font-size: clamp(2rem, 3.7vw, 3rem);
+  font-size: clamp(1.6rem, 3vw, 2.25rem);
   font-weight: 550;
-  line-height: 1.06;
-  letter-spacing: -0.03em;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
   text-wrap: balance;
 }
 .hero-lede {
@@ -554,11 +579,7 @@ html[data-theme="dark"] .step-card {
 }
 @media (max-width: 640px) {
   .hero {
-    grid-template-columns: minmax(0, 1fr);
     row-gap: 24px;
-  }
-  .hero-side {
-    grid-column: auto;
   }
   .hero-tagline {
     max-width: 100%;
@@ -2004,6 +2025,7 @@ html[data-theme="dark"] .stage {
     animation: none;
   }
   .btn,
+  .brand,
   .idea textarea,
   .reality-col summary::after {
     transition: none;

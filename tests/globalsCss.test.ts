@@ -198,13 +198,44 @@ describe("app/globals.css and shadcn", () => {
     expect(code).toMatch(/\.statement \.verb\s*\{/);
   });
 
-  it("keeps the hero name visible and sized from the mark width", () => {
+  it("keeps the hero name visible, large and bold", () => {
     const rule = code.match(/\.hero-name\s*\{([^}]*)\}/);
     expect(rule, "a .hero-name rule").toBeTruthy();
-    // from the logo's width, and never under 1rem
-    expect(rule![1]).toMatch(/font-size:\s*max\(1rem, calc\(var\(--mark\) \/ 4\.4\)\)/);
+    // 48px on a phone up to 76px on a wide screen (Dec 4, 2026: Alex asked for the name large and bold)
+    expect(rule![1]).toMatch(/font-size:\s*clamp\(3rem, 7vw, 4\.75rem\)/);
+    expect(rule![1]).toMatch(/font-weight:\s*700/);
     expect(rule![1]).not.toMatch(/display:\s*none|visibility:\s*hidden|clip|position:\s*absolute/);
     // no other rule may hide it
     expect(code).not.toMatch(/\.hero-name[^{]*\{[^}]*display:\s*none/);
+  });
+
+  it("hides the waiting nav logo from sight, the keyboard and screen readers, and only in that state", () => {
+    const rule = code.match(/\.brand\[data-shown="false"\]\s*\{([^}]*)\}/);
+    expect(rule, 'a .brand[data-shown="false"] rule').toBeTruthy();
+    // visibility: hidden takes it out of the tab order and the accessibility tree; it keeps its place
+    expect(rule![1]).toMatch(/visibility:\s*hidden/);
+    expect(rule![1]).toMatch(/opacity:\s*0/);
+    expect(rule![1]).not.toMatch(/display:\s*none/);
+    const base = code.match(/(?:^|\})\s*\.brand\s*\{([^}]*)\}/);
+    expect(base, "a .brand rule").toBeTruthy();
+    expect(base![1]).not.toMatch(/visibility:\s*hidden|opacity:\s*0\b|display:\s*none/);
+  });
+
+  it("splits the hero in two columns only from 901px, with the description behind a thin rule", () => {
+    const block = code.match(/@media \(min-width: 901px\) \{\s*\.hero \{[\s\S]*?\n\}/);
+    expect(block, "a min-width: 901px hero block").toBeTruthy();
+    expect(block![0]).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 27rem\)/);
+    expect(block![0]).toMatch(/\.hero-side \{[^}]*border-left:\s*1px solid var\(--line\)/);
+    // outside that block the hero is one column
+    const hero = code.match(/(?:^|\})\s*\.hero\s*\{([^}]*)\}/);
+    expect(hero![1]).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\);/);
+  });
+
+  it("hides .brand with no rule other than the waiting-state one", () => {
+    const hiding = [...code.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(
+      ([, sel, body]) =>
+        /\.brand/.test(sel) && /visibility:\s*hidden|opacity:\s*0|display:\s*none/.test(body),
+    );
+    expect(hiding.map(([, sel]) => sel.trim())).toEqual(['.brand[data-shown="false"]']);
   });
 });

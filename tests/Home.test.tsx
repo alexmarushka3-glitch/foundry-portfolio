@@ -54,10 +54,21 @@ describe("Home page", () => {
     expect(screen.getAllByRole("link", { name: "Build a web app" })).toHaveLength(1);
   });
 
+  it("has one nav brand link, reachable by its name and shown when the browser cannot watch the hero", () => {
+    render(<Home />);
+    const link = screen.getByRole("link", { name: "Foundry" });
+    expect(link.className).toBe("brand");
+    expect(link.getAttribute("href")).toBe("#top");
+    expect(link.getAttribute("data-shown")).toBe("true");
+  });
+
   it("shows the logo in the nav and next to the title, hidden from screen readers", () => {
     const { container } = render(<Home />);
     const marks = container.querySelectorAll("svg[aria-hidden='true']");
     expect(container.querySelector(".nav .brand svg")).toBeTruthy();
+    // the nav's copy is the first thing in the header, and there is only one
+    expect(container.querySelector("header.nav")!.firstElementChild?.className).toBe("brand");
+    expect(container.querySelectorAll("a.brand")).toHaveLength(1);
     expect(container.querySelector(".hero .hero-mark")).toBeTruthy();
     expect(marks.length).toBeGreaterThanOrEqual(2);
   });
@@ -90,14 +101,14 @@ describe("Home page", () => {
     expect(screen.getByRole("region", { name: "What a live run does" })).toBeTruthy();
   });
 
-  it("shows the word Foundry under the hero logo, as the page's visible h1", () => {
+  it("shows the word Foundry beside the hero logo, as the page's visible h1", () => {
     const { container } = render(<Home />);
     const h1 = container.querySelector(".hero .lockup > h1")!;
     expect(h1.textContent).toBe("Foundry");
     expect(h1.className).toBe("hero-name");
     expect(h1.classList.contains("sr-only")).toBe(false);
     expect(h1.getAttribute("aria-hidden")).toBeNull();
-    // the mark comes first, the word after it (the CSS stacks them)
+    // the mark comes first, the word after it (side by side)
     expect([...container.querySelector(".hero .lockup")!.children].map((c) => c.tagName)).toEqual([
       "svg",
       "H1",
