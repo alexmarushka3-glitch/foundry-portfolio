@@ -15,8 +15,8 @@ export async function POST(req: Request) {
   const crossSite = blockCrossSite(req);
   if (crossSite) return crossSite;
 
-  // Slow down guessing: five tries per address per 15 minutes.
-  if (!serverState().loginLimiter.hit(visitorAddress(req.headers))) {
+  // Slow down guessing: five tries per address per 15 minutes, counted before the body is read.
+  if (!(await serverState().loginLimiter.hit(visitorAddress(req.headers)))) {
     return Response.json(
       { error: "Too many attempts. Try again in a few minutes." },
       { status: 429 },

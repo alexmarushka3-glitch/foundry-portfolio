@@ -1,18 +1,46 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
-// The admin dashboard is protected by one shared secret, ADMIN_TOKEN. With no token set, the dashboard
-// and its API don't exist (404). Signing in sets an HTTP-only cookie holding a value derived from the token.
+// The admin dashboard is protected by one shared secret, ADMIN_TOKEN. With no token set, or one shorter than
+// MIN_ADMIN_TOKEN_LENGTH, the dashboard and its API don't exist (404). Signing in sets an HTTP-only cookie holding
+// a value derived from the token.
 
 export const ADMIN_COOKIE = "foundry_admin";
 export const ADMIN_SESSION_SECONDS = 8 * 3600;
 
-export const adminEnabled = (): boolean => Boolean(process.env.ADMIN_TOKEN);
+/** A shorter token could be guessed, so it counts as no token at all. */
+export const MIN_ADMIN_TOKEN_LENGTH = 24;
+
+const g = globalThis as typeof globalThis & { __foundryAdminTokenWarned?: boolean };
+
+/**
+ * The admin token, or null when none is set or it is too short to use. A too-short token is reported in the server
+ * log once per server instance. The message never holds the token, its length or any part of it.
+ */
+function adminToken(): string | null {
+  const token = process.env.ADMIN_TOKEN;
+  if (!token) return null;
+  if (token.length >= MIN_ADMIN_TOKEN_LENGTH) return token;
+  if (!g.__foundryAdminTokenWarned) {
+    g.__foundryAdminTokenWarned = true;
+    console.warn(
+      `admin: the admin dashboard is off because ADMIN_TOKEN is shorter than ${MIN_ADMIN_TOKEN_LENGTH} characters. Set a longer random value to turn it on.`,
+    );
+  }
+  return null;
+}
+
+/** Test helper: let the too-short warning be logged again. */
+export function resetAdminTokenWarning(): void {
+  delete g.__foundryAdminTokenWarned;
+}
+
+export const adminEnabled = (): boolean => adminToken() !== null;
 
 const digest = (s: string) => createHash("sha256").update(s).digest();
 
 /** True when `input` is the admin token. Compares fixed-length digests in constant time. */
 export function tokenMatches(input: string): boolean {
-  const token = process.env.ADMIN_TOKEN;
+  const token = adminToken();
   if (!token) return false;
   return timingSafeEqual(digest(input), digest(token));
 }
@@ -26,14 +54,14 @@ const sign = (token: string, exp: string) =>
  * It also changes whenever the token does, which signs everyone out.
  */
 export function sessionValue(now = Date.now()): string | null {
-  const token = process.env.ADMIN_TOKEN;
+  const token = adminToken();
   if (!token) return null;
   const exp = String(now + ADMIN_SESSION_SECONDS * 1000);
   return `${exp}.${sign(token, exp)}`;
 }
 
 export function sessionValid(cookieValue: string | undefined, now = Date.now()): boolean {
-  const token = process.env.ADMIN_TOKEN;
+  const token = adminToken();
   if (!token || !cookieValue) return false;
   const [exp, mac, extra] = cookieValue.split(".");
   if (extra !== undefined || !exp || !mac || !/^\d{1,15}$/.test(exp)) return false;
