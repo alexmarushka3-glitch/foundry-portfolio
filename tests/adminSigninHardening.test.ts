@@ -249,3 +249,139 @@ describe("the sign-in limit", () => {
     expect(await brake.hit("192.0.2.1")).toBe(true);
   });
 });
+
+describe("admin sign-in: more security checks", () => {
+  const LONG = "correct horse battery staple";
+  const post = (
+    body: unknown,
+    headers: Record<string, string> = { "x-forwarded-for": "192.0.2.50" },
+    raw = false,
+  ) =>
+    login(
+      new Request("http://t/api/admin/login", {
+        method: "POST",
+        headers: { "content-type": "application/json", ...headers },
+        body: raw ? (body as string) : JSON.stringify(body),
+      }),
+    );
+  const get = (
+    path: string,
+    mod: { GET: (r: Request) => Promise<Response> },
+    headers: Record<string, string> = {},
+  ) => mod.GET(new Request(`http://t${path}`, { headers }));
+  const send = (
+    path: string,
+    mod: { POST: (r: Request) => Promise<Response> },
+    headers: Record<string, string> = {},
+  ) =>
+    mod.POST(
+      new Request(`http://t${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...headers },
+        body: "{}",
+      }),
+    );
+
+  it("every admin route except logout answers 404 (never 401 or 200) with a short token, even with a valid-looking cookie", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const actions = await import("@/app/api/admin/actions/route");
+    const share = await import("@/app/api/admin/share/route");
+    const snapshot = await import("@/app/api/admin/snapshot/route");
+    const statsMod = await import("@/app/api/admin/stats/route");
+    process.env.ADMIN_TOKEN = "k".repeat(23);
+    const cookie = { cookie: "foundry_admin=123.abc" };
+    const results = [
+      (await send("/api/admin/actions", actions, cookie)).status,
+      (await send("/api/admin/share", share, cookie)).status,
+      (await send("/api/admin/snapshot", snapshot, cookie)).status,
+      (await get("/api/admin/snapshot", snapshot, cookie)).status,
+      (await get("/api/admin/stats", statsMod, cookie)).status,
+      (await post({ token: "k".repeat(23) })).status,
+    ];
+    expect(results).toEqual([404, 404, 404, 404, 404, 404]);
+  });
+
+  it("a session made under a long token stops working when the token becomes short or different", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    process.env.ADMIN_TOKEN = LONG;
+    const value = sessionValue()!;
+    const cookie = { cookie: `foundry_admin=${value}` };
+    expect((await get("/api/admin/stats", stats_(), cookie)).status).toBe(200);
+    process.env.ADMIN_TOKEN = "short";
+    expect((await get("/api/admin/stats", stats_(), cookie)).status).toBe(404);
+    process.env.ADMIN_TOKEN = "a different long token 123456";
+    expect((await get("/api/admin/stats", stats_(), cookie)).status).toBe(401);
+  });
+  function stats_() {
+    return { GET: stats };
+  }
+
+  it("does not trim: a 24-character token with surrounding spaces needs those spaces", async () => {
+    process.env.ADMIN_TOKEN = ` ${"k".repeat(22)} `;
+    expect(adminEnabled()).toBe(true);
+    expect((await post({ token: "k".repeat(22) })).status).toBe(401);
+    expect((await post({ token: ` ${"k".repeat(22)} ` })).status).toBe(200);
+  });
+
+  it("a token of only whitespace does not turn the dashboard on", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    process.env.ADMIN_TOKEN = " ".repeat(30);
+    expect(adminEnabled()).toBe(false);
+  });
+
+  it("through the route: addresses are counted separately and a header-name case change does not help", async () => {
+    process.env.ADMIN_TOKEN = LONG;
+    const a = { "x-forwarded-for": "192.0.2.60" };
+    for (let i = 0; i < 5; i++) expect((await post({ token: "x" }, a)).status).toBe(401);
+    expect((await post({ token: "x" }, a)).status).toBe(429);
+    expect((await post({ token: "x" }, { "X-Forwarded-For": "192.0.2.60" })).status).toBe(429);
+    expect((await post({ token: "x" }, { "x-forwarded-for": "  192.0.2.60  " })).status).toBe(429);
+    expect((await post({ token: "x" }, { "x-forwarded-for": "192.0.2.60, 10.0.0.1" })).status).toBe(
+      429,
+    );
+    expect((await post({ token: "x" }, { "x-forwarded-for": "192.0.2.61" })).status).toBe(401);
+  });
+
+  it("the same IPv6 address in upper or lower case shares one count", async () => {
+    process.env.ADMIN_TOKEN = LONG;
+    for (let i = 0; i < 5; i++)
+      expect((await post({ token: "x" }, { "x-forwarded-for": "2001:db8::abcd" })).status).toBe(
+        401,
+      );
+    expect((await post({ token: "x" }, { "x-forwarded-for": "2001:DB8::ABCD" })).status).toBe(429);
+  });
+
+  it("with no address header, tries share one bucket and are still limited", async () => {
+    process.env.ADMIN_TOKEN = LONG;
+    for (let i = 0; i < 5; i++) expect((await post({ token: "x" }, {})).status).toBe(401);
+    expect((await post({ token: "x" }, {})).status).toBe(429);
+  });
+
+  it("the 429 comes before the body is read and says nothing about the token", async () => {
+    process.env.ADMIN_TOKEN = LONG;
+    for (let i = 0; i < 5; i++) await post({ token: "x" });
+    const wrong = await post({ token: "x" });
+    const right = await post({ token: LONG });
+    const broken = await post("{not json", undefined, true);
+    for (const r of [wrong, right, broken]) expect(r.status).toBe(429);
+    const bodies = await Promise.all([wrong, right, broken].map((r) => r.text()));
+    expect(new Set(bodies).size).toBe(1);
+    expect(right.headers.get("set-cookie")).toBeNull();
+  });
+
+  it("a successful sign-in counts as a try and does not clear the count", async () => {
+    process.env.ADMIN_TOKEN = LONG;
+    for (let i = 0; i < 4; i++) expect((await post({ token: "x" })).status).toBe(401);
+    expect((await post({ token: LONG })).status).toBe(200); // the 5th try
+    expect((await post({ token: LONG })).status).toBe(429); // the 6th is refused even with the right token
+  });
+
+  it("in Redis: tries made while locked out do not push the 15-minute expiry later", async () => {
+    const fake = fakeUpstash();
+    const brake = new RedisLoginBrake(fake.config);
+    for (let i = 0; i < 8; i++) await brake.hit("192.0.2.1");
+    const expires = fake.calls.map((c) => c.commands[1]);
+    expect(expires.every((e) => e[0] === "EXPIRE" && e[2] === 900 && e[3] === "NX")).toBe(true);
+    expect([...fake.ttls.values()]).toEqual([900]);
+  });
+});
