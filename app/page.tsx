@@ -37,7 +37,7 @@ export default function Home() {
         <section className="hero">
           <div className="lockup">
             <Logo className="hero-mark" />
-            <h1 className="sr-only">{profile.headline}</h1>
+            <h1 className="hero-name">{profile.headline}</h1>
           </div>
           <p className="hero-tagline">{profile.tagline}</p>
           <div className="hero-side">
