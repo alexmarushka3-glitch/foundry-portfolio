@@ -24,5 +24,8 @@ skills-lock.json
 test-results/
 playwright-report/
 
+# Screenshots from `npm run shots` (a manual look after a UI change)
+.shots/
+
 # Private notes: session history and claims (not for the public repo)
 docs/private/

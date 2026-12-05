@@ -50,12 +50,15 @@ npm test             # vitest, no network or key needed
 npm run build
 npm run test:ui      # Playwright in Chrome (e2e/), starts the dev server; BASE_URL=<site> tests the live site; recorded examples only
 npm run test:ui:browsers   # @lock tests in Firefox and WebKit; once: npx.cmd playwright install firefox webkit
+npm run shots        # screenshots of a page into .shots/ (1280 and 390 px, light and dark); needs the dev server running
 npm run recordings:live    # rebuild the generated recording files from recordings-src/live/
 npx.cmd vite-node scripts/record-live-runs.ts -- --requests 3 --confirm   # records live runs, costs money
 npx.cmd vite-node scripts/run-eval.ts -- --runs 8 --confirm   # real live runs, costs money
 ```
 
 On Windows PowerShell, run `npx.cmd` instead of `npx` (the `npx.ps1` script is blocked by the execution policy).
+
+After a UI change, look at the page with `npm run shots`: see `.claude/rules/ui-check.md`.
 
 Run `npm run typecheck` and `npm test` before pushing. The Stop hook runs the typecheck and `tests/copy.test.ts` only when uncommitted files under `app`, `components`, `lib`, `scripts`, `tests`, `docs` or `public`, or `package.json`, `tsconfig.json`, `next.config.ts` or `vitest.config.ts`, have changed. It does not run the full suite, and it skips committed work, `vercel.json`, `e2e/` and `recordings-src/`.
 
