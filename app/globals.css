@@ -381,15 +381,30 @@ main,
   -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent);
   mask-image: linear-gradient(to bottom, #000 45%, transparent);
 }
+/* the logo with the word Foundry centred under it. The lockup is exactly as wide as the logo, so the word can
+   never push the logo off the left edge or the title to the right; its size follows the logo's (a quarter of
+   it: 16 to 22px), which keeps the seven letters narrower than the logo. */
 .lockup {
+  --mark: clamp(64px, 8vw, 88px);
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
+  justify-self: start;
+  gap: 8px;
+  width: var(--mark);
 }
 .hero-mark {
   flex: none;
-  width: clamp(64px, 8vw, 88px);
+  width: var(--mark);
   height: auto;
+}
+.hero-name {
+  margin: 0;
+  font-size: calc(var(--mark) / 4);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
 }
 .hero-tagline {
   margin: 0;

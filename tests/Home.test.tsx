@@ -81,6 +81,20 @@ describe("Home page", () => {
     expect([...side.children].map((c) => c.className)).toEqual(["hero-lede", "hero-actions"]);
   });
 
+  it("shows the word Foundry under the hero logo, as the page's visible h1", () => {
+    const { container } = render(<Home />);
+    const h1 = container.querySelector(".hero .lockup > h1")!;
+    expect(h1.textContent).toBe("Foundry");
+    expect(h1.className).toBe("hero-name");
+    expect(h1.classList.contains("sr-only")).toBe(false);
+    expect(h1.getAttribute("aria-hidden")).toBeNull();
+    // the mark comes first, the word after it (the CSS stacks them)
+    expect([...container.querySelector(".hero .lockup")!.children].map((c) => c.tagName)).toEqual([
+      "svg",
+      "H1",
+    ]);
+  });
+
   it("names the site in the nav and links the sections in page order, with no projects or made-up dashboard on the home page", () => {
     render(<Home />);
     const nav = within(screen.getByRole("navigation", { name: "Sections" }));

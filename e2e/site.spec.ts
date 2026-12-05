@@ -89,6 +89,58 @@ test("the hero puts a large logo at the far left with the title spread across be
   expect(await decisions.evaluate((el) => getComputedStyle(el).fontSize)).toBe("24px");
 });
 
+for (const width of [1280, 900, 390]) {
+  test(`at ${width}px the word Foundry shows under the hero logo, centred on it and no wider`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready); // measure with the web font in, never mid-swap
+    const name = page.locator(".hero h1");
+    await expect(name).toHaveText("Foundry");
+    const [mark, title, content] = await Promise.all(
+      [".hero .hero-mark", ".hero-tagline", ".facts"].map(
+        async (s) => (await page.locator(s).first().boundingBox())!,
+      ),
+    );
+    // the letters themselves, not the h1's box
+    const word = await name.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const r = range.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    });
+    // really on screen: readable size, not clipped to a pixel, and in the ink colour at full opacity
+    const style = await name.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { size: parseFloat(s.fontSize), opacity: s.opacity, clip: s.clip, pos: s.position };
+    });
+    expect(style.size).toBeGreaterThanOrEqual(16);
+    expect(style.opacity).toBe("1");
+    expect(style.pos).not.toBe("absolute");
+    expect(word.width).toBeGreaterThan(40);
+    // under the logo, centred on it, and no wider than it
+    expect(word.y).toBeGreaterThanOrEqual(mark.y + mark.height);
+    expect(word.y - (mark.y + mark.height)).toBeLessThan(24);
+    expect(Math.abs(word.x + word.width / 2 - (mark.x + mark.width / 2))).toBeLessThan(2);
+    expect(word.width).toBeLessThanOrEqual(mark.width);
+    // the logo stays at the left edge of the content
+    expect(Math.abs(mark.x - content.x)).toBeLessThan(2);
+    if (width > 640) {
+      // the title still sits beside the logo and the word, not under them
+      expect(word.x + word.width).toBeLessThanOrEqual(title.x);
+      expect(title.y).toBeLessThan(mark.y + mark.height);
+    } else {
+      // on a phone: logo, then the word, then the title
+      expect(word.y + word.height).toBeLessThanOrEqual(title.y);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+  });
+}
+
 test("on a phone the hero stacks: the logo above the title, nothing wider than the screen", async ({
   page,
 }) => {
