@@ -3,6 +3,7 @@ import { POST as actions } from "@/app/api/admin/actions/route";
 import { POST as login } from "@/app/api/admin/login/route";
 import { GET as stats } from "@/app/api/admin/stats/route";
 import { cookieFromHeader, sessionValid, sessionValue, tokenMatches } from "@/lib/server/adminAuth";
+import { FailClosedLiveBrake, RedisLiveBrake } from "@/lib/server/liveBrake";
 import { serverState } from "@/lib/server/state";
 
 const TOKEN = "correct horse battery staple";
@@ -144,6 +145,36 @@ describe("POST /api/admin/actions", () => {
     });
     expect((await (await act("reset-limits")).json()).server.limits.usedToday).toBe(0);
     expect((await (await act("clear-log")).json()).runs).toEqual([]);
+  });
+
+  it("still builds the overview, and answers a limits reset, while the live brake's database is down", async () => {
+    const limits = { perHour: 2, perNetworkHour: 6, perDay: 12 };
+    const warn = vi.fn();
+    serverState().liveLimiter = new FailClosedLiveBrake(
+      new RedisLiveBrake(limits, {
+        url: "https://redis.test",
+        token: "t",
+        fetchFn: (async () => {
+          throw new Error("database unreachable");
+        }) as unknown as typeof fetch,
+      }),
+      limits,
+      warn,
+    );
+    const overview = await stats(new Request("http://t/api/admin/stats", { headers: asAdmin() }));
+    expect(overview.status).toBe(200);
+    expect((await overview.json()).server.limits).toMatchObject({
+      perHour: 2,
+      perNetworkHour: 6,
+      perDay: 12,
+      usedToday: 0,
+      visitorsTracked: 0,
+      unreachable: true,
+    });
+    const reset = await act("reset-limits");
+    expect(reset.status).toBe(200);
+    expect((await reset.json()).server.limits.unreachable).toBe(true);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/live brake: reset failed/));
   });
 });
 

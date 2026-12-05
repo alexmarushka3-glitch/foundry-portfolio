@@ -29,6 +29,10 @@ export default function ControlPanel({
   const [confirm, setConfirm] = useState<AdminAction | null>(null);
   const { limits } = server;
   const dayShare = limits.perDay ? Math.min(1, limits.usedToday / limits.perDay) : 1;
+  // The counts could not be read, so don't show a made-up "0 used".
+  const usedToday = limits.unreachable
+    ? "The live-run counter can't be reached right now, so live runs are refused and today's count is not known."
+    : `${limits.usedToday} of ${limits.perDay} live runs used today`;
 
   const destructive = (action: AdminAction, label: string, sure: string) =>
     confirm === action ? (
@@ -67,16 +71,14 @@ export default function ControlPanel({
         <span className="dot" aria-hidden="true" /> {status.text}
       </p>
 
-      <div
-        className="meter"
-        role="img"
-        aria-label={`${limits.usedToday} of ${limits.perDay} live runs used today`}
-      >
+      <div className="meter" role="img" aria-label={usedToday}>
         <div className="meter-fill" style={{ width: `${dayShare * 100}%` }} />
       </div>
       <p className="meter-note">
-        {limits.usedToday} of {limits.perDay} live runs used today. {limits.perHour} per browser and{" "}
-        {limits.perNetworkHour} per network per hour.
+        {usedToday}
+        {limits.unreachable ? " The limits are " : ". "}
+        {limits.perHour} per browser and {limits.perNetworkHour} per network per hour
+        {limits.unreachable ? `, ${limits.perDay} a day for the site.` : "."}
       </p>
 
       <div className="actions">

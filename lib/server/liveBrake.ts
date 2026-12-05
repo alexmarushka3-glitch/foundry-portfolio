@@ -3,6 +3,7 @@ import {
   LiveLimiter,
   browserKey,
   browserUsedUp,
+  counterUnreachable,
   dayUsedUp,
   networkLimit,
   networkUsedUp,
@@ -11,7 +12,8 @@ import {
 import { upstashConfig, upstashPipeline, upstashTransaction, type UpstashConfig } from "./upstash";
 
 // The brake on live (paid) runs. Memory alone is per server instance and resets on a cold start. With an
-// Upstash Redis database connected, the counts are shared by every instance and survive restarts.
+// Upstash Redis database connected, the counts are shared by every instance and survive restarts, and a run is
+// refused while the database cannot be reached.
 
 export type LiveBrakeSnapshot = {
   perHour: number;
@@ -20,6 +22,8 @@ export type LiveBrakeSnapshot = {
   usedToday: number;
   dayResetsAt: number;
   visitorsTracked: number;
+  /** Set when the database holding the counts could not be read: the counts shown are not real, and live runs are refused. */
+  unreachable?: boolean;
 };
 
 export interface LiveBrake {
@@ -43,6 +47,7 @@ export class MemoryLiveBrake implements LiveBrake {
 }
 
 const DAY_MS = 86_400_000;
+const nextUtcMidnight = (now: number) => Math.floor(now / DAY_MS) * DAY_MS + DAY_MS;
 const PREFIX = "foundry:live:";
 
 /**
@@ -115,58 +120,80 @@ export class RedisLiveBrake implements LiveBrake {
       upstashPipeline(this.config, [["GET", this.dayKey()]]),
       this.keys(`${PREFIX}b:*`),
     ]);
-    const midnight = Math.floor(this.now() / DAY_MS) * DAY_MS + DAY_MS;
     return {
       perHour: this.limits.perHour,
       perNetworkHour: networkLimit(this.limits),
       perDay: this.limits.perDay,
       usedToday: Number(used) || 0,
-      dayResetsAt: midnight,
+      dayResetsAt: nextUtcMidnight(this.now()),
       visitorsTracked: visitors.length,
     };
   }
 }
 
 /**
- * Keeps live runs braked when the database is down: it falls back to this instance's own counters
- * (with a note in the server log) instead of letting every run through.
+ * Fails closed when the database is down: every run is refused (and so shown as a labelled simulation), with a
+ * note in the server log. Counting on this instance instead would hand each instance a fresh day's total and
+ * forget the runs the database had already counted.
  */
-export class FallbackLiveBrake implements LiveBrake {
+export class FailClosedLiveBrake implements LiveBrake {
   constructor(
     private primary: LiveBrake,
-    private memory: LiveBrake,
+    private limits: LiveLimits,
     private warn: (message: string) => void = (m) => console.warn(m),
+    private now: () => number = Date.now,
   ) {}
 
-  private async either<T>(what: string, run: (b: LiveBrake) => Promise<T>): Promise<T> {
+  private failed(what: string, effect: string, err: unknown): void {
+    this.warn(
+      `live brake: ${what} failed, ${effect} (${err instanceof Error ? err.message : "unknown"})`,
+    );
+  }
+
+  async check(visitor: string, browser?: string): Promise<string | null> {
     try {
-      return await run(this.primary);
+      return await this.primary.check(visitor, browser);
     } catch (err) {
-      this.warn(
-        `live brake: ${what} failed, using this instance's counters (${err instanceof Error ? err.message : "unknown"})`,
-      );
-      return run(this.memory);
+      this.failed("check", "refusing the live run", err);
+      return counterUnreachable;
     }
   }
 
-  check(visitor: string, browser?: string) {
-    return this.either("check", (b) => b.check(visitor, browser));
+  /** Nothing can be reset while the database is down; the counts there stay as they are. */
+  async reset(): Promise<void> {
+    try {
+      await this.primary.reset();
+    } catch (err) {
+      this.failed("reset", "nothing was reset", err);
+    }
   }
-  async reset() {
-    await this.memory.reset();
-    await this.either("reset", (b) => b.reset());
-  }
-  snapshot() {
-    return this.either("read", (b) => b.snapshot());
+
+  /** The limits with no counts, marked `unreachable`, so the admin page still builds and says why. */
+  async snapshot(): Promise<LiveBrakeSnapshot> {
+    try {
+      return await this.primary.snapshot();
+    } catch (err) {
+      this.failed("read", "showing no counts", err);
+      return {
+        perHour: this.limits.perHour,
+        perNetworkHour: networkLimit(this.limits),
+        perDay: this.limits.perDay,
+        usedToday: 0,
+        dayResetsAt: nextUtcMidnight(this.now()),
+        visitorsTracked: 0,
+        unreachable: true,
+      };
+    }
   }
 }
 
-/** Redis (with the memory fallback) when the Upstash REST variables are set, memory otherwise. */
+/** Redis (refusing live runs while it cannot be reached) when the Upstash REST variables are set, memory otherwise. */
 export function createLiveBrake(
   limits: LiveLimits,
   env: Record<string, string | undefined> = process.env,
 ): LiveBrake {
-  const memory = new MemoryLiveBrake(new LiveLimiter(limits));
   const config = upstashConfig(env);
-  return config ? new FallbackLiveBrake(new RedisLiveBrake(limits, config), memory) : memory;
+  return config
+    ? new FailClosedLiveBrake(new RedisLiveBrake(limits, config), limits)
+    : new MemoryLiveBrake(new LiveLimiter(limits));
 }

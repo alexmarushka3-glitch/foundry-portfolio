@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  FallbackLiveBrake,
-  MemoryLiveBrake,
-  RedisLiveBrake,
-  type LiveBrake,
-} from "@/lib/server/liveBrake";
-import { LiveLimiter } from "@/lib/server/rateLimit";
+import { FailClosedLiveBrake, RedisLiveBrake, type LiveBrake } from "@/lib/server/liveBrake";
 import { fakeUpstash } from "./fixtures/fakeUpstash";
 
 // From the security pass of December 2026: the live brake must not hand out a fresh budget on every server
@@ -27,8 +21,7 @@ describe("live brake when the database is down or erroring", () => {
 
   it("two server instances together never allow more than the day's total while the database is down", async () => {
     // Each serverless instance builds its own brake, as lib/server/state.ts does.
-    const instance = () =>
-      new FallbackLiveBrake(down, new MemoryLiveBrake(new LiveLimiter(limits)), () => {});
+    const instance = () => new FailClosedLiveBrake(down, limits, () => {});
     const instances = [instance(), instance()];
     let allowed = 0;
     for (const [n, brake] of instances.entries()) {
@@ -47,9 +40,9 @@ describe("live brake when the database is down or erroring", () => {
       if (!up) throw new Error("database unreachable");
       return fake.fetchFn(...args);
     }) as typeof fetch;
-    const brake = new FallbackLiveBrake(
+    const brake = new FailClosedLiveBrake(
       new RedisLiveBrake(limits, { ...fake.config, fetchFn }),
-      new MemoryLiveBrake(new LiveLimiter(limits)),
+      limits,
       () => {},
     );
     for (let i = 0; i < limits.perDay; i++)

@@ -1,12 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  FallbackLiveBrake,
+  FailClosedLiveBrake,
   MemoryLiveBrake,
   RedisLiveBrake,
   createLiveBrake,
-  type LiveBrake,
 } from "@/lib/server/liveBrake";
-import { LiveLimiter } from "@/lib/server/rateLimit";
+import { LiveLimiter, counterUnreachable } from "@/lib/server/rateLimit";
 import { upstashTransaction } from "@/lib/server/upstash";
 
 /** A tiny fake of the Upstash REST pipeline endpoint: counters plus SCAN, GET and DEL. */
@@ -178,31 +177,84 @@ describe("LiveLimiter (memory)", () => {
   });
 });
 
-describe("FallbackLiveBrake", () => {
-  const down: LiveBrake = {
-    check: async () => {
-      throw new Error("down");
-    },
-    reset: async () => {
-      throw new Error("down");
-    },
-    snapshot: async () => {
-      throw new Error("down");
-    },
-  };
+describe("FailClosedLiveBrake", () => {
+  const T = Date.UTC(2026, 9, 27, 12);
+  const limits = { perHour: 1, perNetworkHour: 4, perDay: 5 };
 
-  it("keeps braking from this instance's counters, and warns, when the database is down", async () => {
+  /** A Redis brake whose database can be switched off and on. */
+  function flaky() {
+    const fake = fakeUpstash();
+    const state = { up: true };
+    const fetchFn = (async (...args: Parameters<typeof fetch>) => {
+      if (!state.up) throw new Error("database unreachable");
+      return fake.config.fetchFn(...args);
+    }) as typeof fetch;
     const warn = vi.fn();
-    const brake = new FallbackLiveBrake(
-      down,
-      new MemoryLiveBrake(new LiveLimiter({ perHour: 1, perDay: 5 })),
+    const brake = new FailClosedLiveBrake(
+      new RedisLiveBrake(limits, { ...fake.config, fetchFn }, () => T),
+      limits,
       warn,
+      () => T,
     );
-    expect(await brake.check("v")).toBeNull();
-    expect(await brake.check("v")).toMatch(/1 live runs this hour/);
+    return { brake, warn, state, data: fake.data };
+  }
+
+  it("refuses every run with the counter reason, and warns each time, while the database is down", async () => {
+    const { brake, warn, state } = flaky();
+    state.up = false;
+    // The first run from a new visitor is refused too: nothing is counted on this instance instead.
+    expect(await brake.check("v", "b1")).toBe(counterUnreachable);
+    expect(await brake.check("other", "b2")).toBe(counterUnreachable);
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn.mock.calls[0][0]).toMatch(/live brake: check failed.*database unreachable/);
+  });
+
+  it("tells the visitor the truth: the run is a simulation", () => {
+    expect(counterUnreachable).toMatch(/can't be reached right now/);
+    expect(counterUnreachable).toMatch(/so this one is a simulation\.$/);
+  });
+
+  it("allows runs again, from the database's own counts, once the database answers", async () => {
+    const { brake, warn, state } = flaky();
+    expect(await brake.check("v", "b1")).toBeNull();
+    state.up = false;
+    expect(await brake.check("v", "b1")).toBe(counterUnreachable);
+    expect(await brake.check("w", "b2")).toBe(counterUnreachable);
+    state.up = true;
+    // Refusals during the outage were not counted, and the run from before it still is.
+    expect(await brake.check("w", "b2")).toBeNull();
+    expect(await brake.check("v", "b1")).toMatch(/1 live runs this hour/);
+    expect(await brake.snapshot()).toMatchObject({ usedToday: 2, visitorsTracked: 2 });
+    expect((await brake.snapshot()).unreachable).toBeUndefined();
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it("still gives a snapshot when the database is down: the limits, no counts, marked unreachable", async () => {
+    const { brake, warn, state } = flaky();
+    await brake.check("v", "b1");
+    state.up = false;
+    expect(await brake.snapshot()).toEqual({
+      perHour: 1,
+      perNetworkHour: 4,
+      perDay: 5,
+      usedToday: 0,
+      dayResetsAt: Date.UTC(2026, 9, 28),
+      visitorsTracked: 0,
+      unreachable: true,
+    });
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/live brake: read failed/));
+  });
+
+  it("does not throw on reset when the database is down, warns, and leaves the counts alone", async () => {
+    const { brake, warn, state, data } = flaky();
+    await brake.check("v", "b1");
+    state.up = false;
+    await expect(brake.reset()).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/live brake: reset failed/));
+    state.up = true;
     expect((await brake.snapshot()).usedToday).toBe(1);
     await brake.reset();
-    expect(warn).toHaveBeenCalled();
+    expect(data.size).toBe(0);
   });
 });
 
@@ -211,9 +263,18 @@ describe("createLiveBrake", () => {
   it("uses memory when no database variables are set", () => {
     expect(createLiveBrake(limits, {})).toBeInstanceOf(MemoryLiveBrake);
   });
-  it("uses Redis, with the memory fallback, when the Upstash REST variables are set", () => {
+  it("uses Redis, refusing runs while it cannot be reached, when the Upstash REST variables are set", () => {
     expect(
       createLiveBrake(limits, { KV_REST_API_URL: "https://a", KV_REST_API_TOKEN: "t" }),
-    ).toBeInstanceOf(FallbackLiveBrake);
+    ).toBeInstanceOf(FailClosedLiveBrake);
+  });
+  it("keeps counting in memory, as before, when no database is set", async () => {
+    const brake = createLiveBrake(limits, {});
+    expect(await brake.check("v")).toBeNull();
+    expect(await brake.check("v")).toMatch(/used up/);
+    expect(await brake.snapshot()).toMatchObject({ usedToday: 1 });
+    expect((await brake.snapshot()).unreachable).toBeUndefined();
+    await brake.reset();
+    expect(await brake.check("v")).toBeNull();
   });
 });
