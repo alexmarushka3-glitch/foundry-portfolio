@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, cleanup, render, screen } from "@testing-library/react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import NavBrand from "@/components/NavBrand";
 
@@ -106,13 +107,68 @@ describe("NavBrand", () => {
       /\/\*[\s\S]*?\*\//g,
       "",
     );
-    // the last reduced-motion block is the page-wide one; .brand must be in a rule there that drops transitions
+    // the last reduced-motion block is the page-wide one. Both states must be named in a rule there that drops
+    // transitions: the hidden state's own rule is more specific than a bare .brand, so .brand alone would
+    // still let it fade out.
     const block = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: reduce) {"));
-    const rules = [...block.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selector]) =>
-      selector.split(",").some((s) => s.trim() === ".brand"),
-    );
-    expect(rules.length, "a rule naming .brand").toBeGreaterThan(0);
-    expect(rules.some(([, , body]) => /transition:\s*none/.test(body))).toBe(true);
+    for (const state of [".brand", '.brand[data-shown="false"]']) {
+      const rules = [...block.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selector]) =>
+        selector.split(",").some((s) => s.trim() === state),
+      );
+      expect(rules.length, `a rule naming ${state}`).toBeGreaterThan(0);
+      expect(
+        rules.some(([, , body]) => /transition:\s*none/.test(body)),
+        `${state} drops its transition`,
+      ).toBe(true);
+    }
+  });
+
+  it("measures the nav again when the window is resized, since the nav is taller on a phone", () => {
+    const { made, disconnect } = stubObserver();
+    const height = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue({ height: 64 } as DOMRect);
+    const { container } = render(<Page />);
+    expect(made).toHaveLength(1);
+    expect(made[0].options?.rootMargin).toBe("-64px 0px 0px 0px");
+
+    height.mockReturnValue({ height: 76 } as DOMRect);
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(made).toHaveLength(2);
+    expect(disconnect).toHaveBeenCalledTimes(1); // the old one is dropped
+    expect(made[1].options?.rootMargin).toBe("-76px 0px 0px 0px");
+    expect(made[1].watched).toEqual([container.querySelector(".hero .lockup")]);
+    // a resize that leaves the nav as tall as it was changes nothing
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(made).toHaveLength(2);
+  });
+
+  it("stops listening for resizes when it is removed", () => {
+    const { made } = stubObserver();
+    const { unmount } = render(<Page />);
+    unmount();
+    window.dispatchEvent(new Event("resize"));
+    expect(made).toHaveLength(1);
+  });
+
+  it("shows without JavaScript: a noscript style undoes the hidden state", () => {
+    stubObserver();
+    const { container } = render(<Page />);
+    const noscript = container.querySelector("header.nav noscript");
+    expect(noscript, "a noscript element next to the link").toBeTruthy();
+    // React fills a noscript only on the server, which is where a visitor without JavaScript gets it from
+    const html = renderToStaticMarkup(<NavBrand />);
+    const style = html.match(/<noscript><style>([^<]*)<\/style><\/noscript>/);
+    expect(style, "a style inside the noscript").toBeTruthy();
+    expect(style![1]).toContain(".brand[data-shown=");
+    expect(style![1]).toMatch(/visibility:\s*visible/);
+    expect(style![1]).toMatch(/opacity:\s*1/);
+    // and the server sends the link hidden, so it never flashes at the top of the page before the script runs
+    expect(html).toContain('data-shown="false"');
   });
 
   it("stops watching when it is removed", () => {

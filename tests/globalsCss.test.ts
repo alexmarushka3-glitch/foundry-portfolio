@@ -202,7 +202,7 @@ describe("app/globals.css and shadcn", () => {
     const rule = code.match(/\.hero-name\s*\{([^}]*)\}/);
     expect(rule, "a .hero-name rule").toBeTruthy();
     // 48px on a phone up to 76px on a wide screen (Dec 4, 2026: Alex asked for the name large and bold)
-    expect(rule![1]).toMatch(/font-size:\s*clamp\(3rem, 7vw, 4\.75rem\)/);
+    expect(rule![1]).toMatch(/font-size:\s*min\(clamp\(3rem, 7vw, 4\.75rem\), 15vw\)/);
     expect(rule![1]).toMatch(/font-weight:\s*700/);
     expect(rule![1]).not.toMatch(/display:\s*none|visibility:\s*hidden|clip|position:\s*absolute/);
     // no other rule may hide it

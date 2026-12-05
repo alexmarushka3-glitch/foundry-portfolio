@@ -251,6 +251,11 @@ h4 {
     visibility 0s;
 }
 /* hidden while the hero's own logo and name are on screen (components/NavBrand.tsx); it keeps its place */
+/* NavBrand's noscript holds one style rule (it shows the link when there is no JavaScript). The element itself
+   must not become a cell of the nav's grid; its rule applies all the same. */
+.nav > noscript {
+  display: none;
+}
 .brand[data-shown="false"] {
   visibility: hidden;
   opacity: 0;
@@ -382,6 +387,11 @@ main,
   .hero-tagline {
     grid-column: 1;
   }
+  /* if the right column is the taller one, the spare height goes between the name and the title: the logo
+     stays level with the top of the column and the title's last line with its bottom */
+  .lockup {
+    align-self: start;
+  }
   .hero-tagline {
     align-self: end;
   }
@@ -425,7 +435,9 @@ main,
 }
 .hero-name {
   margin: 0;
-  font-size: clamp(3rem, 7vw, 4.75rem);
+  /* 48 to 76px. The 15vw cap only bites when the visitor's own text size is set much larger than usual:
+     the word does not wrap, so on a phone it must not outgrow the screen. */
+  font-size: min(clamp(3rem, 7vw, 4.75rem), 15vw);
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.04em;
@@ -434,8 +446,7 @@ main,
 /* under the name, and smaller than it: the name is the title now, this says what it does */
 .hero-tagline {
   margin: 0;
-  /* 38ch depends on the font, so the room on the right is reserved outright */
-  max-width: min(38ch, 100% - 40px);
+  max-width: min(38ch, 100%);
   font-size: clamp(1.6rem, 3vw, 2.25rem);
   font-weight: 550;
   line-height: 1.1;
@@ -2026,6 +2037,7 @@ html[data-theme="dark"] .stage {
   }
   .btn,
   .brand,
+  .brand[data-shown="false"],
   .idea textarea,
   .reality-col summary::after {
     transition: none;

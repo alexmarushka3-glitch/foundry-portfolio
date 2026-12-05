@@ -228,6 +228,57 @@ for (const width of [320, 390, 641, 768, 900, 901, 1000, 1100, 1600]) {
   });
 }
 
+for (const width of [901, 1000, 1280, 1600]) {
+  test(`at ${width}px the right-hand column starts level with the logo and ends level with the title${width >= 1280 ? ", which stays on two lines" : ""}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready);
+    const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
+    const [mark, title, side, actions] = await Promise.all([
+      box(".hero .hero-mark"),
+      box(".hero-tagline"),
+      box(".hero-side"),
+      box(".hero-actions"),
+    ]);
+    // whichever column is taller, the logo is at the top of the row and the title's last line at the bottom
+    expect(Math.abs(side.y - mark.y)).toBeLessThan(2);
+    expect(Math.abs(side.y + side.height - (title.y + title.height))).toBeLessThan(2);
+    expect(Math.abs(actions.y + actions.height - (title.y + title.height))).toBeLessThan(2);
+    const lines = await page.locator(".hero-tagline").evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return Math.round(
+        range.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
+      );
+    });
+    expect(lines).toBeLessThanOrEqual(width >= 1280 ? 2 : 3);
+  });
+}
+
+for (const width of [320, 390]) {
+  test(`at ${width}px with the visitor's text size doubled, the name still fits on the screen`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    // what a browser's "very large" text setting does: the root font size goes from 16px to 32px
+    await page.addStyleTag({ content: "html { font-size: 200%; }" });
+    await page.evaluate(() => document.fonts.ready);
+    const word = await page.locator(".hero h1").evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const r = range.getBoundingClientRect();
+      return { right: r.right, size: parseFloat(getComputedStyle(el).fontSize) };
+    });
+    expect(word.right).toBeLessThanOrEqual(width - 16); // inside the page's side padding
+    expect(word.size).toBeGreaterThanOrEqual(48);
+  });
+}
+
 // The nav's small logo and name would repeat the hero's while those are on screen, so they wait (NavBrand).
 for (const width of [1280, 390]) {
   test(`at ${width}px the nav logo and name are hidden while the hero's are on screen, and come back after scrolling past them`, async ({
@@ -240,10 +291,11 @@ for (const width of [1280, 390]) {
     await expect(brand).toHaveCount(1);
     await expect(brand).toBeHidden();
     await expect(page.getByRole("heading", { level: 1, name: "Foundry" })).toBeInViewport();
-    // hidden means out of the tab order too: Tab from the skip link never lands on it
+    // hidden means out of the tab order too: Tab goes from the skip link straight to the first section link
     await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => document.activeElement?.className)).toBe("skip");
     await page.keyboard.press("Tab");
-    expect(await page.evaluate(() => document.activeElement?.className)).not.toBe("brand");
+    expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Demo");
     // it keeps its place in the nav, so nothing moves when it comes back
     const linksBefore = (await page.locator("header.nav nav").boundingBox())!;
 
