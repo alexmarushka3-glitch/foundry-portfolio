@@ -459,7 +459,7 @@ main,
   letter-spacing: -0.02em;
   text-wrap: pretty;
 }
-.statement mark {
+.statement .verb {
   padding: 0 0.2em;
   border-radius: 6px;
   background: color-mix(in srgb, var(--ink) 8%, transparent);

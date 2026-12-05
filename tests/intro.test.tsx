@@ -25,12 +25,35 @@ describe("home intro sections", () => {
     const text = container.textContent ?? "";
     expect(text).toMatch(/^In a live run, Foundry plans a small web app, builds it, and tests it/);
     expect(text.match(/web app/gi)).toHaveLength(1);
-    expect([...container.querySelectorAll("mark")].map((m) => m.textContent)).toEqual([
+    expect([...container.querySelectorAll(".statement .verb")].map((m) => m.textContent)).toEqual([
       "plans",
       "builds",
       "tests",
     ]);
     expect(text).not.toMatch(BANNED);
+  });
+
+  it("picks the verbs out with plain spans, so no screen reader announces a highlight", () => {
+    const { container } = render(<Statement />);
+    // some screen readers read <mark> aloud as "highlight" at each verb; a span is styling only
+    expect(container.querySelectorAll("mark")).toHaveLength(0);
+    for (const verb of container.querySelectorAll(".verb")) {
+      expect(verb.tagName).toBe("SPAN");
+      expect(verb.getAttribute("role")).toBeNull();
+      expect(verb.getAttribute("aria-label")).toBeNull();
+    }
+  });
+
+  it("makes the steps a section named by its visible heading", () => {
+    const { container } = render(<Steps />);
+    const region = screen.getByRole("region", { name: "What a live run does" });
+    expect(region.tagName).toBe("SECTION");
+    expect(region.className).toBe("steps");
+    const heading = container.querySelector("h2.steps-title")!;
+    expect(heading.id).toBeTruthy();
+    expect(region.getAttribute("aria-labelledby")).toBe(heading.id);
+    expect(region.contains(heading)).toBe(true);
+    expect(region.querySelectorAll(":scope > article.step")).toHaveLength(3);
   });
 
   it("covers all eight agents exactly once, in three steps", () => {
