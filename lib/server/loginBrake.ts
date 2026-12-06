@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import { SlidingWindowLimiter } from "./rateLimit";
-import { upstashConfig, upstashTransaction, type UpstashConfig } from "./upstash";
+import { upstashConfig, upstashPipeline, upstashTransaction, type UpstashConfig } from "./upstash";
 
 // How often one address may try to sign in to the admin dashboard: five tries per 15 minutes. Memory alone is per
 // server instance and forgets on a cold start, so with an Upstash Redis database connected the count is shared by
-// every instance and survives restarts.
+// every instance and survives restarts. A successful sign-in clears its address's count, so only failed tries add
+// up to a lockout. A locked-out address is refused before its token is looked at, so it cannot clear anything.
 
 export const LOGIN_TRIES = 5;
 export const LOGIN_WINDOW_SECONDS = 15 * 60;
@@ -12,6 +13,8 @@ export const LOGIN_WINDOW_SECONDS = 15 * 60;
 export interface LoginBrake {
   /** Counts one sign-in try for this address. Returns false when the address is over its limit. */
   hit(address: string): Promise<boolean>;
+  /** Forgets this address's tries. Called after a successful sign-in. */
+  clear(address: string): Promise<void>;
 }
 
 export class MemoryLoginBrake implements LoginBrake {
@@ -24,6 +27,10 @@ export class MemoryLoginBrake implements LoginBrake {
   async hit(address: string): Promise<boolean> {
     return this.limiter.hit(address);
   }
+
+  async clear(address: string): Promise<void> {
+    this.limiter.clear(address);
+  }
 }
 
 const PREFIX = "foundry:login:";
@@ -35,16 +42,26 @@ const PREFIX = "foundry:login:";
 export class RedisLoginBrake implements LoginBrake {
   constructor(private config: UpstashConfig) {}
 
+  private key(address: string): string {
+    return `${PREFIX}${createHash("sha256").update(address).digest("hex").slice(0, 16)}`;
+  }
+
   async hit(address: string): Promise<boolean> {
-    const key = `${PREFIX}${createHash("sha256").update(address).digest("hex").slice(0, 16)}`;
+    const key = this.key(address);
     // The count and its expiry go in one transaction, so a counter never exists without its expiry.
     const [tries] = await upstashTransaction(this.config, [
       ["INCR", key],
       ["EXPIRE", key, LOGIN_WINDOW_SECONDS, "NX"],
     ]);
-    const n = Number(tries);
-    if (!Number.isFinite(n) || n < 1) throw new Error("Database error: unexpected count");
-    return n <= LOGIN_TRIES;
+    // A reply that is not a whole-number count is no answer (the same check as the live brake). Throwing here hands
+    // the decision to the memory counter (see FallbackLoginBrake), instead of reading an odd reply as "under the limit".
+    if (!Number.isInteger(tries) || (tries as number) < 1)
+      throw new Error("Database error: unexpected count");
+    return (tries as number) <= LOGIN_TRIES;
+  }
+
+  async clear(address: string): Promise<void> {
+    await upstashPipeline(this.config, [["DEL", this.key(address)]]);
   }
 }
 
@@ -53,6 +70,9 @@ export class RedisLoginBrake implements LoginBrake {
  * server log) instead of refusing everyone. Refusing would lock the owner out of the dashboard for the whole outage,
  * and the memory counter still slows guessing down. Every try is counted in memory as well, so an address that is
  * already locked out on this instance stays locked out when the database stops answering.
+ *
+ * An address this instance already refuses is refused without asking the database, so hammering the sign-in route
+ * from one address cannot use up the database's request quota (which the live-run brake also depends on).
  */
 export class FallbackLoginBrake implements LoginBrake {
   constructor(
@@ -62,14 +82,30 @@ export class FallbackLoginBrake implements LoginBrake {
   ) {}
 
   async hit(address: string): Promise<boolean> {
-    const local = await this.memory.hit(address);
+    // Refused here already: no database call. (Reaching the database below means memory allowed this try.)
+    if (!(await this.memory.hit(address))) return false;
     try {
       return await this.primary.hit(address);
     } catch (err) {
       this.warn(
         `login brake: check failed, using this instance's counters (${err instanceof Error ? err.message : "unknown"})`,
       );
-      return local;
+      return true;
+    }
+  }
+
+  /**
+   * Clears both counts. A database error must not fail the sign-in that asked for this: it is noted in the server
+   * log, and the count left in the database ends by itself when its 15 minutes are over.
+   */
+  async clear(address: string): Promise<void> {
+    await this.memory.clear(address);
+    try {
+      await this.primary.clear(address);
+    } catch (err) {
+      this.warn(
+        `login brake: clear failed, the count in the database stays until it expires (${err instanceof Error ? err.message : "unknown"})`,
+      );
     }
   }
 }

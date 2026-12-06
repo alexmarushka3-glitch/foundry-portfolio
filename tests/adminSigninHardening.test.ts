@@ -40,6 +40,7 @@ describe("admin sign-in (lead 3)", () => {
   });
 
   it("does not turn the dashboard on for a token short enough to guess", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
     process.env.ADMIN_TOKEN = "a";
     expect(adminEnabled()).toBe(false);
     expect((await attempt("a")).status).not.toBe(200);
@@ -81,6 +82,7 @@ describe("the minimum admin token length", () => {
     stats(new Request("http://t/api/admin/stats", { headers }));
 
   it("is 24 characters: 23 is off and 24 is on", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(MIN_ADMIN_TOKEN_LENGTH).toBe(24);
     process.env.ADMIN_TOKEN = "k".repeat(23);
     expect(adminEnabled()).toBe(false);
@@ -127,6 +129,8 @@ describe("the minimum admin token length", () => {
     const message = warn.mock.calls[0].map(String).join(" ");
     expect(message).toMatch(/admin dashboard is off/);
     expect(message).toMatch(/ADMIN_TOKEN is shorter than 24 characters/);
+    // The real rule: spaces (or a line break) around the value are not counted.
+    expect(message).toMatch(/not counting spaces around it/);
     // No piece of the token (any three characters in a row) and not its length.
     for (let i = 0; i + 3 <= short.length; i++)
       expect(message).not.toContain(short.slice(i, i + 3));
@@ -175,6 +179,9 @@ describe("the sign-in limit", () => {
     const warn = vi.fn();
     const down: LoginBrake = {
       hit: async () => {
+        throw new Error("down");
+      },
+      clear: async () => {
         throw new Error("down");
       },
     };
@@ -316,11 +323,57 @@ describe("admin sign-in: more security checks", () => {
     return { GET: stats };
   }
 
-  it("does not trim when comparing: a token with surrounding spaces needs those spaces", async () => {
-    process.env.ADMIN_TOKEN = ` ${"k".repeat(24)} `;
+  // The rule: the stored token is trimmed once, and that trimmed value is the token everywhere (length rule,
+  // comparison, cookie signature). What is typed in the form is never trimmed: it must equal the trimmed token exactly.
+  it("a token stored with a trailing line break accepts the bare value typed in the form", async () => {
+    const bare = "k".repeat(24);
+    for (const [i, stored] of [`${bare}\n`, `${bare}\r\n`].entries()) {
+      process.env.ADMIN_TOKEN = stored;
+      expect(adminEnabled()).toBe(true);
+      expect(tokenMatches(bare)).toBe(true);
+      const res = await post({ token: bare }, { "x-forwarded-for": `192.0.2.${70 + i}` });
+      expect(res.status).toBe(200);
+      const value = /foundry_admin=([^;]+)/.exec(res.headers.get("set-cookie")!)![1];
+      expect(
+        (await get("/api/admin/stats", stats_(), { cookie: `foundry_admin=${value}` })).status,
+      ).toBe(200);
+    }
+  });
+
+  it("a token stored with surrounding spaces accepts the bare value typed in the form", async () => {
+    const bare = "k".repeat(24);
+    process.env.ADMIN_TOKEN = `  ${bare} \t`;
     expect(adminEnabled()).toBe(true);
-    expect((await post({ token: "k".repeat(24) })).status).toBe(401);
-    expect((await post({ token: ` ${"k".repeat(24)} ` })).status).toBe(200);
+    expect((await post({ token: bare })).status).toBe(200);
+  });
+
+  it("signs the cookie with the trimmed token, so tidying the stored value does not sign anyone out", () => {
+    const bare = "k".repeat(24);
+    process.env.ADMIN_TOKEN = ` ${bare}\n`;
+    const value = sessionValue()!;
+    const [exp, mac] = value.split(".");
+    expect(mac).toBe(
+      createHmac("sha256", bare).update(`foundry-admin-session:${exp}`).digest("hex"),
+    );
+    process.env.ADMIN_TOKEN = bare;
+    expect(sessionValid(value)).toBe(true);
+  });
+
+  it("compares the typed value exactly: extra spaces or a line break typed in the form are not accepted", async () => {
+    const bare = "k".repeat(24);
+    process.env.ADMIN_TOKEN = ` ${bare} `;
+    // Not even the stored value as it was saved: the token is the trimmed one.
+    for (const typed of [` ${bare} `, `${bare} `, ` ${bare}`, `${bare}\n`]) {
+      expect(tokenMatches(typed)).toBe(false);
+      expect((await post({ token: typed })).status).toBe(401);
+    }
+    expect((await post({ token: bare })).status).toBe(200);
+  });
+
+  it("spaces inside a token are part of it", async () => {
+    process.env.ADMIN_TOKEN = `${LONG}\n`;
+    expect((await post({ token: LONG.replace(/ /g, "") })).status).toBe(401);
+    expect((await post({ token: LONG })).status).toBe(200);
   });
 
   it("spaces around a token do not count towards the minimum length", () => {
@@ -375,19 +428,244 @@ describe("admin sign-in: more security checks", () => {
     expect(right.headers.get("set-cookie")).toBeNull();
   });
 
-  it("a successful sign-in counts as a try and does not clear the count", async () => {
+  // The rule since the December 2026 review: only failed tries add up to a lockout. A successful sign-in clears
+  // that address's count. (Before, a successful sign-in counted as a try and cleared nothing, so the owner could
+  // lock themselves out by signing in.)
+  it("a successful sign-in clears the count: only failed tries add up to a lockout", async () => {
     process.env.ADMIN_TOKEN = LONG;
     for (let i = 0; i < 4; i++) expect((await post({ token: "x" })).status).toBe(401);
-    expect((await post({ token: LONG })).status).toBe(200); // the 5th try
-    expect((await post({ token: LONG })).status).toBe(429); // the 6th is refused even with the right token
+    expect((await post({ token: LONG })).status).toBe(200);
+    for (let i = 0; i < 5; i++) expect((await post({ token: "x" })).status).toBe(401);
+    expect((await post({ token: "x" })).status).toBe(429);
+  });
+
+  it("signing in again and again never locks the owner out", async () => {
+    process.env.ADMIN_TOKEN = LONG;
+    for (let i = 0; i < 12; i++) expect((await post({ token: LONG })).status).toBe(200);
+  });
+
+  it("a locked-out address with the right token still gets 429, and that does not clear the lock", async () => {
+    process.env.ADMIN_TOKEN = LONG;
+    for (let i = 0; i < 5; i++) expect((await post({ token: "x" })).status).toBe(401);
+    for (let i = 0; i < 2; i++) {
+      const right = await post({ token: LONG });
+      expect(right.status).toBe(429);
+      expect(right.headers.get("set-cookie")).toBeNull();
+    }
+    expect((await post({ token: "x" })).status).toBe(429);
+  });
+
+  it("a successful sign-in clears only its own address", async () => {
+    process.env.ADMIN_TOKEN = LONG;
+    const other = { "x-forwarded-for": "192.0.2.51" };
+    for (let i = 0; i < 5; i++) expect((await post({ token: "x" }, other)).status).toBe(401);
+    expect((await post({ token: LONG })).status).toBe(200);
+    expect((await post({ token: LONG }, other)).status).toBe(429);
+  });
+
+  describe("with a database connected", () => {
+    const connect = (fetchFn: typeof fetch) => {
+      process.env.ADMIN_TOKEN = LONG;
+      process.env.KV_REST_API_URL = "https://redis.test";
+      process.env.KV_REST_API_TOKEN = "t";
+      vi.stubGlobal("fetch", fetchFn);
+      resetServerState(); // build the state again, now with the database variables set
+    };
+
+    it("a successful sign-in deletes the count in the database, for every instance", async () => {
+      const fake = fakeUpstash();
+      connect(fake.fetchFn as unknown as typeof fetch);
+      for (let i = 0; i < 4; i++) expect((await post({ token: "x" })).status).toBe(401);
+      expect(fake.data.size).toBe(1);
+      expect((await post({ token: LONG })).status).toBe(200);
+      expect(fake.data.size).toBe(0);
+      expect(fake.calls.at(-1)!.commands).toEqual([
+        ["DEL", expect.stringMatching(/^foundry:login:[0-9a-f]{16}$/)],
+      ]);
+
+      resetServerState(); // the next request lands on another instance
+      for (let i = 0; i < 5; i++) expect((await post({ token: "x" })).status).toBe(401);
+      expect((await post({ token: "x" })).status).toBe(429);
+    });
+
+    it("a database error while clearing does not fail the sign-in: it warns and clears this instance's count", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const fake = fakeUpstash();
+      let failDel = true;
+      connect((async (...args: Parameters<typeof fetch>) => {
+        if (failDel && String(args[1]?.body).includes('"DEL"'))
+          throw new Error("database unreachable");
+        return fake.fetchFn(...(args as Parameters<typeof fake.fetchFn>));
+      }) as typeof fetch);
+      for (let i = 0; i < 4; i++) expect((await post({ token: "x" })).status).toBe(401);
+      const res = await post({ token: LONG });
+      expect(res.status).toBe(200);
+      expect(res.headers.get("set-cookie")).toMatch(/foundry_admin=/);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0][0])).toMatch(/login brake: clear failed/);
+      expect(String(warn.mock.calls[0][0])).not.toContain("192.0.2.50");
+      expect(String(warn.mock.calls[0][0])).not.toContain(LONG);
+      // The database still holds the five tries, so the next try is refused there, but this instance's own count
+      // was cleared: the refusal came from the database, not from memory.
+      const before = fake.calls.length;
+      expect((await post({ token: "x" })).status).toBe(429);
+      expect(fake.calls.length).toBe(before + 1);
+      failDel = false;
+    });
   });
 
   it("in Redis: tries made while locked out do not push the 15-minute expiry later", async () => {
     const fake = fakeUpstash();
     const brake = new RedisLoginBrake(fake.config);
-    for (let i = 0; i < 8; i++) await brake.hit("192.0.2.1");
+    await brake.hit("192.0.2.1");
+    const [key] = [...fake.ttls.keys()];
+    expect(fake.ttls.get(key)).toBe(900);
+    fake.ttls.set(key, 123); // time has passed: 123 seconds of the window are left
+    for (let i = 0; i < 7; i++) await brake.hit("192.0.2.1");
     const expires = fake.calls.map((c) => c.commands[1]);
     expect(expires.every((e) => e[0] === "EXPIRE" && e[2] === 900 && e[3] === "NX")).toBe(true);
-    expect([...fake.ttls.values()]).toEqual([900]);
+    // The fake honors NX: an EXPIRE without it would have put the lifetime back to 900.
+    expect(fake.ttls.get(key)).toBe(123);
+    expect(await brake.hit("192.0.2.1")).toBe(false);
+  });
+});
+
+describe("the sign-in limit: review fixes (December 2026)", () => {
+  const key = (fake: ReturnType<typeof fakeUpstash>) => [...fake.data.keys()];
+
+  it("an address this instance already refuses costs no database calls; another address still reaches the database", async () => {
+    const fake = fakeUpstash();
+    const brake = new FallbackLoginBrake(
+      new RedisLoginBrake(fake.config),
+      new MemoryLoginBrake(),
+      () => {},
+    );
+    for (let i = 0; i < 5; i++) expect(await brake.hit("192.0.2.1")).toBe(true);
+    expect(fake.calls).toHaveLength(5);
+    for (let i = 0; i < 20; i++) expect(await brake.hit("192.0.2.1")).toBe(false);
+    expect(fake.calls).toHaveLength(5);
+    expect(await brake.hit("192.0.2.2")).toBe(true);
+    expect(fake.calls).toHaveLength(6);
+  });
+
+  it("through the route: hammering from a locked-out address makes no database calls", async () => {
+    process.env.ADMIN_TOKEN = "correct horse battery staple";
+    const fake = fakeUpstash();
+    process.env.KV_REST_API_URL = "https://redis.test";
+    process.env.KV_REST_API_TOKEN = "t";
+    vi.stubGlobal("fetch", fake.fetchFn);
+    resetServerState();
+    const attempt = (address: string) =>
+      login(
+        new Request("http://t/api/admin/login", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-forwarded-for": address },
+          body: JSON.stringify({ token: "nope" }),
+        }),
+      );
+    for (let i = 0; i < 5; i++) expect((await attempt("192.0.2.1")).status).toBe(401);
+    expect(fake.fetchFn).toHaveBeenCalledTimes(5);
+    for (let i = 0; i < 30; i++) expect((await attempt("192.0.2.1")).status).toBe(429);
+    expect(fake.fetchFn).toHaveBeenCalledTimes(5);
+    expect((await attempt("192.0.2.2")).status).toBe(401);
+    expect(fake.fetchFn).toHaveBeenCalledTimes(6);
+  });
+
+  it("in memory: clear forgets one address and leaves the others", async () => {
+    const brake = new MemoryLoginBrake();
+    for (let i = 0; i < 5; i++) {
+      await brake.hit("192.0.2.1");
+      await brake.hit("192.0.2.2");
+    }
+    expect(await brake.hit("192.0.2.1")).toBe(false);
+    await brake.clear("192.0.2.1");
+    expect(await brake.hit("192.0.2.1")).toBe(true);
+    expect(await brake.hit("192.0.2.2")).toBe(false);
+  });
+
+  it("in Redis: clear deletes that address's key and no other", async () => {
+    const fake = fakeUpstash();
+    const brake = new RedisLoginBrake(fake.config);
+    for (let i = 0; i < 6; i++) await brake.hit("192.0.2.1");
+    await brake.hit("192.0.2.2");
+    expect(key(fake)).toHaveLength(2);
+    await brake.clear("192.0.2.1");
+    expect(key(fake)).toHaveLength(1);
+    expect(fake.ttls.size).toBe(1);
+    expect(await brake.hit("192.0.2.1")).toBe(true);
+    // the new count gets its own 15 minutes
+    expect([...fake.ttls.values()]).toEqual([900, 900]);
+  });
+
+  it("with the fallback: clear forgets both counts, and a database error is a warning, not a failure", async () => {
+    const fake = fakeUpstash();
+    const brake = new FallbackLoginBrake(
+      new RedisLoginBrake(fake.config),
+      new MemoryLoginBrake(),
+      () => {},
+    );
+    for (let i = 0; i < 5; i++) await brake.hit("192.0.2.1");
+    await brake.clear("192.0.2.1");
+    expect(fake.data.size).toBe(0);
+    expect(await brake.hit("192.0.2.1")).toBe(true);
+
+    const warn = vi.fn();
+    const memory = new MemoryLoginBrake();
+    const down: LoginBrake = {
+      hit: async () => {
+        throw new Error("down");
+      },
+      clear: async () => {
+        throw new Error("down");
+      },
+    };
+    const broken = new FallbackLoginBrake(down, memory, warn);
+    for (let i = 0; i < 5; i++) await broken.hit("192.0.2.1");
+    warn.mockClear();
+    await expect(broken.clear("192.0.2.1")).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toMatch(/login brake: clear failed/);
+    expect(warn.mock.calls[0][0]).not.toContain("192.0.2.1");
+    expect(await memory.hit("192.0.2.1")).toBe(true); // memory was cleared
+  });
+
+  it("in Redis: a count that is not a whole number is no answer, so the fallback uses memory", async () => {
+    const replying = (body: unknown) =>
+      ({
+        url: "https://redis.test",
+        token: "t",
+        fetchFn: (async () => new Response(JSON.stringify(body), { status: 200 })) as typeof fetch,
+      }) as const;
+    const odd: unknown[] = [null, "3", 3.5, [], 0, -1];
+    for (const count of odd) {
+      const config = replying([{ result: count }, { result: 1 }]);
+      await expect(
+        new RedisLoginBrake(config).hit("192.0.2.1"),
+        JSON.stringify(count),
+      ).rejects.toThrow(/unexpected count/);
+    }
+    // an empty list as the whole reply
+    await expect(new RedisLoginBrake(replying([])).hit("192.0.2.1")).rejects.toThrow(
+      /unexpected count/,
+    );
+    // a whole number is still accepted
+    expect(
+      await new RedisLoginBrake(replying([{ result: 3 }, { result: 1 }])).hit("192.0.2.1"),
+    ).toBe(true);
+    expect(
+      await new RedisLoginBrake(replying([{ result: 6 }, { result: 0 }])).hit("192.0.2.1"),
+    ).toBe(false);
+
+    // With the fallback the odd reply is a warning and memory answers: five tries, then refused.
+    const warn = vi.fn();
+    const brake = new FallbackLoginBrake(
+      new RedisLoginBrake(replying([{ result: "3" }, { result: 1 }])),
+      new MemoryLoginBrake(),
+      warn,
+    );
+    const out: boolean[] = [];
+    for (let i = 0; i < 6; i++) out.push(await brake.hit("192.0.2.1"));
+    expect(out).toEqual([true, true, true, true, true, false]);
+    expect(warn).toHaveBeenCalledTimes(5);
   });
 });

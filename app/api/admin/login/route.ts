@@ -15,8 +15,11 @@ export async function POST(req: Request) {
   const crossSite = blockCrossSite(req);
   if (crossSite) return crossSite;
 
-  // Slow down guessing: five tries per address per 15 minutes, counted before the body is read.
-  if (!(await serverState().loginLimiter.hit(visitorAddress(req.headers)))) {
+  // Slow down guessing: five tries per address per 15 minutes, counted before the body is read. A locked-out address
+  // is refused here whatever it sends, the right token included: otherwise the answer would say whether a guess was right.
+  const limiter = serverState().loginLimiter;
+  const address = visitorAddress(req.headers);
+  if (!(await limiter.hit(address))) {
     return Response.json(
       { error: "Too many attempts. Try again in a few minutes." },
       { status: 429 },
@@ -31,6 +34,9 @@ export async function POST(req: Request) {
   if (!token || !session || !tokenMatches(token)) {
     return Response.json({ error: "That token isn't right." }, { status: 401 });
   }
+  // Only failed tries add up to a lockout: signing in clears this address's count, so the owner cannot lock
+  // themselves out by signing in.
+  await limiter.clear(address);
   return Response.json(
     { ok: true },
     { headers: { "Set-Cookie": sessionCookie(session), "Cache-Control": "no-store" } },

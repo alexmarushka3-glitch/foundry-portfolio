@@ -3,6 +3,10 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 // The admin dashboard is protected by one shared secret, ADMIN_TOKEN. With no token set, or one shorter than
 // MIN_ADMIN_TOKEN_LENGTH, the dashboard and its API don't exist (404). Signing in sets an HTTP-only cookie holding
 // a value derived from the token.
+//
+// Spaces and line breaks around the stored value are dropped (a value piped into an env tool often ends in a line
+// break, which nobody could type into the form). The trimmed value is the token everywhere: for the length rule, the
+// comparison and the cookie signature. What is typed in the form is not trimmed: it must equal the token exactly.
 
 export const ADMIN_COOKIE = "foundry_admin";
 export const ADMIN_SESSION_SECONDS = 8 * 3600;
@@ -13,18 +17,21 @@ export const MIN_ADMIN_TOKEN_LENGTH = 24;
 const g = globalThis as typeof globalThis & { __foundryAdminTokenWarned?: boolean };
 
 /**
- * The admin token, or null when none is set or it is too short to use. A too-short token is reported in the server
- * log once per server instance. The message never holds the token, its length or any part of it.
+ * The admin token (the stored value without the spaces or line breaks around it), or null when none is set or it is
+ * too short to use. A too-short token is reported in the server log once per server instance. The message never holds
+ * the token, its length or any part of it.
  */
 function adminToken(): string | null {
-  const token = process.env.ADMIN_TOKEN;
-  if (!token) return null;
-  // Spaces around a token don't count towards the minimum, so a token of only spaces is not long enough.
-  if (token.trim().length >= MIN_ADMIN_TOKEN_LENGTH) return token;
+  const stored = process.env.ADMIN_TOKEN;
+  if (!stored) return null;
+  // Spaces around a token are not part of it, so they don't count towards the minimum and a token of only spaces is
+  // not long enough.
+  const token = stored.trim();
+  if (token.length >= MIN_ADMIN_TOKEN_LENGTH) return token;
   if (!g.__foundryAdminTokenWarned) {
     g.__foundryAdminTokenWarned = true;
     console.warn(
-      `admin: the admin dashboard is off because ADMIN_TOKEN is shorter than ${MIN_ADMIN_TOKEN_LENGTH} characters. Set a longer random value to turn it on.`,
+      `admin: the admin dashboard is off because ADMIN_TOKEN is shorter than ${MIN_ADMIN_TOKEN_LENGTH} characters, not counting spaces around it. Set a longer random value to turn it on.`,
     );
   }
   return null;
@@ -39,7 +46,7 @@ export const adminEnabled = (): boolean => adminToken() !== null;
 
 const digest = (s: string) => createHash("sha256").update(s).digest();
 
-/** True when `input` is the admin token. Compares fixed-length digests in constant time. */
+/** True when `input` is exactly the admin token (`input` is not trimmed). Compares fixed-length digests in constant time. */
 export function tokenMatches(input: string): boolean {
   const token = adminToken();
   if (!token) return false;
