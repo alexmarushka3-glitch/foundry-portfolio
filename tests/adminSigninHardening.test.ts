@@ -316,11 +316,17 @@ describe("admin sign-in: more security checks", () => {
     return { GET: stats };
   }
 
-  it("does not trim: a 24-character token with surrounding spaces needs those spaces", async () => {
-    process.env.ADMIN_TOKEN = ` ${"k".repeat(22)} `;
+  it("does not trim when comparing: a token with surrounding spaces needs those spaces", async () => {
+    process.env.ADMIN_TOKEN = ` ${"k".repeat(24)} `;
     expect(adminEnabled()).toBe(true);
-    expect((await post({ token: "k".repeat(22) })).status).toBe(401);
-    expect((await post({ token: ` ${"k".repeat(22)} ` })).status).toBe(200);
+    expect((await post({ token: "k".repeat(24) })).status).toBe(401);
+    expect((await post({ token: ` ${"k".repeat(24)} ` })).status).toBe(200);
+  });
+
+  it("spaces around a token do not count towards the minimum length", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    process.env.ADMIN_TOKEN = ` ${"k".repeat(22)} `; // 24 characters, 22 without the spaces
+    expect(adminEnabled()).toBe(false);
   });
 
   it("a token of only whitespace does not turn the dashboard on", () => {

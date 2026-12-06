@@ -19,7 +19,8 @@ const g = globalThis as typeof globalThis & { __foundryAdminTokenWarned?: boolea
 function adminToken(): string | null {
   const token = process.env.ADMIN_TOKEN;
   if (!token) return null;
-  if (token.length >= MIN_ADMIN_TOKEN_LENGTH) return token;
+  // Spaces around a token don't count towards the minimum, so a token of only spaces is not long enough.
+  if (token.trim().length >= MIN_ADMIN_TOKEN_LENGTH) return token;
   if (!g.__foundryAdminTokenWarned) {
     g.__foundryAdminTokenWarned = true;
     console.warn(
