@@ -33,6 +33,8 @@ function show() {
     box.addEventListener("change", () => {
       habit.done = box.checked;
       show();
+      // the list was drawn again: put the keyboard back on the same box
+      document.getElementById(box.id).focus();
     });
     const label = document.createElement("label");
     label.htmlFor = box.id;
@@ -46,6 +48,9 @@ function show() {
     remove.addEventListener("click", () => {
       habits.splice(i, 1);
       show();
+      // the button is gone: move the keyboard to the next habit, or to the box for a new one
+      const next = list.querySelectorAll("button")[Math.min(i, habits.length - 1)];
+      (next || document.getElementById("new-habit")).focus();
     });
     item.append(box, label, pill(habit.streak), remove);
     list.append(item);

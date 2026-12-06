@@ -325,14 +325,14 @@ describe("the fixtures' scripts run", () => {
     expect(text(doc, "answer")).toContain("energy");
     click("flip");
     expect(text(doc, "answer")).toBe("Canberra");
-    expect(text(doc, "known")).toBe("1 known");
+    expect(text(doc, "known")).toBe("1 of 3");
     expect(text(doc, "position")).toBe("Card 2 of 3");
     for (let i = 0; i < 2; i++) click("again");
     expect(text(doc, "prompt")).toBe("What does the mitochondrion do?"); // wraps round
     // a card counts as known once, however many times round
     click("got");
     for (let i = 0; i < 3; i++) click("got");
-    expect(text(doc, "known")).toBe("3 known");
+    expect(text(doc, "known")).toBe("3 of 3");
     expect(text(doc, "position")).toBe("Card 2 of 3");
   });
 
@@ -371,6 +371,59 @@ describe("the fixtures' scripts run", () => {
     expect(doc.getElementById("exact")!.getAttribute("aria-pressed")).toBe("false");
     (doc.getElementById("exact") as HTMLElement).click();
     expect(text(doc, "each")).toBe("$19.12");
+  });
+
+  it("tip: reads a bill typed with a decimal comma, and sums the split up without claiming to copy it", () => {
+    const { doc, dom } = open("tip", "foundry");
+    const bill = doc.getElementById("bill") as HTMLInputElement;
+    bill.value = "48,60";
+    bill.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    expect(text(doc, "total")).toBe("$57.35"); // the same as 48.60
+    (doc.getElementById("copy") as HTMLElement).click();
+    expect(text(doc, "message")).toBe("3 people, $19.12 each.");
+    expect(doc.body.textContent).not.toMatch(/copied/i);
+  });
+
+  it("habits: the keyboard stays where it was when the list is drawn again", () => {
+    const { doc } = open("habits", "foundry");
+    const box = doc.getElementById("habit-3") as HTMLInputElement;
+    box.focus();
+    box.click();
+    expect(doc.activeElement?.id).toBe("habit-3");
+    expect(doc.activeElement).not.toBe(box); // a new box, drawn in the same place
+    // removing a habit moves on to the next one's button, and from the last one to the last that is left
+    (doc.querySelector('#habits [aria-label="Remove Stretch"]') as HTMLElement).click();
+    expect(doc.activeElement?.getAttribute("aria-label")).toBe("Remove No phone after 10pm");
+    (doc.activeElement as HTMLElement).click();
+    expect(doc.activeElement?.getAttribute("aria-label")).toBe("Remove Read 10 pages");
+  });
+
+  it("cards: the gauge follows what is known, and shuffle and add both do something", () => {
+    const { doc } = open("cards", "foundry");
+    const click = (id: string) => (doc.getElementById(id) as HTMLElement).click();
+    const gauge = doc.getElementById("gauge")!;
+    expect(gauge.style.getPropertyValue("--value")).toBe("0");
+    click("got");
+    expect(gauge.style.getPropertyValue("--value")).toBe("33");
+    expect(gauge.getAttribute("aria-label")).toBe("1 of 3 cards known");
+    click("shuffle"); // the first card goes to the end; what is known stays known
+    expect(text(doc, "prompt")).toBe("Capital of Australia");
+    expect(text(doc, "position")).toBe("Card 1 of 3");
+    expect(text(doc, "known")).toBe("1 of 3");
+    // adding with no front shows the error and adds nothing
+    click("add");
+    expect(doc.getElementById("front")!.getAttribute("aria-invalid")).toBe("true");
+    expect(doc.getElementById("front-error")!.hidden).toBe(false);
+    expect(text(doc, "position")).toBe("Card 1 of 3");
+    (doc.getElementById("front") as HTMLInputElement).value = " 9 x 9 ";
+    (doc.getElementById("back-text") as HTMLTextAreaElement).value = "81";
+    click("add");
+    expect(doc.getElementById("front")!.getAttribute("aria-invalid")).toBe("false");
+    expect(doc.getElementById("front-error")!.hidden).toBe(true);
+    expect(text(doc, "message")).toBe("Added. 4 cards in the deck.");
+    expect(text(doc, "position")).toBe("Card 1 of 4");
+    expect(text(doc, "known")).toBe("1 of 4");
+    expect(gauge.style.getPropertyValue("--value")).toBe("25");
   });
 
   it("tip: the slider and the chips are one setting", () => {

@@ -5,7 +5,7 @@ let tipPercent = 18;
 let roundUp = false;
 
 function show() {
-  const bill = parseFloat($("bill").value) || 0;
+  const bill = parseFloat($("bill").value.replace(",", ".")) || 0; // "48,60" is a number too
   const people = Math.max(1, parseInt($("people").value, 10) || 1);
   const tip = (bill * tipPercent) / 100;
   const each = (bill + tip) / people;
@@ -48,9 +48,13 @@ $("reset").addEventListener("click", () => {
   $("bill").value = "";
   $("people").value = "1";
   $("message").textContent = "";
-  setRound(false);
+  roundUp = false;
+  $("exact").setAttribute("aria-pressed", "true");
+  $("round").setAttribute("aria-pressed", "false");
+  setTip(18);
 });
+// (a sealed frame has no clipboard, so this says the split in words instead of claiming to copy it)
 $("copy").addEventListener("click", () => {
-  $("message").textContent = `Copied: ${$("people").value} people, ${$("each").textContent} each.`;
+  $("message").textContent = `${$("people").value} people, ${$("each").textContent} each.`;
 });
 show();

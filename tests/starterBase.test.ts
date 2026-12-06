@@ -51,7 +51,9 @@ describe("the starter kit's design base", () => {
     // The 16,000-byte limit in lib/pipeline/workspace.ts is for files the agents write; this is not one of them.
     // 28,000 leaves the app itself 100 KB of the 128 KB (lib/share.ts).
     expect(new TextEncoder().encode(BASE_CSS).length).toBeLessThan(28_000);
-    expect(BASE_CSS).not.toMatch(/@import|@font-face|url\(|https?:|<\/style/i);
+    // One url() is allowed: the ring's bar points at a gradient inside the same page, which loads nothing.
+    expect(BASE_CSS).not.toMatch(/@import|@font-face|url\((?!#ring-fade\))|https?:|<\/style/i);
+    expect(BASE_CSS.match(/url\(/g)).toHaveLength(1);
   });
 
   it("has four themes, each with a name the agents can pick and a line saying what it suits", () => {
@@ -157,6 +159,8 @@ describe("the starter kit's design base", () => {
     // tokens that are built from colours are built again here, or they would keep the dark page's colours
     expect(rule).toMatch(/--btn-edge: var\(--btn-bg\);/);
     expect(rule).toMatch(/--rule: 1px dashed var\(--edge\);/);
+    expect(rule).toMatch(/--title-rule: 1px dashed var\(--edge\);/);
+    expect(rule).toMatch(/--thumb: var\(--btn-bg\);/);
     const pairs: [string, string, number][] = [
       ["--text", "--surface", 7],
       ["--text", "--sunken", 7],
@@ -353,6 +357,59 @@ describe("the starter kit's design base", () => {
     expect(code).toMatch(/\n:where\(\.item, \.row\) > label \{[^}]*margin:\s*0/);
     // only the item's own text is struck through when done, never a button in it
     expect(code).toContain("\n.item.done > :where(.grow, label):not(button) {");
+  });
+
+  it("builds the page in sequence when it opens, and not at all for reduced motion", () => {
+    expect(code).toMatch(/\nmain > \* \{\s*animation: rise 420ms var\(--ease\) both;\s*\}/);
+    expect(code).toMatch(
+      /@keyframes rise \{\s*from \{\s*opacity: 0;\s*transform: translateY\(8px\);\s*\}\s*\}/,
+    );
+    // each block a little after the one before, and nothing waits longer than a quarter of a second
+    const delays = [
+      ...code.matchAll(/\nmain > :nth-child\(([^)]+)\) \{\s*animation-delay: (\d+)ms;/g),
+    ].map(([, which, ms]) => `${which}: ${ms}`);
+    expect(delays).toEqual(["2: 50", "3: 100", "4: 150", "5: 200", "n + 6: 250"]);
+    const reduced = code.slice(code.lastIndexOf("@media (prefers-reduced-motion: reduce) {"));
+    expect(reduced).toMatch(/animation: none !important;/);
+  });
+
+  it("draws the gauge as a ring or a half arc, hides the bar at zero, and fades it when the app asks", () => {
+    // the track and the bar may be circles (a ring) or paths (a half gauge)
+    expect(code).toContain("\n.ring :where(circle, path) {");
+    const bar = /\n\.ring :where\(circle \+ circle, path \+ path\) \{([^}]*)\}/.exec(code);
+    expect(bar, "a rule for the bar").toBeTruthy();
+    expect(bar![1]).toMatch(/stroke: url\(#ring-fade\) var\(--accent\);/); // the accent when there is no fade
+    expect(bar![1]).toMatch(/stroke-dasharray: var\(--value\) 100;/);
+    expect(bar![1]).toMatch(/opacity: calc\(var\(--value\) \* 100\);/); // 0 at zero, 1 from 1 up
+    // the glow is on the whole drawing: on the bar alone it was cut off in a square (seen in the night theme)
+    expect(bar![1]).not.toMatch(/filter/);
+    expect(code).toMatch(/\n\.ring > svg \{[^}]*filter: drop-shadow\(var\(--ring-glow\)\);/);
+    expect(code).toMatch(/\n\.ring stop \{\s*stop-color: var\(--accent\);/);
+    expect(code).toMatch(/\n\.ring stop:first-child \{\s*stop-color: var\(--accent-ink\);/);
+    expect(code).toContain("\n.ring.half {");
+    expect(code).toMatch(/\n\.ring\.half > svg \{\s*transform: none;/);
+    expect(code).toMatch(/\n\.ring\.half::before \{\s*display: none;/);
+  });
+
+  it("shows a flip card's new face at once and takes the old one away when the turn is over", () => {
+    const faces = /\n\.flip-faces > \* \{([^}]*)\}/.exec(code)![1];
+    expect(faces).not.toMatch(/transition/);
+    const hidden =
+      /\n\.flip:not\(\.flipped\) > \.flip-faces > :last-child,\s*\.flip\.flipped > \.flip-faces > :first-child \{([^}]*)\}/.exec(
+        code,
+      );
+    expect(hidden, "a rule that hides the face turned away").toBeTruthy();
+    expect(hidden![1]).toMatch(/visibility: hidden;/);
+    // as long as the turn itself
+    expect(hidden![1]).toMatch(/transition: visibility 0s linear 450ms;/);
+    expect(code).toMatch(/\n\.flip-faces \{[^}]*transition: transform 450ms/);
+  });
+
+  it("gives the page the window's height, so the night sky never ends in a step, and one slider for all browsers", () => {
+    expect(code).toMatch(/\nhtml \{\s*min-height: 100%;\s*\}/);
+    expect(code).not.toContain("::-moz-range-progress");
+    expect(code).toContain('input[type="range"]::-webkit-slider-thumb {');
+    expect(code).toContain('input[type="range"]::-moz-range-thumb {');
   });
 
   it("is written into the single file ahead of the app's own stylesheet", () => {

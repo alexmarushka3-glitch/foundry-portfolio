@@ -5,7 +5,7 @@
 // references Alex chose on 21st.dev and recent.design: looked at, then rebuilt by hand in plain CSS. Fonts are the visitor's own system
 // fonts: the preview's security policy blocks every web font. Checked by tests/starterBase.test.ts (every theme
 // has every colour, light and dark, with readable contrast). Browser and server safe.
-// Size: about 24 KB. The kit's 16,000-byte limit is for files the agents write (lib/pipeline/workspace.ts), and
+// Size: about 26 KB. The kit's 16,000-byte limit is for files the agents write (lib/pipeline/workspace.ts), and
 // this file is not one of them; the whole bundled app must stay under the share limit (lib/share.ts, 128 KB).
 
 /** The themes an app can pick with <html data-theme="...">. "foundry" is what a page gets with no attribute. */
@@ -272,6 +272,10 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
 [hidden] {
   display: none !important;
 }
+/* at least as tall as the window, so a background picture (the night sky) never ends in a step */
+html {
+  min-height: 100%;
+}
 body {
   margin: 0;
   font: 16px/1.5 var(--font);
@@ -283,6 +287,32 @@ main {
   max-width: 560px;
   margin: 0 auto;
   padding: var(--s5) var(--s4) var(--s6);
+}
+/* the page builds itself once when it opens: each block a moment after the one before. A panel that was
+   hidden comes in the same way when it is shown. */
+main > * {
+  animation: rise 420ms var(--ease) both;
+}
+main > :nth-child(2) {
+  animation-delay: 50ms;
+}
+main > :nth-child(3) {
+  animation-delay: 100ms;
+}
+main > :nth-child(4) {
+  animation-delay: 150ms;
+}
+main > :nth-child(5) {
+  animation-delay: 200ms;
+}
+main > :nth-child(n + 6) {
+  animation-delay: 250ms;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
 h1,
 h2,
@@ -358,7 +388,7 @@ p {
    overhangs out of a receipt card: the torn edge is a mask and cuts it off. */
 :where([data-theme="receipt"]) .card {
   --surface: #ffffff;
-  --sunken: #f0f0f0;
+  --sunken: #e4e4e4;
   --text: #111111;
   --muted: #555555;
   --line: #d0d0d0;
@@ -374,6 +404,7 @@ p {
   --btn-edge: var(--btn-bg);
   --thumb: var(--btn-bg);
   --rule: 1px dashed var(--edge);
+  --title-rule: 1px dashed var(--edge);
   color: var(--text);
   color-scheme: light;
   border: 0;
@@ -467,11 +498,6 @@ input[type="range"]::-moz-range-track {
   height: 6px;
   border-radius: 999px;
   background: var(--sunken);
-}
-input[type="range"]::-moz-range-progress {
-  height: 6px;
-  border-radius: 999px;
-  background: var(--accent);
 }
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -839,7 +865,11 @@ input.switch:checked::before {
      <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" /><circle cx="50" cy="50" r="42" pathLength="100" /></svg>
      <strong>78</strong><span>complete</span>
    </div>
-   --value goes from 0 to 100, a plain number. Set it from the script with style.setProperty. */
+   --value goes from 0 to 100, a plain number. Set it from the script with style.setProperty.
+   Half gauge: class="ring half", viewBox="0 0 100 56", and two <path d="M 8 50 A 42 42 0 0 1 92 50" />
+   in place of the circles (the second with pathLength="100").
+   For a bar that fades along its length, put this first in the svg:
+   <defs><linearGradient id="ring-fade"><stop offset="0" /><stop offset="1" /></linearGradient></defs> */
 .ring {
   position: relative;
   display: grid;
@@ -866,18 +896,44 @@ input.switch:checked::before {
   width: 100%;
   height: 100%;
   transform: rotate(-90deg);
+  /* on the whole drawing: on the bar alone, the glow is cut off in a square around it */
   filter: drop-shadow(var(--ring-glow));
 }
-.ring circle {
+.ring :where(circle, path) {
   fill: none;
   stroke: var(--sunken);
   stroke-width: 6;
-}
-.ring circle:last-child {
-  stroke: var(--accent);
   stroke-linecap: round;
+}
+/* the second circle or path is the bar. It takes the fade when the svg has one, the accent when not.
+   At 0 it is hidden: a round end would still draw a dot. */
+.ring :where(circle + circle, path + path) {
+  stroke: url(#ring-fade) var(--accent);
   stroke-dasharray: var(--value) 100;
+  opacity: calc(var(--value) * 100);
   transition: stroke-dasharray 600ms var(--ease);
+}
+.ring stop {
+  stop-color: var(--accent);
+}
+.ring stop:first-child {
+  stop-color: var(--accent-ink);
+}
+/* half gauge: a thick arc with the number sitting in it */
+.ring.half {
+  width: 220px;
+  aspect-ratio: 100 / 58;
+  place-content: end center;
+  padding-bottom: 2px;
+}
+.ring.half::before {
+  display: none;
+}
+.ring.half > svg {
+  transform: none;
+}
+.ring.half path {
+  stroke-width: 11;
 }
 .ring > :where(strong, b, output) {
   font-family: var(--font-num);
@@ -957,7 +1013,6 @@ input.switch:checked::before {
   margin: 0;
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
-  transition: visibility 0s linear 225ms;
 }
 .flip-faces > :last-child {
   transform: rotateY(180deg);
@@ -965,9 +1020,12 @@ input.switch:checked::before {
 .flip.flipped > .flip-faces {
   transform: rotateY(180deg);
 }
+/* the face that has turned away leaves the keyboard's and the screen reader's reach once the turn is
+   over; the one coming round is there at once */
 .flip:not(.flipped) > .flip-faces > :last-child,
 .flip.flipped > .flip-faces > :first-child {
   visibility: hidden;
+  transition: visibility 0s linear 450ms;
 }
 
 /* number stepper: <div class="stepper"> minus button, a text box, plus button </div> */

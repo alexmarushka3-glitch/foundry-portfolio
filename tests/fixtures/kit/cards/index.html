@@ -34,14 +34,23 @@
       </div>
 
       <div id="panel-study" role="tabpanel" aria-labelledby="tab-study">
-        <div class="row">
-          <span class="muted grow" id="position">Card 1 of 3</span>
-          <span class="pill" id="known">0 known</span>
+        <div class="ring half" id="gauge" role="img" aria-label="0 of 3 cards known">
+          <svg viewBox="0 0 100 56">
+            <defs>
+              <linearGradient id="ring-fade">
+                <stop offset="0" />
+                <stop offset="1" />
+              </linearGradient>
+            </defs>
+            <path d="M 8 50 A 42 42 0 0 1 92 50" />
+            <path d="M 8 50 A 42 42 0 0 1 92 50" pathLength="100" />
+          </svg>
+          <strong id="known">0 of 3</strong>
+          <span>known</span>
         </div>
-        <label for="deck" class="sr-only">Progress through the deck</label>
-        <progress id="deck" max="3" value="1"></progress>
+        <p class="muted place" id="position" role="status">Card 1 of 3</p>
 
-        <div class="flip" id="flip-card" aria-live="polite">
+        <div class="flip" id="flip-card">
           <div class="flip-faces">
             <div class="card side-card">
               <span class="side">Question</span>
@@ -67,18 +76,14 @@
       <div id="panel-add" role="tabpanel" aria-labelledby="tab-add" hidden>
         <div class="card">
           <label for="front">Front</label>
-          <input
-            id="front"
-            placeholder="Capital of Australia"
-            aria-invalid="true"
-            aria-describedby="front-error"
-          />
-          <p class="error" id="front-error">Write a question for the front.</p>
+          <input id="front" placeholder="Capital of Australia" aria-describedby="front-error" />
+          <p class="error" id="front-error" hidden>Write a question for the front.</p>
           <label for="back-text">Back</label>
           <textarea id="back-text" placeholder="Canberra"></textarea>
           <div class="row actions">
             <button type="button" id="add">Add card</button>
           </div>
+          <p class="message good" id="message" role="status"></p>
         </div>
       </div>
     </main>
