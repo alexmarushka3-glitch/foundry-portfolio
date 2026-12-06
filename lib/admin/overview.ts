@@ -23,6 +23,16 @@ export type AdminOverview = {
   recorded: RecordedExample[];
 };
 
+/**
+ * What POST /api/admin/actions answers: the fresh overview, plus `actionFailed` (a sentence for the admin) when
+ * the request itself worked but the action did not happen.
+ */
+export type AdminActionResult = AdminOverview & { actionFailed?: string };
+
+/** Shown when "Reset visitor limits" could not reach the database that holds the counts. */
+export const LIMITS_NOT_RESET =
+  "The visitor limits were not reset: the live-run counter can't be reached right now. Try again later.";
+
 export async function buildOverview(now: number = Date.now()): Promise<AdminOverview> {
   const state = serverState();
   return {

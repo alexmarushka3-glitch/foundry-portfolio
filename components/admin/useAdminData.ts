@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AdminAction } from "@/lib/admin/actions";
-import type { AdminOverview } from "@/lib/admin/overview";
+import type { AdminActionResult, AdminOverview } from "@/lib/admin/overview";
 
 export type AdminData = {
   data: AdminOverview | null;
@@ -20,12 +20,15 @@ export type AdminData = {
 export function useAdminData(autoRefresh: boolean, intervalMs = 10_000): AdminData {
   const [data, setData] = useState<AdminOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // An action the server answered but did not carry out (see `actionFailed`). Kept apart from `error` so a timed
+  // refresh that works does not wipe it; the next action replaces it.
+  const [actionFailed, setActionFailed] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState<AdminAction | null>(null);
   const alive = useRef(true);
 
   const request = useCallback(
-    async (input: string, init?: RequestInit): Promise<AdminOverview | null> => {
+    async (input: string, init?: RequestInit): Promise<AdminActionResult | null> => {
       const res = await fetch(input, { cache: "no-store", ...init });
       if (res.status === 401) {
         window.location.reload(); // the session ended: the page will show the sign-in form
@@ -35,7 +38,7 @@ export function useAdminData(autoRefresh: boolean, intervalMs = 10_000): AdminDa
         const body = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(body.error ?? `Request failed (${res.status})`);
       }
-      return (await res.json()) as AdminOverview;
+      return (await res.json()) as AdminActionResult;
     },
     [],
   );
@@ -63,8 +66,10 @@ export function useAdminData(autoRefresh: boolean, intervalMs = 10_000): AdminDa
           body: JSON.stringify({ action }),
         });
         if (alive.current && next) {
-          setData(next);
+          const { actionFailed: failed, ...overview } = next;
+          setData(overview);
           setError(null);
+          setActionFailed(failed ?? null);
         }
       } catch (e) {
         if (alive.current) setError((e as Error).message);
@@ -94,5 +99,5 @@ export function useAdminData(autoRefresh: boolean, intervalMs = 10_000): AdminDa
     return () => clearInterval(id);
   }, [autoRefresh, intervalMs, refresh]);
 
-  return { data, error, loading, pending, refresh, act, signOut };
+  return { data, error: actionFailed ?? error, loading, pending, refresh, act, signOut };
 }
