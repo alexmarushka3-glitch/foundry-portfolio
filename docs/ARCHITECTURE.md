@@ -51,6 +51,7 @@ lib/                     Everything that isn't React or HTTP.
   share.ts, previewShim.ts, securityHeaders.ts   Hosted-link rules and limits (128 KB cap), the storage stand-in and loader page, and every response's headers.
   eval/                  Measured runs: collect.ts, summarize.ts, plan.ts, results.json (see "Reference notes").
   recorder/              The code behind scripts/record-live-runs.ts.
+  shots.ts               The argument and file-name rules behind scripts/shots.ts (npm run shots).
   liveRecordings.json    GENERATED from recordings-src/live/ (npm run recordings:live). Never hand-edit.
   liveRecordings/<slug>.json, liveRecordingChunks.ts   GENERATED with it: one chunk per example for the browser (loadLiveRecording fetches only the example it plays, about 90 KB).
   exampleRequests.ts     GENERATED with it: the three example requests.
@@ -62,7 +63,7 @@ public/                  Static files.
 tests/                   Vitest. One file per area; see "Tests" below.
 e2e/                     Playwright browser tests (npm run test:ui, test:ui:browsers). warmup.ts asks the dev server for each route once before the tests (a cold first compile otherwise eats a test's 5 second checks); it does nothing against BASE_URL.
 recordings-src/live/     The three real recorded live runs (full event streams). archive-taskly/ (the old to-do-app runs) and archive-text-only/ are kept for history, never edited, not shown anywhere.
-scripts/                 record-live-runs.ts, build-live-recordings.mjs, build-snapshot.mjs, build-sandbox-snapshot.mjs, run-eval.ts.
+scripts/                 record-live-runs.ts, build-live-recordings.mjs, build-snapshot.mjs, build-sandbox-snapshot.mjs, run-eval.ts, shots.ts.
 DESIGN.md, PRODUCT.md    The design system ("The Control Room") and who the site is for. Read both before design work.
 ```
 
