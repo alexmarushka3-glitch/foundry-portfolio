@@ -7,6 +7,7 @@ const pipeline = vi.hoisted(() => ({ runPipeline: vi.fn(), live: false }));
 vi.mock("@/lib/pipeline", () => ({
   runPipeline: pipeline.runPipeline,
   liveEnabled: () => pipeline.live,
+  liveConfigured: () => pipeline.live,
 }));
 
 vi.mock("@/lib/liveRecordings.json", async () => {
@@ -16,7 +17,7 @@ vi.mock("@/lib/liveRecordings.json", async () => {
 
 import { GET, POST } from "@/app/api/run/route";
 import { FailClosedLiveBrake, RedisLiveBrake } from "@/lib/server/liveBrake";
-import { counterUnreachable } from "@/lib/server/rateLimit";
+import { counterUnreachable, livePausedReason } from "@/lib/server/rateLimit";
 import { HmacShareSigner } from "@/lib/server/shareSigner";
 import { MemoryShareStore, RedisShareStore } from "@/lib/server/shareStore";
 import { resetServerState, serverState } from "@/lib/server/state";
@@ -57,6 +58,22 @@ describe("GET /api/run", () => {
   it("reports whether live runs are on", async () => {
     pipeline.live = true;
     expect(await (await GET()).json()).toEqual({ live: true });
+  });
+
+  // A public route with no rate limit: it answers from the configuration and never asks the database. A visitor
+  // finds out about a pause when the run is requested (see "POST /api/run limits").
+  it("answers from the configuration alone, with no database request, even while live runs are paused", async () => {
+    pipeline.live = true;
+    const limits = { perHour: 2, perDay: 12 };
+    const fake = fakeUpstash();
+    const brake = new FailClosedLiveBrake(new RedisLiveBrake(limits, fake.config), limits);
+    await brake.setPaused(true);
+    serverState().liveLimiter = brake;
+    const requests = fake.calls.length;
+    expect(await (await GET()).json()).toEqual({ live: true });
+    expect(fake.calls).toHaveLength(requests);
+    pipeline.live = false;
+    expect(await (await GET()).json()).toEqual({ live: false });
   });
 });
 
@@ -152,6 +169,58 @@ describe("POST /api/run limits", () => {
     await (await post(idea("A habit tracker one"), { "x-forwarded-for": "198.51.100.7" })).text();
     expect(optionsOf()).toMatchObject({ allowLive: false, reason: counterUnreachable });
     expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a typed idea as a simulation, with the paused reason, when another instance paused live runs", async () => {
+    pipeline.live = true;
+    const limits = { perHour: 2, perDay: 12 };
+    const fake = fakeUpstash();
+    const instance = () =>
+      new FailClosedLiveBrake(new RedisLiveBrake(limits, fake.config), limits, () => {});
+    await instance().setPaused(true); // the instance that handled the admin's click
+    serverState().liveLimiter = instance(); // the instance that gets the visitor's run
+    await (await post(idea("A habit tracker one"), { "x-forwarded-for": "198.51.100.7" })).text();
+    expect(optionsOf()).toEqual(
+      expect.objectContaining({ allowLive: false, reason: livePausedReason }),
+    );
+    // Not counted, and found out in the run's one database request (plus the one taking the counts back).
+    expect((await serverState().liveLimiter.snapshot()).usedToday).toBe(0);
+    await instance().setPaused(false);
+    await (await post(idea("A habit tracker two"), { "x-forwarded-for": "198.51.100.7" })).text();
+    expect(optionsOf().allowLive).toBe(true);
+    expect(optionsOf().reason).toBeUndefined();
+  });
+
+  it("shows a typed idea as a simulation, with the paused reason, when paused in memory (no database)", async () => {
+    pipeline.live = true;
+    await serverState().liveLimiter.setPaused(true);
+    await (await post(idea("A habit tracker one"), { "x-forwarded-for": "198.51.100.7" })).text();
+    expect(optionsOf()).toEqual(
+      expect.objectContaining({ allowLive: false, reason: livePausedReason }),
+    );
+    await serverState().liveLimiter.setPaused(false);
+    await (await post(idea("A habit tracker two"), { "x-forwarded-for": "198.51.100.7" })).text();
+    expect(optionsOf().allowLive).toBe(true);
+  });
+
+  it("never signs a paused run's files, so a paused run cannot get a hosted link", async () => {
+    pipeline.live = true;
+    const fake = fakeUpstash();
+    const limits = { perHour: 2, perDay: 12 };
+    const brake = new FailClosedLiveBrake(new RedisLiveBrake(limits, fake.config), limits);
+    await brake.setPaused(true);
+    serverState().liveLimiter = brake;
+    serverState().shares = new RedisShareStore(fake.config);
+    serverState().shareSigner = new HmacShareSigner(async () => Buffer.alloc(32, 5));
+    const files = { "index.html": "<!doctype html><html></html>" };
+    pipeline.runPipeline.mockImplementation(
+      async (_req: string, emit: (e: FoundryEvent) => void) => {
+        emit({ type: "files", files });
+        emit({ type: "finish", ms: 1, rounds: 1, approved: true });
+      },
+    );
+    const events = await readLines(await post(NICK));
+    expect(events.find((e) => e.type === "files")).toEqual({ type: "files", files });
   });
 
   it("gives each browser on a shared network its own runs, up to the network's hourly cap", async () => {

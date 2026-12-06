@@ -65,7 +65,8 @@ describe("RedisLiveBrake", () => {
     );
     expect(urls).toEqual(Array(3).fill("https://redis.test/multi-exec"));
     const names = (i: number) => fake.calls[i].map(([cmd]) => cmd);
-    expect(names(0)).toEqual(["INCR", "INCR", "INCR", "EXPIRE", "EXPIRE", "EXPIRE"]);
+    // The pause switch is read in the same transaction as the counts (see tests/pauseSwitch.test.ts).
+    expect(names(0)).toEqual(["INCR", "INCR", "INCR", "EXPIRE", "EXPIRE", "EXPIRE", "GET"]);
     expect(names(2)).toEqual(["DECR", "DECR", "DECR"]);
   });
 
@@ -248,6 +249,9 @@ describe("FailClosedLiveBrake", () => {
       dayResetsAt: Date.UTC(2026, 9, 28),
       visitorsTracked: 0,
       countsUnreadable: true,
+      // The pause switch is read with the counts, so it is unknown too; `paused` is a placeholder then.
+      paused: false,
+      pauseUnreadable: true,
     });
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/live brake: read failed/));
   });

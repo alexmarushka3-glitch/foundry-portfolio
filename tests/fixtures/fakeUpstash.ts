@@ -2,7 +2,7 @@ import { vi } from "vitest";
 
 /**
  * A tiny fake of Upstash's REST endpoints (/pipeline and /multi-exec) with the commands the share store and
- * brake use: SET (with EX, any order of NX and EX), GET, GETEX, DEL, INCR, DECR and EXPIRE (which replaces the lifetime). `calls` lists each request's url and commands.
+ * brakes use: SET (with EX, any order of NX and EX), GET, GETEX, DEL (one key or several), SCAN with MATCH (one page), INCR, DECR and EXPIRE (which replaces the lifetime). `calls` lists each request's url and commands.
  */
 export function fakeUpstash() {
   const data = new Map<string, string | number>();
@@ -30,9 +30,20 @@ export function fakeUpstash() {
           return { result: data.get(key) };
         }
         case "DEL": {
-          const had = data.delete(key);
-          ttls.delete(key);
-          return { result: had ? 1 : 0 };
+          let removed = 0;
+          for (const k of args.map(String)) {
+            if (data.delete(k)) removed += 1;
+            ttls.delete(k);
+          }
+          return { result: removed };
+        }
+        case "SCAN": {
+          // ["SCAN", cursor, "MATCH", "some:prefix:*", ...]: everything in one page. Only a trailing * is understood.
+          const pattern = String(args[2]);
+          if (!pattern.endsWith("*") || pattern.indexOf("*") !== pattern.length - 1)
+            return { error: `unsupported pattern ${pattern}` };
+          const prefix = pattern.slice(0, -1);
+          return { result: ["0", [...data.keys()].filter((k) => k.startsWith(prefix))] };
         }
         case "INCR":
         case "DECR": {

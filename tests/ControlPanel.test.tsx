@@ -114,6 +114,38 @@ describe("ControlPanel live-run count", () => {
     expect(text).not.toMatch(/all live runs|every live run|the site is refusing/i);
   });
 
+  it("says Paused, and offers Resume, from the shared pause state", () => {
+    const { container } = show({}, { livePaused: true, liveEnabled: false });
+    expect(status(container)?.textContent?.trim()).toBe("Paused from this dashboard");
+    expect(status(container)?.className).toBe("live-status warn");
+    expect(screen.getByRole("button", { name: "Resume live runs" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Pause live runs" })).toBeNull();
+  });
+
+  it("never says On when the pause switch can't be read", () => {
+    const { container } = show(
+      { usedToday: 0, visitorsTracked: 0, countsUnreadable: true, pauseUnreadable: true },
+      { livePaused: false, liveEnabled: false },
+    );
+    const text = status(container)?.textContent?.trim() ?? "";
+    expect(text).toBe(
+      "The pause switch can't be read right now, so it is not known whether live runs are paused",
+    );
+    expect(text).not.toMatch(/\bOn\b/);
+    expect(text).not.toMatch(/^Paused/);
+    expect(status(container)?.className).toBe("live-status warn");
+    // Pausing is the safe thing to offer while the state is unknown.
+    expect(screen.getByRole("button", { name: "Pause live runs" })).toBeTruthy();
+  });
+
+  it("says where the pause is kept, without claiming it is only in this server's memory", () => {
+    const { container } = show();
+    const fine = [...container.querySelectorAll(".fine")].map((p) => p.textContent).join(" ");
+    expect(fine).toMatch(/every server instance/);
+    expect(fine).toMatch(/FOUNDRY_LIVE=off/);
+    expect(fine).not.toMatch(/Pausing is held in memory on this server instance\./);
+  });
+
   it("keeps saying Off or Paused when that is why runs are not live", () => {
     const paused = show({ lastCheckFailedAt: FAILED_AT }, { livePaused: true });
     expect(status(paused.container)?.textContent?.trim()).toBe("Paused from this dashboard");
