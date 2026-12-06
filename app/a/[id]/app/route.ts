@@ -28,7 +28,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   }
   const state = serverState();
   // Everything above asked the database nothing. From here on an open costs one database request, so the address
-  // is counted first (120 opens per 10 minutes, shared with the manifest) and refused before the database is asked.
+  // is counted first (60 opens per 10 minutes, shared with the manifest) and refused before the database is asked.
   const retryAfter = state.openBrake.check(visitorAddress(req.headers));
   if (retryAfter !== null) return tooManyOpens(retryAfter);
   let html: string | null;

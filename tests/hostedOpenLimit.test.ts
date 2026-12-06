@@ -68,8 +68,8 @@ describe("the hosted-link opens limit", () => {
     fake.calls.length = 0;
   });
 
-  it("is 120 opens per 10 minutes", () => {
-    expect(OPENS_PER_WINDOW).toBe(120);
+  it("is 60 opens per 10 minutes", () => {
+    expect(OPENS_PER_WINDOW).toBe(60);
     expect(OPENS_WINDOW_MS).toBe(10 * 60_000);
   });
 

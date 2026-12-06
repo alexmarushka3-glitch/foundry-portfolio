@@ -8,11 +8,14 @@ import { SlidingWindowLimiter, type LimiterOptions } from "./rateLimit";
 // open, the very quota this protects. The price: each instance counts by itself, so across instances an address
 // can get a few times the number below. It is a brake on one client, not an exact cap.
 //
-// The number is generous on purpose: a real visitor opens a link a handful of times, and a school or office behind
-// one address should never notice. It only has to stop a loop.
+// The number is a trade. One visit costs two opens (the app page and its manifest), so 60 is about 30 visits in ten
+// minutes for everyone behind one address: enough for a class on one network opening a shared link together. It is
+// set against the database's free quota (500,000 commands a month when this was written; one open is two commands):
+// one address held at this limit for a whole month would still use about that much, so this slows a loop down, it
+// does not make the quota safe from a client that keeps going for weeks.
 
 /** Opens (app page and manifest together) one address may make in one window. */
-export const OPENS_PER_WINDOW = 120;
+export const OPENS_PER_WINDOW = 60;
 /** The window: ten minutes, sliding. */
 export const OPENS_WINDOW_MS = 10 * 60_000;
 
