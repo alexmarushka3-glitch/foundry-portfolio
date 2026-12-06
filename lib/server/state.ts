@@ -20,7 +20,10 @@ type ServerState = {
   shares: ShareStore;
   shareBrake: ShareBrake;
   shareSigner: ShareSigner;
-  /** Admin kill switch. `paused` turns live runs off until someone turns them back on. */
+  /**
+   * The admin kill switch when there is no database: this instance's memory, read and written through
+   * `liveLimiter`. With a database the pause is kept there instead (see lib/server/liveBrake.ts) and this stays false.
+   */
   admin: { livePaused: boolean };
 };
 
@@ -33,16 +36,22 @@ function openRunLog(): RunStore {
 }
 
 export function serverState(): ServerState {
-  g.__foundry ??= {
+  if (g.__foundry) return g.__foundry;
+  const admin = { livePaused: false };
+  g.__foundry = {
     startedAt: Date.now(),
     runLog: openRunLog(),
-    liveLimiter: createLiveBrake({
-      // A live run with tools costs roughly 20 cents, so these keep a bad day to a couple of dollars.
-      perHour: envInt("FOUNDRY_LIVE_PER_HOUR", 2),
-      // People on one Wi-Fi share an address; each browser gets its own perHour, up to this many for the network.
-      perNetworkHour: envInt("FOUNDRY_LIVE_PER_NETWORK_HOUR", 6),
-      perDay: envInt("FOUNDRY_LIVE_PER_DAY", 12),
-    }),
+    liveLimiter: createLiveBrake(
+      {
+        // A live run with tools costs roughly 20 cents, so these keep a bad day to a couple of dollars.
+        perHour: envInt("FOUNDRY_LIVE_PER_HOUR", 2),
+        // People on one Wi-Fi share an address; each browser gets its own perHour, up to this many for the network.
+        perNetworkHour: envInt("FOUNDRY_LIVE_PER_NETWORK_HOUR", 6),
+        perDay: envInt("FOUNDRY_LIVE_PER_DAY", 12),
+      },
+      process.env,
+      admin,
+    ),
     loginLimiter: createLoginBrake(),
     shares: createShareStore(),
     shareSigner: createShareSigner(),
@@ -51,7 +60,7 @@ export function serverState(): ServerState {
       perHour: envInt("FOUNDRY_SHARE_PER_HOUR", 5),
       perDay: envInt("FOUNDRY_SHARE_PER_DAY", 40),
     }),
-    admin: { livePaused: false },
+    admin,
   };
   return g.__foundry;
 }

@@ -188,9 +188,14 @@ describe("POST /api/admin/actions", () => {
       await stats(new Request("http://t/api/admin/stats", { headers: asAdmin() }))
     ).json();
     expect(after.server.limits.lastCheckFailedAt).toBeGreaterThanOrEqual(before);
-    // The other actions never report a failed reset.
-    expect((await (await act("pause-live")).json()).actionFailed).toBeUndefined();
-    await act("resume-live");
+    // A pause is kept in the same database, so it is reported as not stored (see tests/pauseSwitch.test.ts),
+    // and never with the reset's message.
+    const pause = await (await act("pause-live")).json();
+    expect(pause.actionFailed).toMatch(/^The pause could not be confirmed/);
+    // Not known, so not a made-up "false".
+    expect(pause.server.livePaused).toBeNull();
+    // Clearing the log is not the brake's business: no failure is reported for it.
+    expect((await (await act("clear-log")).json()).actionFailed).toBeUndefined();
   });
 });
 

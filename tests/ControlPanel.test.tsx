@@ -114,6 +114,88 @@ describe("ControlPanel live-run count", () => {
     expect(text).not.toMatch(/all live runs|every live run|the site is refusing/i);
   });
 
+  it("says Paused, and offers Resume, from the shared pause state", () => {
+    const { container } = show({}, { livePaused: true, liveEnabled: false });
+    expect(status(container)?.textContent?.trim()).toBe("Paused from this dashboard");
+    expect(status(container)?.className).toBe("live-status warn");
+    expect(screen.getByRole("button", { name: "Resume live runs" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Pause live runs" })).toBeNull();
+  });
+
+  it("never says On when the pause switch can't be read", () => {
+    const { container } = show(
+      { usedToday: 0, visitorsTracked: 0, countsUnreadable: true, pauseUnreadable: true },
+      { livePaused: false, liveEnabled: false },
+    );
+    const text = status(container)?.textContent?.trim() ?? "";
+    expect(text).toBe(
+      "The pause switch can't be read right now, so it is not known whether live runs are paused",
+    );
+    expect(text).not.toMatch(/\bOn\b/);
+    expect(text).not.toMatch(/^Paused/);
+    expect(status(container)?.className).toBe("live-status warn");
+    // Pausing is the safe thing to offer while the state is unknown.
+    expect(screen.getByRole("button", { name: "Pause live runs" })).toBeTruthy();
+  });
+
+  // With the state unknown a real pause may be on, so the admin must be able to lift it as well as to set one.
+  it("offers both Pause and Resume when the pause switch can't be read", () => {
+    const acted: string[] = [];
+    render(
+      <ControlPanel
+        server={{
+          ...server({ pauseUnreadable: true }),
+          livePaused: null,
+          liveEnabled: false,
+        }}
+        pending={null}
+        onAct={(a) => acted.push(a)}
+        onExport={() => {}}
+        exportCount={0}
+      />,
+    );
+    const pause = screen.getByRole<HTMLButtonElement>("button", { name: "Pause live runs" });
+    const resume = screen.getByRole<HTMLButtonElement>("button", { name: "Resume live runs" });
+    expect(pause.disabled).toBe(false);
+    expect(resume.disabled).toBe(false);
+    resume.click();
+    pause.click();
+    expect(acted).toEqual(["resume-live", "pause-live"]);
+  });
+
+  it("offers one button, never both, when the pause state is known", () => {
+    show();
+    expect(screen.getByRole("button", { name: "Pause live runs" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Resume live runs" })).toBeNull();
+  });
+
+  // A stored pause outlives a redeploy, so it can sit behind "Off" and still be there when live runs come back.
+  it("says so when live runs are off and also paused, and keeps Resume usable", () => {
+    const { container } = show({}, { liveConfigured: false, livePaused: true, liveEnabled: false });
+    const text = status(container)?.textContent?.trim() ?? "";
+    expect(text).toMatch(/^Off: no API key, or FOUNDRY_LIVE=off/);
+    expect(text).toMatch(/paused from this dashboard/i);
+    expect(status(container)?.className).toBe("live-status off");
+    const resume = screen.getByRole<HTMLButtonElement>("button", { name: "Resume live runs" });
+    expect(resume.disabled).toBe(false);
+  });
+
+  it("says only Off when live runs are off and not paused", () => {
+    const { container } = show({}, { liveConfigured: false, liveEnabled: false });
+    expect(status(container)?.textContent?.trim()).toBe("Off: no API key, or FOUNDRY_LIVE=off");
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Pause live runs" }).disabled,
+    ).toBe(true);
+  });
+
+  it("says where the pause is kept, without claiming it is only in this server's memory", () => {
+    const { container } = show();
+    const fine = [...container.querySelectorAll(".fine")].map((p) => p.textContent).join(" ");
+    expect(fine).toMatch(/every server instance/);
+    expect(fine).toMatch(/FOUNDRY_LIVE=off/);
+    expect(fine).not.toMatch(/Pausing is held in memory on this server instance\./);
+  });
+
   it("keeps saying Off or Paused when that is why runs are not live", () => {
     const paused = show({ lastCheckFailedAt: FAILED_AT }, { livePaused: true });
     expect(status(paused.container)?.textContent?.trim()).toBe("Paused from this dashboard");
