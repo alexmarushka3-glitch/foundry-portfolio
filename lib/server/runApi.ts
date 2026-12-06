@@ -73,9 +73,10 @@ export function browserId(headers: Headers): { id: string; setCookie?: string } 
 }
 
 export function visitorAddress(headers: Headers): string {
+  // Lower case, so one IPv6 address written in two letter cases is still one visitor to every limiter.
   return (
-    headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    headers.get("x-real-ip")?.trim() ||
+    headers.get("x-forwarded-for")?.split(",")[0]?.trim().toLowerCase() ||
+    headers.get("x-real-ip")?.trim().toLowerCase() ||
     "unknown"
   );
 }

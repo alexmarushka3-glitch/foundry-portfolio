@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 // The login page is not for search engines.
 export const metadata = { robots: { index: false, follow: false } };
 
-/** The admin dashboard. It doesn't exist (404) unless ADMIN_TOKEN is set, and it needs the signed-in cookie. */
+/** The admin dashboard. It doesn't exist (404) unless ADMIN_TOKEN is set (24 characters or more), and it needs the signed-in cookie. */
 export default async function AdminPage() {
   if (!adminEnabled()) notFound();
   const jar = await cookies();

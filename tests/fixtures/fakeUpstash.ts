@@ -2,7 +2,7 @@ import { vi } from "vitest";
 
 /**
  * A tiny fake of Upstash's REST endpoints (/pipeline and /multi-exec) with the commands the share store and
- * brakes use: SET (with EX, any order of NX and EX), GET, GETEX, DEL (one key or several), SCAN with MATCH (one page), INCR, DECR and EXPIRE (which replaces the lifetime). `calls` lists each request's url and commands.
+ * brakes use: SET (with EX, any order of NX and EX), GET, GETEX, DEL (one key or several), SCAN with MATCH (one page), INCR, DECR and EXPIRE (which replaces the lifetime, or with NX sets one only when the key has none). `calls` lists each request's url and commands.
  */
 export function fakeUpstash() {
   const data = new Map<string, string | number>();
@@ -53,6 +53,7 @@ export function fakeUpstash() {
         }
         case "EXPIRE": {
           if (!data.has(key)) return { result: 0 };
+          if (args.slice(2).map(String).includes("NX") && ttls.has(key)) return { result: 0 };
           ttls.set(key, Number(args[1]));
           return { result: 1 };
         }

@@ -29,6 +29,11 @@ export class SlidingWindowLimiter {
     this.hits.clear();
   }
 
+  /** Forget the hits of one key. */
+  clear(key: string): void {
+    this.hits.delete(key);
+  }
+
   get keys(): number {
     return this.hits.size;
   }
