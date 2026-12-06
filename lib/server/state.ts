@@ -1,6 +1,7 @@
+import { resetAdminTokenWarning } from "./adminAuth";
 import { envInt } from "./env";
 import { createLiveBrake, type LiveBrake } from "./liveBrake";
-import { SlidingWindowLimiter } from "./rateLimit";
+import { createLoginBrake, type LoginBrake } from "./loginBrake";
 import { createShareBrake, type ShareBrake } from "./shareBrake";
 import { createShareSigner, type ShareSigner } from "./shareSigner";
 import { createShareStore, type ShareStore } from "./shareStore";
@@ -13,7 +14,8 @@ type ServerState = {
   startedAt: number;
   runLog: RunStore;
   liveLimiter: LiveBrake;
-  loginLimiter: SlidingWindowLimiter;
+  /** Admin sign-in tries per address. Shared through the database when one is connected. */
+  loginLimiter: LoginBrake;
   /** Hosted app links: where the apps are kept and how often links may be made. */
   shares: ShareStore;
   shareBrake: ShareBrake;
@@ -41,7 +43,7 @@ export function serverState(): ServerState {
       perNetworkHour: envInt("FOUNDRY_LIVE_PER_NETWORK_HOUR", 6),
       perDay: envInt("FOUNDRY_LIVE_PER_DAY", 12),
     }),
-    loginLimiter: new SlidingWindowLimiter(5, 15 * 60_000),
+    loginLimiter: createLoginBrake(),
     shares: createShareStore(),
     shareSigner: createShareSigner(),
     // Links last up to SHARE_MAX_SECONDS, so the day total (not a separate cap) is what bounds how many exist at once.
@@ -57,4 +59,5 @@ export function serverState(): ServerState {
 /** Test helper: forget everything. */
 export function resetServerState(): void {
   delete g.__foundry;
+  resetAdminTokenWarning();
 }

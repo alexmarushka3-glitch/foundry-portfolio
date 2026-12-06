@@ -86,7 +86,7 @@ Copy `.env.example` to `.env.local`. Nothing is required.
 | `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, `GITHUB_APP_PRIVATE_KEY` | none | The GitHub App the daily cron uses to close old draft pull requests on taskly-sample (runs open none now). The key is the .pem text or its base64. |
 | `CRON_SECRET` | none | Lets Vercel Cron call `/api/cron/close-stale-prs` to close pull requests older than a day. Without it that route returns 404. |
 | `FOUNDRY_MODEL_SMART` / `_BUILD` / `_FAST` | Sonnet 5.5 / Sonnet 5.5 / Haiku 5.5 | Models for each tier. |
-| `ADMIN_TOKEN` | none | Turns on the admin dashboard. Use a long random value. |
+| `ADMIN_TOKEN` | none | Turns on the admin dashboard. Must be at least 24 characters, not counting spaces around it, or the dashboard stays off; use a random value of 32 characters or more. |
 
 An empty or invalid number falls back to its default, so `FOUNDRY_LIVE_PER_HOUR=` does not mean "zero runs".
 
@@ -112,7 +112,7 @@ Live runs use Haiku 5.5 for the researcher and release agent, and Sonnet 5.5 for
 
 ## Admin dashboard
 
-Set `ADMIN_TOKEN` and open `/admin`. Without a token the page and its API return 404.
+Set `ADMIN_TOKEN` (at least 24 characters, not counting spaces around it) and open `/admin`. Without a token, or with a shorter one, the page and its API return 404.
 
 - **Overview cards:** runs, live runs, approval rate, average time, estimated cost, errors.
 - **Charts:** runs over time by mode, results, average time per agent.

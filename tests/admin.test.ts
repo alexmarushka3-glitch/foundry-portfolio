@@ -34,7 +34,7 @@ describe("admin auth helpers", () => {
     expect(sessionValid(value)).toBe(true);
     expect(sessionValid(value.slice(0, -1) + (value.endsWith("a") ? "b" : "a"))).toBe(false);
     expect(sessionValid(undefined)).toBe(false);
-    process.env.ADMIN_TOKEN = "rotated";
+    process.env.ADMIN_TOKEN = "rotated horse battery staple"; // long enough to count as a token
     expect(sessionValid(value)).toBe(false); // changing the token signs everyone out
   });
 

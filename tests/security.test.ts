@@ -64,7 +64,7 @@ describe("admin session cookie", () => {
 
   it("dies when the admin token changes", () => {
     const value = sessionValue()!;
-    process.env.ADMIN_TOKEN = "rotated";
+    process.env.ADMIN_TOKEN = "rotated horse battery staple"; // long enough to count as a token
     expect(sessionValid(value)).toBe(false);
   });
 });
