@@ -249,8 +249,8 @@ describe("FailClosedLiveBrake", () => {
       dayResetsAt: Date.UTC(2026, 9, 28),
       visitorsTracked: 0,
       countsUnreadable: true,
-      // The pause switch is read with the counts, so it is unknown too; `paused` is a placeholder then.
-      paused: false,
+      // The pause switch can't be read either: null, not a made-up "not paused".
+      paused: null,
       pauseUnreadable: true,
     });
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/live brake: read failed/));

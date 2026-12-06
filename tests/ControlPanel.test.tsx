@@ -138,6 +138,56 @@ describe("ControlPanel live-run count", () => {
     expect(screen.getByRole("button", { name: "Pause live runs" })).toBeTruthy();
   });
 
+  // With the state unknown a real pause may be on, so the admin must be able to lift it as well as to set one.
+  it("offers both Pause and Resume when the pause switch can't be read", () => {
+    const acted: string[] = [];
+    render(
+      <ControlPanel
+        server={{
+          ...server({ pauseUnreadable: true }),
+          livePaused: null,
+          liveEnabled: false,
+        }}
+        pending={null}
+        onAct={(a) => acted.push(a)}
+        onExport={() => {}}
+        exportCount={0}
+      />,
+    );
+    const pause = screen.getByRole<HTMLButtonElement>("button", { name: "Pause live runs" });
+    const resume = screen.getByRole<HTMLButtonElement>("button", { name: "Resume live runs" });
+    expect(pause.disabled).toBe(false);
+    expect(resume.disabled).toBe(false);
+    resume.click();
+    pause.click();
+    expect(acted).toEqual(["resume-live", "pause-live"]);
+  });
+
+  it("offers one button, never both, when the pause state is known", () => {
+    show();
+    expect(screen.getByRole("button", { name: "Pause live runs" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Resume live runs" })).toBeNull();
+  });
+
+  // A stored pause outlives a redeploy, so it can sit behind "Off" and still be there when live runs come back.
+  it("says so when live runs are off and also paused, and keeps Resume usable", () => {
+    const { container } = show({}, { liveConfigured: false, livePaused: true, liveEnabled: false });
+    const text = status(container)?.textContent?.trim() ?? "";
+    expect(text).toMatch(/^Off: no API key, or FOUNDRY_LIVE=off/);
+    expect(text).toMatch(/paused from this dashboard/i);
+    expect(status(container)?.className).toBe("live-status off");
+    const resume = screen.getByRole<HTMLButtonElement>("button", { name: "Resume live runs" });
+    expect(resume.disabled).toBe(false);
+  });
+
+  it("says only Off when live runs are off and not paused", () => {
+    const { container } = show({}, { liveConfigured: false, liveEnabled: false });
+    expect(status(container)?.textContent?.trim()).toBe("Off: no API key, or FOUNDRY_LIVE=off");
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Pause live runs" }).disabled,
+    ).toBe(true);
+  });
+
   it("says where the pause is kept, without claiming it is only in this server's memory", () => {
     const { container } = show();
     const fine = [...container.querySelectorAll(".fine")].map((p) => p.textContent).join(" ");

@@ -191,8 +191,9 @@ describe("POST /api/admin/actions", () => {
     // A pause is kept in the same database, so it is reported as not stored (see tests/pauseSwitch.test.ts),
     // and never with the reset's message.
     const pause = await (await act("pause-live")).json();
-    expect(pause.actionFailed).toMatch(/^The pause was NOT saved/);
-    expect(pause.server.livePaused).toBe(false);
+    expect(pause.actionFailed).toMatch(/^The pause could not be confirmed/);
+    // Not known, so not a made-up "false".
+    expect(pause.server.livePaused).toBeNull();
     // Clearing the log is not the brake's business: no failure is reported for it.
     expect((await (await act("clear-log")).json()).actionFailed).toBeUndefined();
   });

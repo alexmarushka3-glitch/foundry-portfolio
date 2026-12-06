@@ -19,26 +19,60 @@ import { fakeUpstash } from "./fixtures/fakeUpstash";
 const PAUSE_KEY = "foundry:admin:paused";
 const limits = { perHour: 2, perNetworkHour: 6, perDay: 12 };
 
-/** One fake database, with switches for an outage and for writes to the pause key failing. */
+/**
+ * One fake database, with switches for an outage and for single kinds of request failing: writes to the pause key
+ * (`pauseWrites`), their replies only (`pauseReplies`: the write is applied, its answer is lost), reads of the pause
+ * key outside a run's check (`pauseReads`), taking counts back (`takeBack`) and listing keys (`scans`).
+ * `requests` counts every request that was tried, also the ones that failed. `clock` is every instance's clock.
+ */
 function database() {
   const fake = fakeUpstash();
-  const state = { up: true, pauseWrites: true };
+  const state = {
+    up: true,
+    pauseWrites: true,
+    pauseReplies: true,
+    pauseReads: true,
+    takeBack: true,
+    scans: true,
+    requests: 0,
+  };
+  const clock = { now: Date.UTC(2026, 11, 5, 12) };
   const fetchFn = (async (...args: Parameters<typeof fetch>) => {
+    state.requests += 1;
     if (!state.up) throw new Error("database unreachable");
     const commands = JSON.parse(String(args[1]?.body)) as unknown[][];
-    const writesPause = commands.some(
-      ([cmd, key]) => (cmd === "SET" || cmd === "DEL") && key === PAUSE_KEY,
-    );
+    const some = (test: (command: unknown[]) => boolean) => commands.some(test);
+    const writesPause = some(([cmd, key]) => (cmd === "SET" || cmd === "DEL") && key === PAUSE_KEY);
+    const insideCheck = String(args[0]).endsWith("/multi-exec");
     if (writesPause && !state.pauseWrites) throw new Error("database unreachable");
-    return fake.fetchFn(...args);
+    if (!state.takeBack && some(([cmd]) => cmd === "DECR")) throw new Error("database unreachable");
+    if (!state.scans && some(([cmd]) => cmd === "SCAN")) throw new Error("database unreachable");
+    if (
+      !state.pauseReads &&
+      !insideCheck &&
+      some(([cmd, key]) => cmd === "GET" && key === PAUSE_KEY)
+    )
+      throw new Error("database unreachable");
+    const reply = await fake.fetchFn(...args);
+    if (writesPause && !state.pauseReplies) throw new Error("reply lost");
+    return reply;
   }) as typeof fetch;
   const config = { ...fake.config, fetchFn };
   const warn = vi.fn();
   /** A new server instance: its own brake, as lib/server/state.ts builds one, on the shared database. */
-  const instance = () => new FailClosedLiveBrake(new RedisLiveBrake(limits, config), limits, warn);
+  const instance = () =>
+    new FailClosedLiveBrake(
+      new RedisLiveBrake(limits, config, () => clock.now),
+      limits,
+      warn,
+      () => clock.now,
+    );
   const counts = () => [...fake.data].filter(([key]) => key.startsWith("foundry:live:"));
-  return { fake, state, config, warn, instance, counts };
+  return { fake, state, clock, config, warn, instance, counts };
 }
+
+/** How long an instance trusts what it last learned about the pause. */
+const HINT_MS = 60_000;
 
 describe("the pause switch with a database", () => {
   it("refuses a run on a second instance after the first one paused", async () => {
@@ -63,9 +97,13 @@ describe("the pause switch with a database", () => {
     await first.setPaused(true);
     expect(await third.check("203.0.113.1", "b1")).toBe(livePausedReason);
     await expect(second.setPaused(false)).resolves.toBe(true);
+    expect(db.fake.data.has(PAUSE_KEY)).toBe(false);
+    // The instance that resumed allows runs at once. The others trust what they last learned ("paused") for up to
+    // a minute, so they are checked after it (see "the pause hint" below).
+    expect(await second.check("203.0.113.3", "b3")).toBeNull();
+    db.clock.now += HINT_MS;
     expect(await third.check("203.0.113.1", "b1")).toBeNull();
     expect(await first.check("203.0.113.2", "b2")).toBeNull();
-    expect(db.fake.data.has(PAUSE_KEY)).toBe(false);
   });
 
   it("does not count a paused run towards the hour or the day", async () => {
@@ -188,11 +226,206 @@ describe("the pause switch with a database", () => {
     await first.setPaused(true);
     expect(await second.snapshot()).toMatchObject({ paused: true });
     db.state.up = false;
-    // Unknown is not "not paused": the flag says the value is a placeholder.
+    // Unknown is not "not paused": the value is null, and the flag says so.
     expect(await second.snapshot()).toMatchObject({
+      paused: null,
       pauseUnreadable: true,
       countsUnreadable: true,
     });
+  });
+
+  it("does not call the pause unreadable when only the list of visitors can't be read", async () => {
+    const db = database();
+    const [first, second] = [db.instance(), db.instance()];
+    await first.setPaused(true);
+    db.state.scans = false;
+    const snap = await second.snapshot();
+    expect(snap).toMatchObject({ paused: true, countsUnreadable: true });
+    expect(snap.pauseUnreadable).toBeUndefined();
+  });
+
+  it("does not call the counts unreadable when only the pause can't be read", async () => {
+    const db = database();
+    const brake = db.instance();
+    expect(await brake.check("203.0.113.1", "b1")).toBeNull();
+    db.state.pauseReads = false;
+    const snap = await brake.snapshot();
+    expect(snap).toMatchObject({
+      paused: null,
+      pauseUnreadable: true,
+      usedToday: 1,
+      visitorsTracked: 1,
+    });
+    expect(snap.countsUnreadable).toBeUndefined();
+  });
+
+  it("still says paused, with a warning, when taking a paused run's counts back fails", async () => {
+    const db = database();
+    await db.instance().setPaused(true);
+    const brake = db.instance();
+    db.state.takeBack = false;
+    expect(await brake.check("203.0.113.1", "b1")).toBe(livePausedReason);
+    expect(db.warn).toHaveBeenCalledWith(expect.stringMatching(/live brake: taking back/));
+    // The database answered the check, so this is not "the last check failed".
+    db.state.takeBack = true;
+    expect((await brake.snapshot()).lastCheckFailedAt).toBeUndefined();
+  });
+});
+
+// Each instance remembers what it last learned about the pause, and when (the "pause hint"). It is only ever used
+// to refuse a run without asking the database, and to tell the public form whether to promise a live run. It can
+// never allow a run: that takes a check that the database answered.
+describe("the pause hint (what one instance last learned about the pause)", () => {
+  it("refuses a run from a fresh paused hint without any database request, and changes no count", async () => {
+    const db = database();
+    const brake = db.instance();
+    expect(await brake.check("203.0.113.1", "b1")).toBeNull();
+    await brake.setPaused(true);
+    const requests = db.state.requests;
+    const before = JSON.stringify([...db.fake.data]);
+    for (let i = 0; i < 5; i++)
+      expect(await brake.check(`203.0.113.${i}`, `b${i}`)).toBe(livePausedReason);
+    expect(db.state.requests).toBe(requests);
+    expect(JSON.stringify([...db.fake.data])).toBe(before);
+    // Still fresh just before the minute is over.
+    db.clock.now += HINT_MS - 1;
+    expect(await brake.check("203.0.113.9", "b9")).toBe(livePausedReason);
+    expect(db.state.requests).toBe(requests);
+  });
+
+  it("asks the database again once the hint is a minute old", async () => {
+    const db = database();
+    const brake = db.instance();
+    await brake.setPaused(true);
+    const requests = db.fake.calls.length;
+    db.clock.now += HINT_MS;
+    expect(await brake.check("203.0.113.1", "b1")).toBe(livePausedReason);
+    // The real check: the count transaction with the pause read in it, then the counts taken back.
+    const made = db.fake.calls.slice(requests);
+    expect(made).toHaveLength(2);
+    expect(made[0].commands).toContainEqual(["GET", PAUSE_KEY]);
+    expect(made[0].commands.filter(([cmd]) => cmd === "INCR")).toHaveLength(3);
+    expect(db.counts().every(([, count]) => Number(count) === 0)).toBe(true);
+    // That check refreshed the hint, so the next one asks nothing.
+    expect(await brake.check("203.0.113.2", "b2")).toBe(livePausedReason);
+    expect(db.fake.calls).toHaveLength(requests + 2);
+  });
+
+  it("obeys a pause from another instance on the very next check, even with a fresh 'not paused' hint", async () => {
+    const db = database();
+    const [admin, serving] = [db.instance(), db.instance()];
+    expect(await serving.check("203.0.113.1", "b1")).toBeNull(); // learned "not paused" just now
+    expect(await serving.pauseHint()).toBe(false);
+    await admin.setPaused(true);
+    expect(await serving.check("203.0.113.2", "b2")).toBe(livePausedReason);
+    expect(await serving.pauseHint()).toBe(true);
+  });
+
+  it("honors a resume from another instance once the hint has expired, and not before", async () => {
+    const db = database();
+    const [admin, serving] = [db.instance(), db.instance()];
+    await admin.setPaused(true);
+    expect(await serving.check("203.0.113.1", "b1")).toBe(livePausedReason);
+    await admin.setPaused(false);
+    // Up to a minute of refusing after a resume elsewhere: the price of keeping paused traffic off the database.
+    db.clock.now += HINT_MS - 1;
+    expect(await serving.check("203.0.113.1", "b1")).toBe(livePausedReason);
+    db.clock.now += 1;
+    expect(await serving.check("203.0.113.1", "b1")).toBeNull();
+    // The instance that resumed, and one that never saw the pause, allow runs at once.
+    expect(await admin.check("203.0.113.2", "b2")).toBeNull();
+    expect(await db.instance().check("203.0.113.3", "b3")).toBeNull();
+  });
+
+  it("can never allow a run by itself: a fresh 'not paused' hint with the database down still refuses", async () => {
+    const db = database();
+    const brake = db.instance();
+    expect(await brake.check("203.0.113.1", "b1")).toBeNull();
+    expect(await brake.pauseHint()).toBe(false);
+    db.state.up = false;
+    expect(await brake.check("203.0.113.2", "b2")).toBe(counterUnreachable);
+    // And a failed check leaves the pause unknown, not "not paused".
+    expect(await brake.pauseHint()).toBeNull();
+  });
+
+  it("reads the pause with one small request, at most once a minute, however often it is asked", async () => {
+    const db = database();
+    const brake = db.instance();
+    expect(await Promise.all(Array.from({ length: 20 }, () => brake.pauseHint()))).toEqual(
+      Array.from({ length: 20 }, () => false),
+    );
+    expect(db.state.requests).toBe(1);
+    expect(db.fake.calls[0].url).toBe("https://redis.test/pipeline");
+    expect(db.fake.calls[0].commands).toEqual([["GET", PAUSE_KEY]]);
+    for (let i = 0; i < 50; i++) await brake.pauseHint();
+    db.clock.now += HINT_MS - 1;
+    await brake.pauseHint();
+    expect(db.state.requests).toBe(1);
+    db.clock.now += 1;
+    for (let i = 0; i < 50; i++) await brake.pauseHint();
+    expect(db.state.requests).toBe(2);
+  });
+
+  it("learns of a pause or a resume from another instance within a minute", async () => {
+    const db = database();
+    const [admin, serving] = [db.instance(), db.instance()];
+    expect(await serving.pauseHint()).toBe(false);
+    await admin.setPaused(true);
+    db.clock.now += HINT_MS;
+    expect(await serving.pauseHint()).toBe(true);
+    await admin.setPaused(false);
+    db.clock.now += HINT_MS;
+    expect(await serving.pauseHint()).toBe(false);
+  });
+
+  it("is unknown when the read fails, and does not try again for a minute", async () => {
+    const db = database();
+    const brake = db.instance();
+    db.state.up = false;
+    expect(await brake.pauseHint()).toBeNull();
+    for (let i = 0; i < 20; i++) expect(await brake.pauseHint()).toBeNull();
+    expect(db.state.requests).toBe(1);
+    expect(db.warn).toHaveBeenCalledTimes(1);
+    db.state.up = true;
+    expect(await brake.pauseHint()).toBeNull(); // still inside the minute
+    db.clock.now += HINT_MS;
+    expect(await brake.pauseHint()).toBe(false);
+    expect(db.state.requests).toBe(2);
+  });
+
+  it("is refreshed for free by a check, by a pause or resume here, and by the dashboard's read", async () => {
+    const db = database();
+    const brake = db.instance();
+    await brake.check("203.0.113.1", "b1");
+    let requests = db.state.requests;
+    expect(await brake.pauseHint()).toBe(false);
+    await brake.setPaused(true);
+    requests += 1;
+    expect(await brake.pauseHint()).toBe(true); // at once on the instance that paused
+    await brake.setPaused(false);
+    requests += 1;
+    expect(await brake.pauseHint()).toBe(false);
+    expect(db.state.requests).toBe(requests);
+
+    // Another instance pauses; this one's dashboard read sees it, and so does the hint.
+    await db.instance().setPaused(true);
+    db.clock.now += HINT_MS;
+    expect((await brake.snapshot()).paused).toBe(true);
+    requests = db.state.requests;
+    expect(await brake.pauseHint()).toBe(true);
+    expect(await brake.check("203.0.113.2", "b2")).toBe(livePausedReason);
+    expect(db.state.requests).toBe(requests);
+  });
+
+  it("is unknown after a pause or resume that could not be confirmed, until it is read again", async () => {
+    const db = database();
+    const brake = db.instance();
+    await brake.check("203.0.113.1", "b1");
+    db.state.pauseReplies = false; // the pause is stored, its answer is lost
+    await expect(brake.setPaused(true)).resolves.toBe(false);
+    const requests = db.state.requests;
+    expect(await brake.pauseHint()).toBe(true);
+    expect(db.state.requests).toBe(requests + 1);
   });
 });
 
@@ -220,6 +453,15 @@ describe("the pause switch without a database (memory, as before)", () => {
     // Memory only: a restart forgets it, which is why a deployment needs the database.
     resetServerState();
     expect(await serverState().liveLimiter.check("v", "b1")).toBeNull();
+  });
+
+  it("answers the pause hint straight from memory, always known", async () => {
+    const brake = createLiveBrake({ perHour: 1, perDay: 5 }, {});
+    expect(await brake.pauseHint()).toBe(false);
+    await brake.setPaused(true);
+    expect(await brake.pauseHint()).toBe(true);
+    await brake.setPaused(false);
+    expect(await brake.pauseHint()).toBe(false);
   });
 });
 
@@ -276,7 +518,9 @@ describe("the admin dashboard and the shared pause", () => {
     const res = await act("pause-live");
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.actionFailed).toMatch(/^The pause was NOT saved/);
+    expect(body.actionFailed).toMatch(/^The pause could not be confirmed/);
+    expect(body.actionFailed).toMatch(/FOUNDRY_LIVE=off/);
+    expect(body.actionFailed).not.toMatch(/NOT saved/);
     expect(body.server).toMatchObject({ livePaused: false, liveEnabled: true });
     coldStart();
     expect((await overview()).server.livePaused).toBe(false);
@@ -286,8 +530,32 @@ describe("the admin dashboard and the shared pause", () => {
     await act("pause-live");
     db.state.pauseWrites = false;
     const body = await (await act("resume-live")).json();
-    expect(body.actionFailed).toMatch(/^The resume was NOT saved/);
+    expect(body.actionFailed).toMatch(/^The resume could not be confirmed/);
+    expect(body.actionFailed).not.toMatch(/NOT saved/);
     expect(body.server).toMatchObject({ livePaused: true, liveEnabled: false });
+  });
+
+  // The write can be applied and only its answer lost. The overview read right after shows what is stored, so the
+  // admin is not told a pause failed when the card beside the message says "Paused".
+  it("sends no failure message when the write's answer was lost but the stored state is what was asked", async () => {
+    db.state.pauseReplies = false;
+    const paused = await (await act("pause-live")).json();
+    expect(db.warn).toHaveBeenCalledWith(expect.stringMatching(/live brake: pause failed/));
+    expect(paused.actionFailed).toBeUndefined();
+    expect(paused.server).toMatchObject({ livePaused: true, liveEnabled: false });
+
+    const resumed = await (await act("resume-live")).json();
+    expect(db.warn).toHaveBeenCalledWith(expect.stringMatching(/live brake: resume failed/));
+    expect(resumed.actionFailed).toBeUndefined();
+    expect(resumed.server).toMatchObject({ livePaused: false, liveEnabled: true });
+  });
+
+  it("still sends the message when the write failed and the state can't be read either", async () => {
+    await act("pause-live");
+    db.state.up = false;
+    const body = await (await act("resume-live")).json();
+    expect(body.actionFailed).toMatch(/^The resume could not be confirmed/);
+    expect(body.server.livePaused).toBeNull();
   });
 
   it("never says live runs are on when the pause can't be read", async () => {
@@ -296,9 +564,11 @@ describe("the admin dashboard and the shared pause", () => {
     const server = (await overview()).server;
     expect(server.limits.pauseUnreadable).toBe(true);
     expect(server.liveEnabled).toBe(false);
-    // A pause pressed during the outage is reported as not stored.
+    // Not a made-up "false": the dashboard is told the value is not known.
+    expect(server.livePaused).toBeNull();
+    // A pause pressed during the outage is reported as not confirmed.
     expect((await (await act("pause-live")).json()).actionFailed).toMatch(
-      /^The pause was NOT saved/,
+      /^The pause could not be confirmed/,
     );
   });
 

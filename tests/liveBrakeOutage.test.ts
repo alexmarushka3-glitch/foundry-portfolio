@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FailClosedLiveBrake, RedisLiveBrake, type LiveBrake } from "@/lib/server/liveBrake";
+import { FailClosedLiveBrake, RedisLiveBrake, type SharedBrake } from "@/lib/server/liveBrake";
 import { counterUnreachable } from "@/lib/server/rateLimit";
 import { fakeUpstash } from "./fixtures/fakeUpstash";
 
@@ -8,7 +8,7 @@ import { fakeUpstash } from "./fixtures/fakeUpstash";
 
 describe("live brake when the database is down or erroring", () => {
   const limits = { perHour: 100, perNetworkHour: 100, perDay: 3 };
-  const down: LiveBrake = {
+  const down: SharedBrake = {
     check: async () => {
       throw new Error("down");
     },
@@ -18,7 +18,10 @@ describe("live brake when the database is down or erroring", () => {
     setPaused: async () => {
       throw new Error("down");
     },
-    snapshot: async () => {
+    readPaused: async () => {
+      throw new Error("down");
+    },
+    readCounts: async () => {
       throw new Error("down");
     },
   };
