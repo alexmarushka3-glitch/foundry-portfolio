@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tip calculator</title>
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main id="app">
+      <h1>Tip calculator</h1>
+      <p class="hint">Enter the bill, pick a tip, and split it between friends.</p>
+
+      <div class="card">
+        <label for="bill">Bill amount</label>
+        <input id="bill" inputmode="decimal" placeholder="48.60" value="48.60" />
+
+        <label id="tip-label">Tip</label>
+        <div class="chips" role="group" aria-labelledby="tip-label">
+          <button type="button" class="chip" aria-pressed="false" data-tip="15">15%</button>
+          <button type="button" class="chip" aria-pressed="true" data-tip="18">18%</button>
+          <button type="button" class="chip" aria-pressed="false" data-tip="20">20%</button>
+          <button type="button" class="chip" aria-pressed="false" data-tip="25">25%</button>
+        </div>
+
+        <label for="people">People</label>
+        <div class="row stepper">
+          <button type="button" class="quiet" id="fewer" aria-label="One person fewer">−</button>
+          <input id="people" inputmode="numeric" value="3" />
+          <button type="button" class="quiet" id="more" aria-label="One person more">+</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="stat accent">
+          <span>Each person pays</span>
+          <strong id="each">$19.12</strong>
+        </div>
+        <div class="grid totals">
+          <div class="stat"><span>Tip</span><strong id="tip">$8.75</strong></div>
+          <div class="stat"><span>Total</span><strong id="total">$57.35</strong></div>
+        </div>
+      </div>
+
+      <div class="row">
+        <button type="button" class="grow" id="copy">Copy the split</button>
+        <button type="button" class="quiet" id="reset">Reset</button>
+      </div>
+      <p class="message good" id="message" role="status">Copied: 3 people, $19.12 each.</p>
+    </main>
+    <script src="app.js"></script>
+    <script src="ui.js"></script>
+  </body>
+</html>

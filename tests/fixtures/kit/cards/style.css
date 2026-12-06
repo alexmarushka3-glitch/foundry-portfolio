@@ -1,0 +1,31 @@
+progress {
+  margin-top: var(--s2);
+}
+.face {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--s3);
+  min-height: 190px;
+  padding: var(--s5);
+  text-align: center;
+}
+.side {
+  color: var(--accent-ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.prompt {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-tracking);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.actions {
+  margin-top: var(--s4);
+}

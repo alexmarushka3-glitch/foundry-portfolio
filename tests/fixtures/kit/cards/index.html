@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flashcards</title>
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main id="app">
+      <h1>Flashcards</h1>
+      <p class="hint">Flip the card, then say whether you knew it.</p>
+
+      <div class="row">
+        <span class="muted grow" id="position">Card 3 of 12</span>
+        <span class="badge" id="known">7 known</span>
+      </div>
+      <label for="deck" class="sr-only">Progress through the deck</label>
+      <progress id="deck" max="12" value="3"></progress>
+
+      <div class="card face" id="face" aria-live="polite">
+        <span class="side" id="side">Question</span>
+        <p class="prompt" id="prompt">What does the mitochondrion do?</p>
+      </div>
+      <div class="row">
+        <button type="button" class="quiet" id="flip">Show answer</button>
+        <button type="button" class="quiet" id="again">Again</button>
+        <button type="button" class="grow" id="got">Got it</button>
+      </div>
+
+      <h2>Add a card</h2>
+      <div class="card">
+        <label for="front">Front</label>
+        <input
+          id="front"
+          placeholder="Capital of Australia"
+          aria-invalid="true"
+          aria-describedby="front-error"
+        />
+        <p class="error" id="front-error">Write a question for the front.</p>
+        <label for="back">Back</label>
+        <textarea id="back" placeholder="Canberra"></textarea>
+        <div class="row actions">
+          <button type="button" id="add">Add card</button>
+          <button type="button" class="quiet" id="shuffle">Shuffle</button>
+          <button type="button" class="danger" id="clear" disabled>Delete all</button>
+        </div>
+      </div>
+    </main>
+    <script src="app.js"></script>
+    <script src="ui.js"></script>
+  </body>
+</html>

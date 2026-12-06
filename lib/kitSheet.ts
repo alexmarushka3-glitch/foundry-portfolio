@@ -1,0 +1,61 @@
+// The rules behind scripts/kit-shots.ts (`npm run shots:kit`): putting a hand-written design fixture together
+// with the starter kit's design base and one theme, and laying several of them out side by side as phones.
+// Kept apart from the script so they can be tested without a browser (tests/kitSheet.test.ts).
+
+import { bundleApp } from "./bundle";
+import { BASE_CSS, KIT_THEMES } from "./starterBase";
+
+export type KitTheme = (typeof KIT_THEMES)[number]["name"];
+
+/** One fixture as a single .html file in the given theme. "plain" means no data-theme attribute at all. */
+export function themedApp(files: Record<string, string>, theme: KitTheme): string {
+  const index = files["index.html"];
+  if (!index) throw new Error("the fixture has no index.html");
+  if (!/<html\b[^>]*>/i.test(index)) throw new Error("the fixture's index.html has no <html> tag");
+  if (/<html\b[^>]*\bdata-theme=/i.test(index)) {
+    throw new Error("the fixture sets its own data-theme; leave that to the script");
+  }
+  const themed =
+    theme === "plain" ? index : index.replace(/<html\b/i, `<html data-theme="${theme}"`);
+  return bundleApp({ ...files, "index.html": themed, "base.css": BASE_CSS });
+}
+
+const attribute = (text: string) => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+const text = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+/**
+ * A page showing each app in a phone-size frame (390px wide), side by side on a grey backdrop, so a theme can be
+ * judged across apps in one picture. The frames are sealed like the site's preview: scripts only.
+ */
+export function sheetHtml(heading: string, apps: { name: string; html: string }[]): string {
+  const frames = apps
+    .map(
+      (app) =>
+        `<figure><figcaption>${text(app.name)}</figcaption><iframe title="${attribute(app.name)}" sandbox="allow-scripts" srcdoc="${attribute(app.html)}"></iframe></figure>`,
+    )
+    .join("\n");
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>${text(heading)}</title>
+<style>
+  :root { color-scheme: light dark; --back: #c9ccd2; --ink: #1b1d21; }
+  @media (prefers-color-scheme: dark) { :root { --back: #33363c; --ink: #f1f2f4; } }
+  body { margin: 0; padding: 28px 32px 40px; background: var(--back); color: var(--ink); font: 15px/1.4 system-ui, sans-serif; }
+  h1 { margin: 0 0 20px; font-size: 20px; }
+  .row { display: flex; gap: 32px; align-items: flex-start; }
+  figure { margin: 0; }
+  figcaption { margin: 0 0 8px; font-weight: 600; }
+  iframe { display: block; width: 390px; height: 980px; border: 0; border-radius: 22px; box-shadow: 0 12px 40px rgb(0 0 0 / 0.25); }
+</style>
+</head>
+<body>
+<h1>${text(heading)}</h1>
+<div class="row">
+${frames}
+</div>
+</body>
+</html>
+`;
+}

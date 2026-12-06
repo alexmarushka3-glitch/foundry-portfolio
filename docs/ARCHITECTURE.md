@@ -48,6 +48,8 @@ lib/                     Everything that isn't React or HTTP.
   server/                Server state: rate limits, run log, admin auth, env parsing. Server only.
   admin/                 Dashboard maths (aggregate.ts), the stats payload (overview.ts), action names.
   starter.ts             The starter kit every run begins from, and which files each engineer may write.
+  starterBase.ts         A design base for the built apps (tokens, components, five themes), written by hand. Not part of the kit yet: for now only the design fixtures use it.
+  kitSheet.ts            Puts a design fixture together with the design base and a theme (npm run shots:kit).
   bundle.ts              Inlines the app's files into one self-contained .html file (preview, save, browser test).
   spec.ts                validateIdea: checks the visitor's idea (length, words, no login or payment apps).
   share.ts, previewShim.ts, securityHeaders.ts   Hosted-link rules and limits (128 KB cap), the storage stand-in and loader page, and every response's headers.
@@ -65,7 +67,7 @@ public/                  Static files.
 tests/                   Vitest. One file per area; see "Tests" below.
 e2e/                     Playwright browser tests (npm run test:ui, test:ui:browsers). warmup.ts asks the dev server for each route once before the tests (a cold first compile otherwise eats a test's 5 second checks); it does nothing against BASE_URL.
 recordings-src/live/     The three real recorded live runs (full event streams). archive-taskly/ (the old to-do-app runs) and archive-text-only/ are kept for history, never edited, not shown anywhere.
-scripts/                 record-live-runs.ts, build-live-recordings.mjs, build-snapshot.mjs, build-sandbox-snapshot.mjs, run-eval.ts, shots.ts.
+scripts/                 record-live-runs.ts, build-live-recordings.mjs, build-snapshot.mjs, build-sandbox-snapshot.mjs, run-eval.ts, shots.ts, kit-shots.ts (pictures of the hand-written design fixtures in tests/fixtures/kit/, one per theme, light and dark).
 DESIGN.md, PRODUCT.md    The design system ("The Control Room") and who the site is for. Read both before design work.
 ```
 
