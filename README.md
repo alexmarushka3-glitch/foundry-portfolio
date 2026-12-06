@@ -133,7 +133,7 @@ components/     Stage (and stage/), PipelineSvg, Logo, admin/
 lib/            pipeline/ (the agents), server/ (limits, log, auth), admin/ (dashboard maths), run.ts, liveRun.ts, ...
 tests/          Vitest suites
 recordings-src/ The three real recorded live runs (live/), old text-only ones archived
-scripts/        record-live-runs.ts, build-live-recordings.mjs
+scripts/        record-live-runs.ts, build-live-recordings.mjs, shots.ts
 docs/           ARCHITECTURE.md
 ```
 
