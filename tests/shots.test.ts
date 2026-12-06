@@ -75,6 +75,23 @@ describe("parseShotArgs: the page path", () => {
     expect(options(["//example.com/x"]).url).toBe("http://localhost:3000/example.com/x");
   });
 
+  it("never lets a backslash, a tab or a newline point the shot at another host", () => {
+    // A URL parser reads "\" as "/" and drops tabs and newlines, so "/\example.com" would be another site.
+    for (const arg of [
+      "\\example.com",
+      "\\/example.com/x",
+      "\\\\example.com",
+      "/\\example.com",
+      "\t/example.com",
+      "\n\\example.com",
+      "/\t/example.com",
+    ]) {
+      const result = parseShotArgs([arg], {});
+      if (result.ok) expect(new URL(result.options.url).origin).toBe("http://localhost:3000");
+      else expect(result.error).toMatch(/another site/);
+    }
+  });
+
   it("refuses two paths instead of silently taking the last", () => {
     const message = error(["admin-demo", "other"]);
     expect(message).toMatch(/one page/i);

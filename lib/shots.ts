@@ -44,8 +44,8 @@ export function parseShotArgs(argv: string[], env: Record<string, string | undef
       return { ok: false, error: `Unknown argument "${arg}". ${USAGE}` };
     } else {
       // "admin-demo" works as well as "/admin-demo": Git Bash on Windows rewrites an argument that starts with "/".
-      // One leading slash only: "//host/x" would otherwise be read as another site.
-      const given = `/${arg.replace(/^\/+/, "")}`;
+      // One leading slash only: "//host/x" or "\host" would otherwise be read as another site.
+      const given = `/${arg.replace(/^[\s/\\]+/, "")}`;
       if (path !== undefined) {
         return {
           ok: false,
@@ -64,6 +64,8 @@ export function parseShotArgs(argv: string[], env: Record<string, string | undef
     const parsed = new URL(base);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error("not http");
     url = new URL(path, parsed);
+    // Belt and braces: whatever the path looks like, the page must be on the site that BASE_URL names.
+    if (url.origin !== parsed.origin) return { ok: false, error: OTHER_SITE_ERROR };
   } catch {
     return {
       ok: false,
@@ -74,9 +76,13 @@ export function parseShotArgs(argv: string[], env: Record<string, string | undef
   return { ok: true, options: { label, path, slug: slugFor(path), url: url.href, anyStatus } };
 }
 
+const OTHER_SITE_ERROR =
+  "The page path points at another site. Give a path on this site, for example admin-demo.";
+
 /**
  * The file-name part for a page: "/" is "home", "/admin-demo" is "admin-demo", "/a/x?y=1" is "a-x-y-1".
  * A real "/home" becomes "home_page" so it never overwrites the root's shots: no other path can give a "_".
+ * Paths that differ only in punctuation ("/a-b" and "/a/b") share a name: shoot them under different labels.
  */
 export function slugFor(path: string): string {
   if (path === "/") return "home";

@@ -12,8 +12,10 @@
 //   Bash:        BASE_URL=http://localhost:3111 npm run shots
 //   PowerShell:  $env:BASE_URL = "http://localhost:3111"; npm run shots
 //
-// It prints the address it shoots first: check it is the server you mean. It then deletes this page's old shots in
-// the label folder (other pages' shots stay), so a run that fails cannot leave old pictures that look current.
+// It prints the address it shoots first: check it is the server you mean. Once the server answers, it deletes this
+// page's old shots in the label folder (other pages' shots stay), so a run that then fails cannot leave old pictures
+// that look current. Two paths that differ only in punctuation ("/a-b" and "/a/b") share file names: give them
+// different labels.
 // The files are .shots/<label>/<page>-<width>-<light or dark>.png; the root page is "home".
 // It never starts a server: run `npm run dev` first. It uses the Chrome installed on this machine, like `npm run test:ui`.
 // The argument rules live in lib/shots.ts (tests/shots.test.ts).
@@ -47,18 +49,19 @@ const { label, slug, url, anyStatus } = parsed.options;
 async function main() {
   console.log(`Shooting ${url}`);
 
-  const dir = join(OUT_DIR, label);
-  mkdirSync(dir, { recursive: true });
-  for (const name of readdirSync(dir)) {
-    if (isShotOf(slug, name)) rmSync(join(dir, name));
-  }
-
   try {
     await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(ANSWER_MS) });
   } catch {
     fail(
       `No answer from ${url}. Start the site first with \`npm run dev\` (or set BASE_URL), then run this again.`,
     );
+  }
+
+  // Only once the server has answered: a run against a stopped server must not cost the shots already taken.
+  const dir = join(OUT_DIR, label);
+  mkdirSync(dir, { recursive: true });
+  for (const name of readdirSync(dir)) {
+    if (isShotOf(slug, name)) rmSync(join(dir, name));
   }
 
   const browser = await chromium.launch({ channel: "chrome" });
