@@ -8,4 +8,5 @@ They are not agent output. They are never shown on the site and must never be de
 agents built.
 
 Each folder has `index.html`, `style.css` (the app's own few rules) and `ui.js`. `app.js` and the rest come from
-the starter kit (`lib/starter.ts`), as in a real run.
+the starter kit (`lib/starter.ts`). A real run does not use the design base yet: the kit gets it in a later
+change, and these pages are written the way the kit's page will be then.

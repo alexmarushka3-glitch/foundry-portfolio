@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
 import { sheetHtml, themedApp } from "@/lib/kitSheet";
 import { BASE_CSS, KIT_THEMES } from "@/lib/starterBase";
@@ -45,8 +46,33 @@ describe("the kit's design fixtures", () => {
         expect(html, `${name}: a label for #${id}`).toContain(`<label for="${id}"`);
       }
       expect(html + css + js, name).not.toMatch(/https?:|@import|url\(|<img|eval\(/);
-      // colours come from the theme's tokens, never written out
-      expect(css + html, name).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|hsl\(/i);
+      // colours come from the theme's tokens, never written out. Only values are looked at (after a colon, or
+      // in an attribute), so an id such as #add or #face is not taken for a colour.
+      expect(css, name).not.toMatch(/:[^;{}]*(#[0-9a-f]{3,8}\b|rgb\(|hsl\()/i);
+      expect(html, name).not.toMatch(/=["'][^"']*(#[0-9a-f]{6}\b|rgb\(|hsl\()/i);
+      // a page has one fade for its gauges at most: two with the same id would both use the first one's colours
+      expect((html.match(/id="ring-fade"/g) ?? []).length, name).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("draw each gauge the way the design base expects: a track, then the bar, whatever comes first", () => {
+    for (const [name, selector] of [
+      ["habits", ".ring circle + circle"],
+      ["cards", ".ring path + path"],
+    ] as const) {
+      const dom = new JSDOM(filesOf(name)["index.html"]);
+      const doc = dom.window.document;
+      const ring = doc.querySelector(".ring")!;
+      expect(
+        ring.querySelector("svg > defs:first-child linearGradient#ring-fade"),
+        name,
+      ).toBeTruthy();
+      // exactly one shape is the bar, and it is the one with pathLength="100"
+      const bars = doc.querySelectorAll(selector);
+      expect(bars, name).toHaveLength(1);
+      expect(bars[0].getAttribute("pathLength"), name).toBe("100");
+      expect(ring.getAttribute("role"), name).toBe("img");
+      expect(ring.getAttribute("aria-label"), name).toBeTruthy();
     }
   });
 

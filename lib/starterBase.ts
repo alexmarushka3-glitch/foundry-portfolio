@@ -1,4 +1,5 @@
-// The design base for the apps the agents build: one stylesheet with colour, type and spacing tokens, a set of
+// The design base that the apps the agents build will get (nothing uses it yet: the kit in lib/starter.ts
+// still has its own ten-line stylesheet, and this joins it in a later change). One stylesheet with colour, type and spacing tokens, a set of
 // ready-made components, and four themes. It is written by hand, by Alex and Claude, not by the agents, and no
 // code in it comes from a component library: the themes "night", "sweet" and "receipt" and several components
 // (segmented control, switch, ring gauge, week dots, status pills, flip card, number stepper, tabs) follow
@@ -140,7 +141,7 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
 [data-theme="sweet"] {
   --page: #fffdfb;
   --surface: #ffffff;
-  --sunken: #f3f1ee;
+  --sunken: #ebe7e2;
   --text: #2b2523;
   --muted: #6f6460;
   --line: #ece6e2;
@@ -168,7 +169,7 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
 [data-theme="receipt"] {
   --page: #141414;
   --surface: #1f1f1f;
-  --sunken: #0c0c0c;
+  --sunken: #303030;
   --text: #f2f2f2;
   --muted: #a3a3a3;
   --line: #333333;
@@ -177,7 +178,7 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
   --btn-bg: #f2f2f2;
   --on-accent: #141414;
   --accent-ink: #f2f2f2;
-  --accent-soft: #2a2a2a;
+  --accent-soft: #262626;
   --good: #7ed69a;
   --bad: #ff8f85;
   --focus: #7fb0ff;
@@ -196,7 +197,7 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
   :root {
     --page: #12161a;
     --surface: #1a2025;
-    --sunken: #0b0e11;
+    --sunken: #232b32;
     --text: #e6ebee;
     --muted: #9aa6b0;
     --line: #2c353d;
@@ -230,7 +231,7 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
   [data-theme="sweet"] {
     --page: #1a1a1a;
     --surface: #242322;
-    --sunken: #121212;
+    --sunken: #302e2c;
     --text: #f5efe9;
     --muted: #b3a8a1;
     --line: #34312f;
@@ -247,7 +248,7 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
   [data-theme="receipt"] {
     --page: #141414;
     --surface: #1f1f1f;
-    --sunken: #0c0c0c;
+    --sunken: #303030;
     --text: #f2f2f2;
     --muted: #a3a3a3;
     --line: #333333;
@@ -256,7 +257,7 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
     --btn-bg: #f2f2f2;
     --on-accent: #141414;
     --accent-ink: #f2f2f2;
-    --accent-soft: #2a2a2a;
+    --accent-soft: #262626;
     --good: #7ed69a;
     --bad: #ff8f85;
     --focus: #7fb0ff;
@@ -283,30 +284,13 @@ body {
   background: var(--page-art) no-repeat, var(--page);
   -webkit-text-size-adjust: 100%;
 }
+/* The page comes in once when it opens, as one piece. Not its children one by one: a panel shown later
+   or a list drawn again would come in again each time. */
 main {
   max-width: 560px;
   margin: 0 auto;
   padding: var(--s5) var(--s4) var(--s6);
-}
-/* the page builds itself once when it opens: each block a moment after the one before. A panel that was
-   hidden comes in the same way when it is shown. */
-main > * {
-  animation: rise 420ms var(--ease) both;
-}
-main > :nth-child(2) {
-  animation-delay: 50ms;
-}
-main > :nth-child(3) {
-  animation-delay: 100ms;
-}
-main > :nth-child(4) {
-  animation-delay: 150ms;
-}
-main > :nth-child(5) {
-  animation-delay: 200ms;
-}
-main > :nth-child(n + 6) {
-  animation-delay: 250ms;
+  animation: rise 420ms var(--ease) backwards;
 }
 @keyframes rise {
   from {
@@ -868,8 +852,10 @@ input.switch:checked::before {
    --value goes from 0 to 100, a plain number. Set it from the script with style.setProperty.
    Half gauge: class="ring half", viewBox="0 0 100 56", and two <path d="M 8 50 A 42 42 0 0 1 92 50" />
    in place of the circles (the second with pathLength="100").
-   For a bar that fades along its length, put this first in the svg:
-   <defs><linearGradient id="ring-fade"><stop offset="0" /><stop offset="1" /></linearGradient></defs> */
+   For a bar that fades from one side of the gauge to the other, put this first in the svg, in ONE
+   gauge on the page only (the others use it too):
+   <defs><linearGradient id="ring-fade"><stop offset="0" /><stop offset="1" /></linearGradient></defs>
+   Keep the words inside a half gauge short (about seven characters): they do not wrap. */
 .ring {
   position: relative;
   display: grid;
@@ -911,7 +897,9 @@ input.switch:checked::before {
   stroke: url(#ring-fade) var(--accent);
   stroke-dasharray: var(--value) 100;
   opacity: calc(var(--value) * 100);
-  transition: stroke-dasharray 600ms var(--ease);
+  transition:
+    stroke-dasharray 600ms var(--ease),
+    opacity 200ms linear;
 }
 .ring stop {
   stop-color: var(--accent);

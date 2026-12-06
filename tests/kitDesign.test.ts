@@ -140,9 +140,21 @@ describe("themedApp, harder input", () => {
   });
 
   it("does not take a data-theme-like attribute for a theme, or a tag that only starts with html", () => {
-    expect(() =>
-      themedApp(base(page('<html data-theme-note="x" lang="en">')), "sweet"),
-    ).not.toThrow();
+    const out = themedApp(base(page('<html data-theme-note="x" lang="en">')), "sweet");
+    expect(out).toMatch(/<html data-theme="sweet" data-theme-note="x" lang="en">/);
+    // a tag that only starts with "html" is not the html tag
+    expect(() => themedApp(base(page("<html-box>")), "sweet")).toThrow(/no <html> tag/);
+  });
+
+  it("gives the same file whether the fixture was saved with Windows or Unix line ends", () => {
+    // git on Windows may rewrite the fixture files with CRLF; the sample mark must still get its own line
+    const unix = base(page('<html lang="en">'));
+    const windows = Object.fromEntries(
+      Object.entries(unix).map(([name, text]) => [name, text.replace(/\n/g, "\r\n")]),
+    );
+    expect(unix["index.html"]).toContain("\n");
+    expect(themedApp(windows, "night")).toBe(themedApp(unix, "night"));
+    expect(themedApp(windows, "night")).not.toContain("\r");
   });
 
   it("ignores a base.css the fixture brings, and always writes in the real design base", () => {
@@ -424,6 +436,49 @@ describe("the fixtures' scripts run", () => {
     expect(text(doc, "position")).toBe("Card 1 of 4");
     expect(text(doc, "known")).toBe("1 of 4");
     expect(gauge.style.getPropertyValue("--value")).toBe("25");
+  });
+
+  it("tip: reads thousands commas as thousands, and says how many people the sums really used", () => {
+    const { doc, dom } = open("tip", "foundry");
+    const type = (id: string, value: string) => {
+      (doc.getElementById(id) as HTMLInputElement).value = value;
+      doc.getElementById(id)!.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    };
+    type("bill", "1,250.00");
+    expect(text(doc, "total")).toBe("$1475.00");
+    type("bill", "1,250");
+    expect(text(doc, "total")).toBe("$1475.00");
+    type("bill", "12,5"); // one digit after the comma: a decimal
+    expect(text(doc, "total")).toBe("$14.75");
+    type("bill", "48.60");
+    type("people", "abc");
+    (doc.getElementById("copy") as HTMLElement).click();
+    expect(text(doc, "message")).toBe("1 person, $57.35 each.");
+    expect((doc.getElementById("people") as HTMLInputElement).value).toBe("1");
+  });
+
+  it("cards: adding a card never changes the card being studied, and Start over keeps the keyboard", () => {
+    const { doc } = open("cards", "foundry");
+    const click = (id: string) => (doc.getElementById(id) as HTMLElement).click();
+    const clear = doc.getElementById("clear") as HTMLButtonElement;
+    expect(clear.disabled).toBe(true);
+    for (let i = 0; i < 4; i++) click("again"); // once round the deck and one more: card 2
+    expect(text(doc, "prompt")).toBe("Capital of Australia");
+    click("flip");
+    expect(text(doc, "answer")).toBe("Canberra");
+    (doc.getElementById("front") as HTMLInputElement).value = "9 x 9";
+    click("add");
+    expect(text(doc, "prompt")).toBe("Capital of Australia"); // still card 2, now of 4
+    expect(text(doc, "position")).toBe("Card 2 of 4");
+    expect(text(doc, "answer")).toBe("Canberra");
+    // Start over can be pressed after anything it can undo, a shuffle included, and hands focus on
+    expect(clear.disabled).toBe(false);
+    clear.focus();
+    click("clear");
+    expect(clear.disabled).toBe(true);
+    expect(doc.activeElement?.id).toBe("flip");
+    click("shuffle");
+    expect(clear.disabled).toBe(false);
   });
 
   it("tip: the slider and the chips are one setting", () => {

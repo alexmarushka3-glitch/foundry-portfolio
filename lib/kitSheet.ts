@@ -8,7 +8,12 @@ import { BASE_CSS, KIT_THEMES } from "./starterBase";
 export type KitTheme = (typeof KIT_THEMES)[number]["name"];
 
 /** One fixture as a single .html file in the given theme. "foundry", the default, means no data-theme attribute at all. */
-export function themedApp(files: Record<string, string>, theme: KitTheme): string {
+export function themedApp(given: Record<string, string>, theme: KitTheme): string {
+  // Unix line ends throughout. Git on Windows may hand the fixture files over with CRLF, and bundleApp only
+  // puts its mark on a line of its own after a plain "\n".
+  const files = Object.fromEntries(
+    Object.entries(given).map(([name, text]) => [name, text.replace(/\r\n/g, "\n")]),
+  );
   const index = files["index.html"];
   if (!index) throw new Error("the fixture has no index.html");
   if (!/<html(?=[\s>])[^>]*>/i.test(index)) {
@@ -17,8 +22,9 @@ export function themedApp(files: Record<string, string>, theme: KitTheme): strin
   if (/<html(?=[\s>])[^>]*\bdata-theme=/i.test(index)) {
     throw new Error("the fixture sets its own data-theme; leave that to the script");
   }
-  // The kit's page links base.css itself, and a fixture must match the kit. Without the link nothing would be
-  // written in and the picture would show an unstyled page that looks like a broken theme.
+  // The kit's page will link base.css itself once the design base joins the kit (it does not yet), and a
+  // fixture is written the way that page will be. Without the link nothing would be written in and the picture
+  // would show an unstyled page that looks like a broken theme.
   // Only a stylesheet link that is really in the page counts: bundleApp writes in nothing else.
   const links = index.replace(/<!--[\s\S]*?-->/g, "").match(/<link\b[^>]*>/gi) ?? [];
   const linked = links.some(

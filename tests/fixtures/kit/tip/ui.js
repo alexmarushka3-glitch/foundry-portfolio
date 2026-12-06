@@ -4,11 +4,20 @@ const money = (n) => "$" + n.toFixed(2);
 let tipPercent = 18;
 let roundUp = false;
 
+/** The bill as a number. "48,60" is 48.60 (a decimal comma); "1,250.00" and "1,250" are 1250 (thousands). */
+function readBill() {
+  const text = $("bill").value.trim();
+  const decimalComma = !text.includes(".") && /,\d{1,2}$/.test(text);
+  const plain = decimalComma ? text.replace(",", ".") : text.replace(/,/g, "");
+  return parseFloat(plain) || 0;
+}
+/** How many people share the bill: a whole number, never less than one. */
+const readPeople = () => Math.max(1, parseInt($("people").value, 10) || 1);
+
 function show() {
-  const bill = parseFloat($("bill").value.replace(",", ".")) || 0; // "48,60" is a number too
-  const people = Math.max(1, parseInt($("people").value, 10) || 1);
+  const bill = readBill();
   const tip = (bill * tipPercent) / 100;
-  const each = (bill + tip) / people;
+  const each = (bill + tip) / readPeople();
   $("tip").textContent = money(tip);
   $("total").textContent = money(bill + tip);
   $("each").textContent = money(roundUp ? Math.ceil(each) : each);
@@ -29,7 +38,7 @@ document.querySelectorAll(".chip").forEach((chip) => {
 });
 $("custom").addEventListener("input", () => setTip(Number($("custom").value)));
 const step = (by) => {
-  $("people").value = Math.max(1, (parseInt($("people").value, 10) || 1) + by);
+  $("people").value = Math.max(1, readPeople() + by);
   show();
 };
 $("fewer").addEventListener("click", () => step(-1));
@@ -55,6 +64,9 @@ $("reset").addEventListener("click", () => {
 });
 // (a sealed frame has no clipboard, so this says the split in words instead of claiming to copy it)
 $("copy").addEventListener("click", () => {
-  $("message").textContent = `${$("people").value} people, ${$("each").textContent} each.`;
+  const people = readPeople();
+  $("people").value = people; // what the sums used, whatever was typed
+  const who = people === 1 ? "1 person" : `${people} people`;
+  $("message").textContent = `${who}, ${$("each").textContent} each.`;
 });
 show();

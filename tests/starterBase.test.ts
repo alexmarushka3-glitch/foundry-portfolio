@@ -359,18 +359,38 @@ describe("the starter kit's design base", () => {
     expect(code).toContain("\n.item.done > :where(.grow, label):not(button) {");
   });
 
-  it("builds the page in sequence when it opens, and not at all for reduced motion", () => {
-    expect(code).toMatch(/\nmain > \* \{\s*animation: rise 420ms var\(--ease\) both;\s*\}/);
+  // Review of an earlier version, which animated each child of main with a delay: a panel shown later waited up
+  // to 250ms invisible, an app that redraws main blinked on every change, and every block kept its own layer.
+  // Now the page comes in once, as one piece. A stagger needs a script to say "the page has loaded", so it
+  // waits for the kit's script.
+  it("brings the page in once when it opens: main itself, never its children, and not for reduced motion", () => {
+    const main = /\nmain \{([^}]*)\}/.exec(code)![1];
+    // "backwards": nothing of the animation is left on the element once it has run
+    expect(main).toMatch(/animation: rise 420ms var\(--ease\) backwards;/);
     expect(code).toMatch(
       /@keyframes rise \{\s*from \{\s*opacity: 0;\s*transform: translateY\(8px\);\s*\}\s*\}/,
     );
-    // each block a little after the one before, and nothing waits longer than a quarter of a second
-    const delays = [
-      ...code.matchAll(/\nmain > :nth-child\(([^)]+)\) \{\s*animation-delay: (\d+)ms;/g),
-    ].map(([, which, ms]) => `${which}: ${ms}`);
-    expect(delays).toEqual(["2: 50", "3: 100", "4: 150", "5: 200", "n + 6: 250"]);
+    expect(code).not.toMatch(/main > [^{]*\{[^}]*animation/);
+    expect(code).not.toMatch(/animation-delay/);
+    expect(code).not.toMatch(/animation:[^;]*\bboth\b/);
     const reduced = code.slice(code.lastIndexOf("@media (prefers-reduced-motion: reduce) {"));
     expect(reduced).toMatch(/animation: none !important;/);
+  });
+
+  it("lets the tracks of gauges, bars and tabs be seen on the page as well as on a card", () => {
+    // --sunken is the track colour. It needs no text contrast, but it must not vanish into what it sits on.
+    const failures: string[] = [];
+    for (const { name } of KIT_THEMES) {
+      for (const scheme of ["light", "dark"] as const) {
+        const tokens = resolved(name, scheme);
+        for (const back of ["--page", "--surface"]) {
+          const ratio = contrast(tokens["--sunken"], tokens[back]);
+          if (ratio < 1.12)
+            failures.push(`${name} ${scheme}: --sunken on ${back} is ${ratio.toFixed(2)}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
   });
 
   it("draws the gauge as a ring or a half arc, hides the bar at zero, and fades it when the app asks", () => {
