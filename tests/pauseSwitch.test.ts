@@ -164,9 +164,15 @@ describe("the pause switch with a database", () => {
       const brake = db.instance();
       if (paused) await brake.setPaused(true);
       db.state.up = false;
-      expect(await brake.check("203.0.113.1", "b1")).toBe(counterUnreachable);
+      // The instance that just paused knows it is paused and says so without asking the database (its pause
+      // hint). Either way the run is refused, and once the hint is a minute old it has to ask, and can't.
+      expect(await brake.check("203.0.113.1", "b1")).toBe(
+        paused ? livePausedReason : counterUnreachable,
+      );
       // A different instance, which never saw the pause, refuses too.
       expect(await db.instance().check("203.0.113.2", "b2")).toBe(counterUnreachable);
+      db.clock.now += HINT_MS;
+      expect(await brake.check("203.0.113.1", "b1")).toBe(counterUnreachable);
     }
   });
 

@@ -19,12 +19,18 @@ export const runtime = "nodejs";
 export const maxDuration = 300; // a live run takes about 1 to 2 minutes; a second round adds about as much
 
 /**
- * Tells the page whether requests built in the form can run live. It answers from the configuration alone: this
- * route is public and has no rate limit, so it never asks the database. An admin's pause is found out when a run
- * is requested (the brake below), and that run is then shown as a labelled simulation with the reason.
+ * Tells the page whether a typed idea can run live right now, so the form does not promise a live run it may not
+ * give. True only when live runs are set up AND the admin's pause is known to be off. While paused, or while the
+ * pause state is not known (never read, or the read failed), it answers false.
+ *
+ * This route is public and has no rate limit, so it does not ask the database per request: the brake keeps what
+ * this instance last learned about the pause and reads it again at most once a minute (see `pauseHint` in
+ * lib/server/liveBrake.ts). So the flag follows a pause or a resume within about a minute. It is a hint for the
+ * form only: whether a run really goes live is decided by the brake's check in POST below.
  */
 export async function GET() {
-  return Response.json({ live: liveConfigured() });
+  const live = liveConfigured() && (await serverState().liveLimiter.pauseHint()) === false;
+  return Response.json({ live }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(req: Request) {

@@ -69,15 +69,24 @@ export default function ControlPanel({
       </button>
     );
 
-  // The pause switch could not be read: `livePaused` is a placeholder then, so neither "Paused" nor "On" is known.
+  // The pause switch could not be read: `livePaused` is null then, so neither "Paused" nor "On" is known.
+  const pauseUnknown = limits.pauseUnreadable === true || server.livePaused === null;
+  const paused = !pauseUnknown && server.livePaused === true;
+  // A stored pause outlives a redeploy, so it is shown behind "Off" too: it will still be there when live runs
+  // are set up again.
   const status = !server.liveConfigured
-    ? { text: "Off: no API key, or FOUNDRY_LIVE=off", tone: "off" }
-    : limits.pauseUnreadable
+    ? {
+        text: paused
+          ? "Off: no API key, or FOUNDRY_LIVE=off. Also paused from this dashboard, and the pause stays until you resume"
+          : "Off: no API key, or FOUNDRY_LIVE=off",
+        tone: "off",
+      }
+    : pauseUnknown
       ? {
           text: "The pause switch can't be read right now, so it is not known whether live runs are paused",
           tone: "warn",
         }
-      : server.livePaused
+      : paused
         ? { text: "Paused from this dashboard", tone: "warn" }
         : refusing
           ? {
@@ -109,22 +118,25 @@ export default function ControlPanel({
       </p>
 
       <div className="actions">
-        {server.livePaused ? (
-          <button
-            type="button"
-            className="primary"
-            disabled={pending !== null || !server.liveConfigured}
-            onClick={() => onAct("resume-live")}
-          >
-            Resume live runs
-          </button>
-        ) : (
+        {/* Not known whether a pause is on: offer both, so a real pause can be lifted as well as set. */}
+        {(pauseUnknown || !paused) && (
           <button
             type="button"
             disabled={pending !== null || !server.liveConfigured}
             onClick={() => onAct("pause-live")}
           >
             Pause live runs
+          </button>
+        )}
+        {/* Resume works with live runs off too: a stored pause would otherwise wait there unseen. */}
+        {(pauseUnknown || paused) && (
+          <button
+            type="button"
+            className={pauseUnknown ? undefined : "primary"}
+            disabled={pending !== null}
+            onClick={() => onAct("resume-live")}
+          >
+            Resume live runs
           </button>
         )}
         {destructive("reset-limits", "Reset visitor limits", "Yes, reset")}
@@ -142,9 +154,10 @@ export default function ControlPanel({
           "In this sample, these buttons only change what is on your screen. Nothing is sent anywhere."
         ) : (
           <>
-            With a database connected, a pause holds on every server instance and after a restart;
-            without one it is held in memory on this server instance. To turn live runs off for
-            good, set <code>FOUNDRY_LIVE=off</code>.
+            A pause stops new live runs; runs already started finish. With a database connected, a
+            pause holds on every server instance and after a restart (after a resume, other
+            instances may keep refusing for up to a minute); without one it is held in memory on
+            this server instance. To turn live runs off for good, set <code>FOUNDRY_LIVE=off</code>.
           </>
         )}
       </p>

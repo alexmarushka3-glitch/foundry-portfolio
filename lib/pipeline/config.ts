@@ -36,6 +36,7 @@ export const ROUND_TIME_BUDGET_MS = 100_000;
  * Whether this deployment is set up for live runs: a key on the server, and not switched off with FOUNDRY_LIVE=off.
  * This is configuration only. Whether an admin has paused live runs is a separate question, answered by the live
  * brake (lib/server/liveBrake.ts) when a run is requested, because with a database the pause is kept there.
+ * The public flag (GET /api/run) combines this with the brake's pause hint.
  */
 export function liveConfigured(): boolean {
   return Boolean(process.env.ANTHROPIC_API_KEY) && process.env.FOUNDRY_LIVE !== "off";
