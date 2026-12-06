@@ -3,13 +3,24 @@
 //
 //   npm run shots                              the home page, saved in .shots/after/
 //   npm run shots -- --label before            the same, saved in .shots/before/ (take these before the change)
-//   npm run shots -- admin-demo                another page (in PowerShell /admin-demo works too)
-//   BASE_URL=http://localhost:3111 npm run shots   a dev server on another port, or a deployed site
+//   npm run shots -- admin-demo                another page (/admin-demo works too, except in Git Bash, which rewrites it)
+//   npm run shots -- no-such-page --any-status a page that answers non-2xx, such as the 404 page (app/not-found.tsx);
+//                                              without the flag a non-2xx answer is an error and nothing is shot
 //
+// One page a run. The flags can be combined, in any order. For a dev server on another port, or a deployed site,
+// set BASE_URL (an empty BASE_URL means the default, http://localhost:3000):
+//   Bash:        BASE_URL=http://localhost:3111 npm run shots
+//   PowerShell:  $env:BASE_URL = "http://localhost:3111"; npm run shots
+//
+// It prints the address it shoots first: check it is the server you mean. It then deletes this page's old shots in
+// the label folder (other pages' shots stay), so a run that fails cannot leave old pictures that look current.
+// The files are .shots/<label>/<page>-<width>-<light or dark>.png; the root page is "home".
 // It never starts a server: run `npm run dev` first. It uses the Chrome installed on this machine, like `npm run test:ui`.
-import { mkdirSync } from "node:fs";
+// The argument rules live in lib/shots.ts (tests/shots.test.ts).
+import { mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
+import { isShotOf, parseShotArgs, shotFileName } from "../lib/shots";
 
 const OUT_DIR = ".shots"; // gitignored
 const VIEWPORTS = [
@@ -18,36 +29,30 @@ const VIEWPORTS = [
 ];
 const SCHEMES = ["light", "dark"] as const;
 const ANSWER_MS = 60_000; // a dev server compiles the page on the first request
+// `next dev` draws its badge (and its error overlay) inside a <nextjs-portal> element, on top of the page
+const HIDE_DEV_BADGE = "nextjs-portal { display: none !important; }";
+
+// A problem with a plain answer: shown as one line, without a stack.
+class Refusal extends Error {}
 
 function fail(message: string): never {
   console.error(message);
   process.exit(1);
 }
 
-const args = process.argv.slice(2).filter((arg) => arg !== "--");
-let label = "after";
-let path = "/";
-for (let i = 0; i < args.length; i++) {
-  if (args[i] === "--label") {
-    label = args[++i] ?? "";
-  } else if (!args[i].startsWith("-")) {
-    // "admin-demo" works as well as "/admin-demo": Git Bash on Windows rewrites an argument that starts with "/"
-    path = args[i].startsWith("/") ? args[i] : `/${args[i]}`;
-  } else {
-    fail(`Unknown argument "${args[i]}". Usage: npm run shots -- [--label <name>] [path]`);
-  }
-}
-// the label becomes a folder name, so keep it to plain characters
-if (!/^[A-Za-z0-9_-]+$/.test(label)) {
-  fail("--label needs a name made of letters, digits, - or _ (for example: --label before)");
-}
-
-const base = process.env.BASE_URL ?? "http://localhost:3000";
-const url = new URL(path, base).href;
-// "/" becomes "home", "/admin-demo" becomes "admin-demo", "/a/x?y=1" becomes "a-x-y-1"
-const slug = path.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "home";
+const parsed = parseShotArgs(process.argv.slice(2), process.env);
+if (!parsed.ok) fail(parsed.error);
+const { label, slug, url, anyStatus } = parsed.options;
 
 async function main() {
+  console.log(`Shooting ${url}`);
+
+  const dir = join(OUT_DIR, label);
+  mkdirSync(dir, { recursive: true });
+  for (const name of readdirSync(dir)) {
+    if (isShotOf(slug, name)) rmSync(join(dir, name));
+  }
+
   try {
     await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(ANSWER_MS) });
   } catch {
@@ -55,9 +60,6 @@ async function main() {
       `No answer from ${url}. Start the site first with \`npm run dev\` (or set BASE_URL), then run this again.`,
     );
   }
-
-  const dir = join(OUT_DIR, label);
-  mkdirSync(dir, { recursive: true });
 
   const browser = await chromium.launch({ channel: "chrome" });
   try {
@@ -73,11 +75,12 @@ async function main() {
         const page = await context.newPage();
         const response = await page.goto(url, { waitUntil: "load", timeout: ANSWER_MS });
         // A mistyped path would otherwise give four tidy pictures of the 404 page.
-        if (!response || !response.ok()) {
-          throw new Error(
-            `${url} answered ${response?.status() ?? "nothing"}, so no shots were taken`,
+        if (!anyStatus && (!response || !response.ok())) {
+          throw new Refusal(
+            `${url} answered ${response?.status() ?? "nothing"}, so no shots were taken. To shoot it anyway (the 404 page), add --any-status.`,
           );
         }
+        await page.addStyleTag({ content: HIDE_DEV_BADGE });
         // The page asks the server a few things after it loads (for example whether live runs are on) and shows
         // the answer. Wait for those, but not for ever: a page that keeps a request open still gets its shot.
         await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
@@ -86,7 +89,7 @@ async function main() {
         if (theme !== scheme) {
           console.warn(`warning: asked for ${scheme} but the page set data-theme="${theme}"`);
         }
-        const file = join(dir, `${slug}-${viewport.width}-${scheme}.png`);
+        const file = join(dir, shotFileName(slug, viewport.width, scheme));
         await page.screenshot({ path: file, fullPage: true, animations: "disabled" });
         console.log(file);
         await context.close();
@@ -98,6 +101,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(error);
+  console.error(error instanceof Refusal ? error.message : error);
   process.exit(1);
 });
