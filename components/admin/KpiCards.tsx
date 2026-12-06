@@ -12,7 +12,7 @@ export default function KpiCards({ kpis, compact = false }: { kpis: Kpis; compac
       value: String(kpis.total),
       note: `${kpis.visitors} visitor${kpis.visitors === 1 ? "" : "s"}`,
     },
-    { label: "Live runs", value: String(kpis.live), note: "real Claude calls" },
+    { label: "Live run count", value: String(kpis.live), note: "real Claude calls" },
     {
       label: "Passed both checks",
       value: kpis.approvalRate === null ? "n/a" : formatPercent(kpis.approvalRate),

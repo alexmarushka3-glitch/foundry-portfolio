@@ -2,6 +2,14 @@ import { resetAdminTokenWarning } from "./adminAuth";
 import { envInt } from "./env";
 import { createLiveBrake, type LiveBrake } from "./liveBrake";
 import { createLoginBrake, type LoginBrake } from "./loginBrake";
+import { OpenBrake } from "./openBrake";
+import {
+  RUN_REQUESTS_PER_WINDOW,
+  RUN_REQUESTS_WINDOW_MS,
+  RequestBrake,
+  SHARE_REQUESTS_PER_WINDOW,
+  SHARE_REQUESTS_WINDOW_MS,
+} from "./requestBrake";
 import { createShareBrake, type ShareBrake } from "./shareBrake";
 import { createShareSigner, type ShareSigner } from "./shareSigner";
 import { createShareStore, type ShareStore } from "./shareStore";
@@ -19,6 +27,11 @@ type ServerState = {
   /** Hosted app links: where the apps are kept and how often links may be made. */
   shares: ShareStore;
   shareBrake: ShareBrake;
+  /** Opens of hosted links per address, in this instance's memory on purpose (see lib/server/openBrake.ts). */
+  openBrake: OpenBrake;
+  /** Typed-idea run requests and link requests per address, counted in memory before the database is asked (lib/server/requestBrake.ts). */
+  runRequests: RequestBrake;
+  shareRequests: RequestBrake;
   shareSigner: ShareSigner;
   /**
    * The admin kill switch when there is no database: this instance's memory, read and written through
@@ -54,6 +67,9 @@ export function serverState(): ServerState {
     ),
     loginLimiter: createLoginBrake(),
     shares: createShareStore(),
+    openBrake: new OpenBrake(),
+    runRequests: new RequestBrake(RUN_REQUESTS_PER_WINDOW, RUN_REQUESTS_WINDOW_MS),
+    shareRequests: new RequestBrake(SHARE_REQUESTS_PER_WINDOW, SHARE_REQUESTS_WINDOW_MS),
     shareSigner: createShareSigner(),
     // Links last up to SHARE_MAX_SECONDS, so the day total (not a separate cap) is what bounds how many exist at once.
     shareBrake: createShareBrake({
