@@ -84,12 +84,12 @@ describe("themedApp", () => {
     expect(html).toContain("function saveData");
   });
 
-  it("leaves the html tag alone for the plain theme, and works for every theme", () => {
-    expect(themedApp(files, "plain")).toMatch(/<html lang="en">/);
+  it("leaves the html tag alone for the default theme, and works for every theme", () => {
+    expect(themedApp(files, "foundry")).toMatch(/<html lang="en">/);
     for (const { name } of KIT_THEMES) {
       const html = themedApp(files, name);
       expect(html.match(/<html [^>]*>/)![0], name).toBe(
-        name === "plain" ? '<html lang="en">' : `<html data-theme="${name}" lang="en">`,
+        name === "foundry" ? '<html lang="en">' : `<html data-theme="${name}" lang="en">`,
       );
       expect(html, name).toContain(BASE_CSS.trim().slice(0, 200));
     }

@@ -4,9 +4,12 @@
 // policy blocks every web font. Checked by tests/starterBase.test.ts (every theme has every colour, light and
 // dark, with readable contrast). Browser and server safe.
 
-/** The themes an app can pick with <html data-theme="...">. "plain" is what a page gets with no attribute. */
+/** The themes an app can pick with <html data-theme="...">. "foundry" is what a page gets with no attribute. */
 export const KIT_THEMES = [
-  { name: "plain", suits: "anything: a neutral, tidy look with a blue accent" },
+  {
+    name: "foundry",
+    suits: "anything: the Foundry site's own look, cool grey with an amber button and teal accents",
+  },
   { name: "calm", suits: "habits, wellness, journals: warm paper, sage green, soft round shapes" },
   {
     name: "ledger",
@@ -32,6 +35,7 @@ export const COLOR_TOKENS = [
   "--line",
   "--edge",
   "--accent",
+  "--btn-bg",
   "--on-accent",
   "--accent-ink",
   "--accent-soft",
@@ -41,24 +45,25 @@ export const COLOR_TOKENS = [
 ] as const;
 
 export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; put the app's own rules in style.css.
-   Pick a theme on the html tag: data-theme="calm", "ledger", "paper" or "bold" (none = plain).
+   Pick a theme on the html tag: data-theme="calm", "ledger", "paper" or "bold" (none = foundry, the site's own look).
    Use the tokens (var(--accent), var(--s3), ...) instead of raw colours and sizes, so light, dark and
    every theme keep working. */
 :root {
-  --page: #f4f5f7;
-  --surface: #ffffff;
-  --sunken: #eceef2;
-  --text: #171a21;
-  --muted: #565f6d;
-  --line: #dfe3e9;
-  --edge: #848d9b;
-  --accent: #3451d1;
-  --on-accent: #ffffff;
-  --accent-ink: #2c46b8;
-  --accent-soft: #e8ecfb;
-  --good: #17703f;
-  --bad: #b3261e;
-  --focus: #b85f00;
+  --page: #eef0f0;
+  --surface: #fbfcfc;
+  --sunken: #dfe4e5;
+  --text: #161a1e;
+  --muted: #4b555e;
+  --line: #c8ced2;
+  --edge: #6b767f;
+  --accent: #c27400;
+  --btn-bg: #f0a23a;
+  --on-accent: #1b1405;
+  --accent-ink: #1f6f63;
+  --accent-soft: #fbe7c6;
+  --good: #1f6f63;
+  --bad: #8f3a2b;
+  --focus: #1f6f63;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-display: var(--font);
   --font-num: var(--font);
@@ -70,12 +75,12 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
   --radius-btn: var(--radius);
   --border: 1px;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 8px 24px -12px rgb(0 0 0 / 0.18);
-  --btn-edge: var(--accent);
+  --btn-edge: var(--btn-bg);
   --btn-shadow: none;
   --title-rule: 0 solid transparent;
   --title-pad: 0px;
   --pad: 16px;
-  --press: translateY(1px);
+  --press: scale(0.97);
   --s1: 4px;
   --s2: 8px;
   --s3: 12px;
@@ -94,6 +99,7 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
   --line: #e4dccb;
   --edge: #878270;
   --accent: #3b755a;
+  --btn-bg: #3b755a;
   --on-accent: #ffffff;
   --accent-ink: #2f6349;
   --accent-soft: #dcebdf;
@@ -118,6 +124,7 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
   --line: #e2e2e4;
   --edge: #808289;
   --accent: #0b0b0c;
+  --btn-bg: #0b0b0c;
   --on-accent: #ffffff;
   --accent-ink: #0a6b3d;
   --accent-soft: #e3f3ea;
@@ -144,6 +151,7 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
   --line: #ddd2bf;
   --edge: #857968;
   --accent: #8c2f23;
+  --btn-bg: #8c2f23;
   --on-accent: #fff8ee;
   --accent-ink: #8c2f23;
   --accent-soft: #f0ddd4;
@@ -169,6 +177,7 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
   --line: #111111;
   --edge: #111111;
   --accent: #5b2bff;
+  --btn-bg: #5b2bff;
   --on-accent: #ffffff;
   --accent-ink: #4a1fe0;
   --accent-soft: #e7dfff;
@@ -188,20 +197,21 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #0f1218;
-    --surface: #181c25;
-    --sunken: #0b0d12;
-    --text: #eef1f6;
-    --muted: #a3adbb;
-    --line: #2a303c;
-    --edge: #6f7a8c;
-    --accent: #8ea2ff;
-    --on-accent: #0d1330;
-    --accent-ink: #a9b8ff;
-    --accent-soft: #1f2747;
-    --good: #6fd39a;
-    --bad: #ff8f85;
-    --focus: #ffb454;
+    --page: #12161a;
+    --surface: #1a2025;
+    --sunken: #0b0e11;
+    --text: #e6ebee;
+    --muted: #9aa6b0;
+    --line: #2c353d;
+    --edge: #6f7c87;
+    --accent: #f0a23a;
+    --btn-bg: #f0a23a;
+    --on-accent: #1b1405;
+    --accent-ink: #5bbfb0;
+    --accent-soft: #3a2a10;
+    --good: #5bbfb0;
+    --bad: #e0806a;
+    --focus: #5bbfb0;
   }
   [data-theme="calm"] {
     --page: #171a17;
@@ -212,6 +222,7 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
     --line: #323830;
     --edge: #7a8172;
     --accent: #8fcfa9;
+    --btn-bg: #8fcfa9;
     --on-accent: #10261a;
     --accent-ink: #a5dcbb;
     --accent-soft: #223528;
@@ -228,6 +239,7 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
     --line: #27272b;
     --edge: #74767d;
     --accent: #f5f5f6;
+    --btn-bg: #f5f5f6;
     --on-accent: #0a0a0b;
     --accent-ink: #5fd699;
     --accent-soft: #12261c;
@@ -244,6 +256,7 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
     --line: #37322a;
     --edge: #81776a;
     --accent: #e59a86;
+    --btn-bg: #e59a86;
     --on-accent: #2b100b;
     --accent-ink: #f0ae9c;
     --accent-soft: #3a231e;
@@ -260,6 +273,7 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
     --line: #fffbe8;
     --edge: #fffbe8;
     --accent: #ffd91a;
+    --btn-bg: #ffd91a;
     --on-accent: #111111;
     --accent-ink: #ffe04d;
     --accent-soft: #3a3200;
@@ -449,7 +463,7 @@ button {
   border: var(--border) solid var(--btn-edge);
   border-radius: var(--radius-btn);
   box-shadow: var(--btn-shadow);
-  background: var(--accent);
+  background: var(--btn-bg);
   color: var(--on-accent);
   font-weight: 600;
   cursor: pointer;
@@ -521,7 +535,7 @@ button:disabled {
   font-variant-numeric: tabular-nums;
 }
 .chip:where([aria-pressed="true"]) {
-  background: var(--accent);
+  background: var(--btn-bg);
   border-color: var(--btn-edge);
   color: var(--on-accent);
   box-shadow: none;

@@ -24,7 +24,7 @@ function block(css: string, selector: string): Record<string, string> {
     ]),
   );
 }
-const selectorOf = (theme: string) => (theme === "plain" ? ":root" : `[data-theme="${theme}"]`);
+const selectorOf = (theme: string) => (theme === "foundry" ? ":root" : `[data-theme="${theme}"]`);
 
 /** What a page with this theme and colour scheme ends up with, following the cascade's order. */
 function resolved(theme: string, scheme: "light" | "dark"): Record<string, string> {
@@ -53,10 +53,10 @@ describe("the starter kit's design base", () => {
   });
 
   it("has five themes, each with a name the agents can pick and a line saying what it suits", () => {
-    expect(KIT_THEMES.map((t) => t.name)).toEqual(["plain", "calm", "ledger", "paper", "bold"]);
+    expect(KIT_THEMES.map((t) => t.name)).toEqual(["foundry", "calm", "ledger", "paper", "bold"]);
     for (const theme of KIT_THEMES) {
       expect(theme.suits.length, theme.name).toBeGreaterThan(10);
-      if (theme.name !== "plain") {
+      if (theme.name !== "foundry") {
         expect(code, `a block for ${theme.name}`).toContain(`[data-theme="${theme.name}"] {`);
       }
     }
@@ -90,6 +90,7 @@ describe("the starter kit's design base", () => {
       ["--muted", "--surface", 4.5],
       ["--muted", "--sunken", 4.5],
       ["--on-accent", "--accent", 4.5],
+      ["--on-accent", "--btn-bg", 4.5],
       ["--accent-ink", "--surface", 4.5],
       ["--accent-ink", "--page", 4.5],
       ["--accent-ink", "--accent-soft", 4.5],

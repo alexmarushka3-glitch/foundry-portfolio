@@ -20,7 +20,7 @@ function names(css: string, selector: string): string[] {
   const found = new RegExp(`(?:^|[}\\n])\\s*${escaped}\\s*\\{([^}]*)\\}`).exec(css);
   return found ? [...found[1].matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]) : [];
 }
-const selectorOf = (theme: string) => (theme === "plain" ? ":root" : `[data-theme="${theme}"]`);
+const selectorOf = (theme: string) => (theme === "foundry" ? ":root" : `[data-theme="${theme}"]`);
 const colorSet = new Set<string>(COLOR_TOKENS);
 
 describe("the design base's cascade", () => {
@@ -38,7 +38,7 @@ describe("the design base's cascade", () => {
 
   it("does not let a dark :root colour hide a theme: every theme's dark block repeats every colour the dark :root sets", () => {
     const rootDark = names(dark, ":root");
-    for (const { name } of KIT_THEMES.filter((t) => t.name !== "plain")) {
+    for (const { name } of KIT_THEMES.filter((t) => t.name !== "foundry")) {
       const own = new Set(names(dark, selectorOf(name)));
       for (const token of rootDark) expect(own.has(token), `${name} dark ${token}`).toBe(true);
     }
@@ -54,7 +54,7 @@ describe("the design base's cascade", () => {
 
   it("only sets properties in a theme that :root also defines, so a typo cannot make a dead token", () => {
     const defined = new Set(names(light, ":root"));
-    for (const { name } of KIT_THEMES.filter((t) => t.name !== "plain")) {
+    for (const { name } of KIT_THEMES.filter((t) => t.name !== "foundry")) {
       for (const token of names(light, selectorOf(name))) {
         expect(defined.has(token), `${name} sets ${token}`).toBe(true);
       }
@@ -115,7 +115,7 @@ describe("themedApp, harder input", () => {
   it("ignores a base.css the fixture brings, and always writes in the real design base", () => {
     const out = themedApp(
       { ...base(page('<html lang="en">')), "base.css": "body{display:none}" },
-      "plain",
+      "foundry",
     );
     expect(out).not.toContain("display:none");
     expect(out).toContain("--accent-soft");
@@ -200,14 +200,14 @@ describe("the fixtures' scripts run", () => {
   }
   const text = (doc: Document, id: string) => doc.getElementById(id)!.textContent;
 
-  it.each(["plain", "calm", "ledger", "paper", "bold"] as const)(
+  it.each(["foundry", "calm", "ledger", "paper", "bold"] as const)(
     "load without an error in the %s theme, and carry the theme on <html>",
     (theme) => {
       for (const name of ["tip", "habits", "cards"]) {
         const { doc, errors } = open(name, theme);
         expect(errors, `${name} ${theme}`).toEqual([]);
         expect(doc.documentElement.getAttribute("data-theme")).toBe(
-          theme === "plain" ? null : theme,
+          theme === "foundry" ? null : theme,
         );
         expect(doc.querySelectorAll("style")).toHaveLength(2);
       }
@@ -215,7 +215,7 @@ describe("the fixtures' scripts run", () => {
   );
 
   it("tip: starts at $19.12 each, and recomputes for another tip, more people and a reset", () => {
-    const { doc } = open("tip", "plain");
+    const { doc } = open("tip", "foundry");
     expect(text(doc, "each")).toBe("$19.12"); // 48.60 + 18% = 57.348, over 3
     expect(text(doc, "tip")).toBe("$8.75");
     expect(text(doc, "total")).toBe("$57.35");
@@ -234,7 +234,7 @@ describe("the fixtures' scripts run", () => {
   });
 
   it("habits: starts at 3 of 5, and checking, adding and removing keep the count and bar in step", () => {
-    const { doc } = open("habits", "plain");
+    const { doc } = open("habits", "foundry");
     const bar = doc.getElementById("today") as HTMLProgressElement;
     expect(text(doc, "count")).toBe("3 of 5");
     expect(doc.querySelectorAll("#habits li")).toHaveLength(5);
@@ -254,7 +254,7 @@ describe("the fixtures' scripts run", () => {
   });
 
   it("cards: starts on the first question, flips, and moves on", () => {
-    const { doc } = open("cards", "plain");
+    const { doc } = open("cards", "foundry");
     expect(text(doc, "prompt")).toBe("What does the mitochondrion do?");
     expect(text(doc, "side")).toBe("Question");
     (doc.getElementById("flip") as HTMLElement).click();

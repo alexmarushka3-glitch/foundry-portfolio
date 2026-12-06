@@ -7,7 +7,7 @@ import { BASE_CSS, KIT_THEMES } from "./starterBase";
 
 export type KitTheme = (typeof KIT_THEMES)[number]["name"];
 
-/** One fixture as a single .html file in the given theme. "plain" means no data-theme attribute at all. */
+/** One fixture as a single .html file in the given theme. "foundry", the default, means no data-theme attribute at all. */
 export function themedApp(files: Record<string, string>, theme: KitTheme): string {
   const index = files["index.html"];
   if (!index) throw new Error("the fixture has no index.html");
@@ -30,7 +30,7 @@ export function themedApp(files: Record<string, string>, theme: KitTheme): strin
     );
   }
   const themed =
-    theme === "plain" ? index : index.replace(/<html(?=[\s>])/i, `<html data-theme="${theme}"`);
+    theme === "foundry" ? index : index.replace(/<html(?=[\s>])/i, `<html data-theme="${theme}"`);
   const bundled = bundleApp({ ...files, "index.html": themed, "base.css": BASE_CSS });
   // bundleApp signs every file as built by the agents. These are not: say what they are instead.
   const signed = bundled.replace(
