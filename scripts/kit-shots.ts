@@ -86,6 +86,12 @@ async function main() {
             frame.style.height = `${Math.max(600, list[i])}px`;
           });
         }, heights);
+        // Make the window as tall as the whole sheet before the shot. A full-page shot of a shorter window left
+        // the bottom of a tall frame blank: the browser only draws the part of a frame that is in the window.
+        const width = page.viewportSize()!.width;
+        const height = await page.evaluate(() => document.documentElement.scrollHeight);
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(400);
         if (errors.length > 0) {
           throw new Error(`a sample app threw in ${theme}, ${scheme}: ${errors.join("; ")}`);
         }

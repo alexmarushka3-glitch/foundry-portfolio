@@ -16,13 +16,15 @@
         <label for="bill">Bill amount</label>
         <input id="bill" inputmode="decimal" placeholder="48.60" value="48.60" />
 
-        <label id="tip-label">Tip</label>
+        <span class="label" id="tip-label">Tip</span>
         <div class="chips" role="group" aria-labelledby="tip-label">
           <button type="button" class="chip" aria-pressed="false" data-tip="15">15%</button>
           <button type="button" class="chip" aria-pressed="true" data-tip="18">18%</button>
           <button type="button" class="chip" aria-pressed="false" data-tip="20">20%</button>
           <button type="button" class="chip" aria-pressed="false" data-tip="25">25%</button>
         </div>
+        <label for="custom">Or slide to any tip: <span id="custom-value">18%</span></label>
+        <input type="range" id="custom" min="0" max="30" step="1" value="18" />
 
         <div class="row options">
           <div>
@@ -34,7 +36,7 @@
             </div>
           </div>
           <div>
-            <label id="round-label">Each share</label>
+            <span class="label" id="round-label">Each share</span>
             <div class="segmented" role="group" aria-labelledby="round-label">
               <button type="button" id="exact" aria-pressed="true">Exact</button>
               <button type="button" id="round" aria-pressed="false">Round up</button>
@@ -55,7 +57,7 @@
       </div>
 
       <div class="row">
-        <button type="button" class="grow" id="copy">Copy the split</button>
+        <button type="button" class="grow face" id="copy">Copy the split</button>
         <button type="button" class="quiet" id="reset">Reset</button>
       </div>
       <p class="message good" id="message" role="status"></p>

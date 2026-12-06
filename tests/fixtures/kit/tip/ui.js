@@ -14,15 +14,20 @@ function show() {
   $("each").textContent = money(roundUp ? Math.ceil(each) : each);
 }
 
+/** One tip for the chips and the slider: the chip with that number is the picked one, if there is one. */
+function setTip(percent) {
+  tipPercent = percent;
+  document
+    .querySelectorAll(".chip")
+    .forEach((c) => c.setAttribute("aria-pressed", String(Number(c.dataset.tip) === percent)));
+  $("custom").value = String(percent);
+  $("custom-value").textContent = percent + "%";
+  show();
+}
 document.querySelectorAll(".chip").forEach((chip) => {
-  chip.addEventListener("click", () => {
-    tipPercent = Number(chip.dataset.tip);
-    document
-      .querySelectorAll(".chip")
-      .forEach((c) => c.setAttribute("aria-pressed", String(c === chip)));
-    show();
-  });
+  chip.addEventListener("click", () => setTip(Number(chip.dataset.tip)));
 });
+$("custom").addEventListener("input", () => setTip(Number($("custom").value)));
 const step = (by) => {
   $("people").value = Math.max(1, (parseInt($("people").value, 10) || 1) + by);
   show();

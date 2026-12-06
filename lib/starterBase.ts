@@ -2,10 +2,10 @@
 // ready-made components, and four themes. It is written by hand, by Alex and Claude, not by the agents, and no
 // code in it comes from a component library: the themes "night", "sweet" and "receipt" and several components
 // (segmented control, switch, ring gauge, week dots, status pills, flip card, number stepper, tabs) follow
-// references Alex chose on 21st.dev and godly.website, by name and idea only. Fonts are the visitor's own system
+// references Alex chose on 21st.dev and recent.design: looked at, then rebuilt by hand in plain CSS. Fonts are the visitor's own system
 // fonts: the preview's security policy blocks every web font. Checked by tests/starterBase.test.ts (every theme
 // has every colour, light and dark, with readable contrast). Browser and server safe.
-// Size: about 19 KB. The kit's 16,000-byte limit is for files the agents write (lib/pipeline/workspace.ts), and
+// Size: about 24 KB. The kit's 16,000-byte limit is for files the agents write (lib/pipeline/workspace.ts), and
 // this file is not one of them; the whole bundled app must stay under the share limit (lib/share.ts, 128 KB).
 
 /** The themes an app can pick with <html data-theme="...">. "foundry" is what a page gets with no attribute. */
@@ -17,17 +17,17 @@ export const KIT_THEMES = [
   {
     name: "night",
     suits:
-      "fitness, steps, sleep, timers, counters: a watch face, black with one bright colour and round heavy numbers",
+      "fitness, steps, sleep, weather, timers: a watch face at dusk, near black with a deep blue sky, sky-blue marks and a glowing gauge",
   },
   {
     name: "sweet",
     suits:
-      "habits, moods, journals, games, anything playful: candy pink, round shapes, chunky buttons that squish",
+      "habits, moods, journals, anything friendly: warm white, soft peach buttons with a tiny face, pastel marks",
   },
   {
     name: "receipt",
     suits:
-      "money, bills, tips, budgets, lists, notes: a till receipt, typewriter type, dashed rules, torn paper edge",
+      "money, bills, tips, budgets, lists: a white till receipt on a dark counter, typewriter type, dashed rules, torn edges",
   },
 ] as const;
 
@@ -70,6 +70,7 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
   --good: #1f6f63;
   --bad: #8f3a2b;
   --focus: #1f6f63;
+  --page-art: none;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-display: var(--font);
   --font-num: var(--font);
@@ -86,6 +87,12 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
   --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.2);
   --btn-edge: var(--btn-bg);
   --btn-shadow: none;
+  --ring-glow: 0 0 0 transparent;
+  --thumb: var(--btn-bg);
+  --face: none;
+  --eyes:
+    radial-gradient(circle, currentColor 0.08em, transparent 0.09em) 22% 32% / 0.22em 0.22em no-repeat,
+    radial-gradient(circle, currentColor 0.08em, transparent 0.09em) 78% 32% / 0.22em 0.22em no-repeat;
   --title-rule: 0 solid transparent;
   --title-pad: 0px;
   --pad: 16px;
@@ -98,84 +105,83 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
   --s5: 24px;
   --s6: 36px;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   color-scheme: light dark;
 }
-/* night: a watch face. Black, one bright colour, round heavy numbers. Dark whatever the device says. */
+/* night: a watch face at dusk. Near black with a deep blue sky at the top, sky-blue marks, white controls,
+   a glow on the gauge. Dark whatever the device says. */
 [data-theme="night"] {
-  --page: #000000;
-  --surface: #1c1c1e;
-  --sunken: #2c2c2e;
+  --page: #05070c;
+  --surface: #111a2b;
+  --sunken: #1c2940;
   --text: #ffffff;
-  --muted: #a1a1a6;
-  --line: #2c2c2e;
-  --edge: #77777d;
-  --accent: #a8f000;
-  --btn-bg: #a8f000;
-  --on-accent: #0a1400;
-  --accent-ink: #b9f73e;
-  --accent-soft: #1f2b00;
-  --good: #30d158;
-  --bad: #ff5a50;
-  --focus: #0a84ff;
-  --font: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", Quicksand, "Arial Rounded MT Bold", system-ui, sans-serif;
-  --display-weight: 800;
-  --display-tracking: -0.01em;
+  --muted: #a6b3c8;
+  --line: #24324d;
+  --edge: #6f7f9c;
+  --accent: #6cc4ff;
+  --btn-bg: #f4f7fb;
+  --on-accent: #0a1222;
+  --accent-ink: #8fd3ff;
+  --accent-soft: #14304f;
+  --good: #5fd6a0;
+  --bad: #ff8a80;
+  --focus: #ffd27a;
+  --page-art: linear-gradient(180deg, #1b3158 0, #0a1222 300px, #05070c 620px);
+  --display-weight: 600;
   --radius: 14px;
   --radius-lg: 26px;
   --radius-btn: 999px;
   --shadow: none;
+  --ring-glow: 0 0 12px var(--accent);
   --pad: 20px;
   color-scheme: dark;
 }
-/* sweet: candy colours and chunky buttons that squish when pressed */
+/* sweet: soft and friendly. Warm white, peach buttons with a tiny face, pastel marks, a striped bee on sliders. */
 [data-theme="sweet"] {
-  --page: #fff1f5;
+  --page: #fffdfb;
   --surface: #ffffff;
-  --sunken: #ffe1ea;
-  --text: #4a1d35;
-  --muted: #8a4a68;
-  --line: #ffd0de;
-  --edge: #b8648a;
-  --accent: #d6336c;
-  --btn-bg: #d6336c;
-  --on-accent: #ffffff;
-  --accent-ink: #b3245a;
-  --accent-soft: #ffdbe7;
-  --good: #1f7a4d;
-  --bad: #c0262d;
-  --focus: #7c3aed;
-  --font: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", Quicksand, "Arial Rounded MT Bold", system-ui, sans-serif;
-  --display-weight: 800;
-  --display-tracking: -0.01em;
-  --radius: 16px;
-  --radius-lg: 26px;
-  --radius-btn: 999px;
-  --border: 2px;
-  --shadow: 0 6px 0 var(--line);
-  --btn-edge: var(--accent-ink);
-  --btn-shadow: 0 4px 0 var(--accent-ink);
+  --sunken: #f3f1ee;
+  --text: #2b2523;
+  --muted: #6f6460;
+  --line: #ece6e2;
+  --edge: #94877f;
+  --accent: #d9644d;
+  --btn-bg: #fbdcd0;
+  --on-accent: #3a1409;
+  --accent-ink: #a8402a;
+  --accent-soft: #fdebe4;
+  --good: #246b41;
+  --bad: #b3312a;
+  --focus: #7c5cff;
+  --display-weight: 650;
+  --radius: 12px;
+  --radius-lg: 20px;
+  --shadow: 0 1px 2px rgb(60 30 20 / 0.06), 0 10px 28px -14px rgb(60 30 20 / 0.22);
+  --btn-shadow: 0 1px 2px rgb(60 30 20 / 0.1), 0 4px 10px -6px rgb(60 30 20 / 0.25);
+  --thumb: repeating-linear-gradient(90deg, #f4c542 0 6px, #2b2523 6px 9px);
+  --face: block;
   --pad: 20px;
-  --press: translateY(4px);
+  --press: scale(0.95);
 }
-/* receipt: a till receipt. Typewriter type, dashed rules, capitals, a torn lower edge on every card. */
+/* receipt: a till receipt lying on a dark counter. The page is dark; every card is a strip of white paper with
+   torn edges, typewriter type, capitals and dashed rules. Dark whatever the device says. */
 [data-theme="receipt"] {
-  --page: #e7e3da;
-  --surface: #fffdf6;
-  --sunken: #efeadd;
-  --text: #1a1a1a;
-  --muted: #57534a;
-  --line: #c9c2b0;
-  --edge: #7d776a;
-  --accent: #1a1a1a;
-  --btn-bg: #1a1a1a;
-  --on-accent: #fffdf6;
-  --accent-ink: #1a1a1a;
-  --accent-soft: #efeadd;
-  --good: #1e6b3a;
-  --bad: #b3261e;
-  --focus: #2456d6;
+  --page: #141414;
+  --surface: #1f1f1f;
+  --sunken: #0c0c0c;
+  --text: #f2f2f2;
+  --muted: #a3a3a3;
+  --line: #333333;
+  --edge: #7a7a7a;
+  --accent: #f2f2f2;
+  --btn-bg: #f2f2f2;
+  --on-accent: #141414;
+  --accent-ink: #f2f2f2;
+  --accent-soft: #2a2a2a;
+  --good: #7ed69a;
+  --bad: #ff8f85;
+  --focus: #7fb0ff;
   --font: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Courier New", monospace;
-  --display-weight: 700;
   --display-tracking: 0em;
   --caps: uppercase;
   --radius: 0px;
@@ -184,6 +190,7 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
   --shadow: none;
   --title-rule: 1px dashed var(--edge);
   --title-pad: 12px;
+  color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -204,55 +211,55 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
     --focus: #5bbfb0;
   }
   [data-theme="night"] {
-    --page: #000000;
-    --surface: #1c1c1e;
-    --sunken: #2c2c2e;
+    --page: #05070c;
+    --surface: #111a2b;
+    --sunken: #1c2940;
     --text: #ffffff;
-    --muted: #a1a1a6;
-    --line: #2c2c2e;
-    --edge: #77777d;
-    --accent: #a8f000;
-    --btn-bg: #a8f000;
-    --on-accent: #0a1400;
-    --accent-ink: #b9f73e;
-    --accent-soft: #1f2b00;
-    --good: #30d158;
-    --bad: #ff5a50;
-    --focus: #0a84ff;
+    --muted: #a6b3c8;
+    --line: #24324d;
+    --edge: #6f7f9c;
+    --accent: #6cc4ff;
+    --btn-bg: #f4f7fb;
+    --on-accent: #0a1222;
+    --accent-ink: #8fd3ff;
+    --accent-soft: #14304f;
+    --good: #5fd6a0;
+    --bad: #ff8a80;
+    --focus: #ffd27a;
   }
   [data-theme="sweet"] {
-    --page: #24121b;
-    --surface: #321a26;
-    --sunken: #1a0c13;
-    --text: #ffeaf2;
-    --muted: #d6a3ba;
-    --line: #4a2a3a;
-    --edge: #a87a90;
-    --accent: #ff7aa8;
-    --btn-bg: #ff7aa8;
-    --on-accent: #3d0f26;
-    --accent-ink: #ff9dbf;
-    --accent-soft: #4a1f33;
-    --good: #7fdcaa;
-    --bad: #ff9a9a;
-    --focus: #c4a5ff;
+    --page: #1a1a1a;
+    --surface: #242322;
+    --sunken: #121212;
+    --text: #f5efe9;
+    --muted: #b3a8a1;
+    --line: #34312f;
+    --edge: #857a73;
+    --accent: #f29bb0;
+    --btn-bg: #fbdcd0;
+    --on-accent: #3a1409;
+    --accent-ink: #f6b5c4;
+    --accent-soft: #3a2428;
+    --good: #8fd6a3;
+    --bad: #ff9c94;
+    --focus: #b9a7f0;
   }
   [data-theme="receipt"] {
-    --page: #121110;
-    --surface: #1f1d19;
-    --sunken: #151310;
-    --text: #f3efe4;
-    --muted: #b5ae9e;
-    --line: #3a372f;
-    --edge: #837d6f;
-    --accent: #f3efe4;
-    --btn-bg: #f3efe4;
-    --on-accent: #1a1a1a;
-    --accent-ink: #f3efe4;
-    --accent-soft: #2e2b25;
-    --good: #86d6a0;
-    --bad: #ff9388;
-    --focus: #8fb0ff;
+    --page: #141414;
+    --surface: #1f1f1f;
+    --sunken: #0c0c0c;
+    --text: #f2f2f2;
+    --muted: #a3a3a3;
+    --line: #333333;
+    --edge: #7a7a7a;
+    --accent: #f2f2f2;
+    --btn-bg: #f2f2f2;
+    --on-accent: #141414;
+    --accent-ink: #f2f2f2;
+    --accent-soft: #2a2a2a;
+    --good: #7ed69a;
+    --bad: #ff8f85;
+    --focus: #7fb0ff;
   }
 }
 
@@ -269,7 +276,7 @@ body {
   margin: 0;
   font: 16px/1.5 var(--font);
   color: var(--text);
-  background: var(--page);
+  background: var(--page-art) no-repeat, var(--page);
   -webkit-text-size-adjust: 100%;
 }
 main {
@@ -346,12 +353,37 @@ p {
   padding: var(--pad);
   margin: var(--s3) 0;
 }
-/* receipt: a card is a strip of paper with a torn lower edge */
-[data-theme="receipt"] .card {
+/* receipt: a card is a strip of white paper with torn edges, whatever the page around it. The colours are set
+   again here, so everything inside a card reads as ink on paper. Keep overflow, filters and anything that
+   overhangs out of a receipt card: the torn edge is a mask and cuts it off. */
+:where([data-theme="receipt"]) .card {
+  --surface: #ffffff;
+  --sunken: #f0f0f0;
+  --text: #111111;
+  --muted: #555555;
+  --line: #d0d0d0;
+  --edge: #777777;
+  --accent: #111111;
+  --btn-bg: #111111;
+  --on-accent: #ffffff;
+  --accent-ink: #111111;
+  --accent-soft: #ececec;
+  --good: #1e6b3a;
+  --bad: #b3261e;
+  --focus: #2456d6;
+  --btn-edge: var(--btn-bg);
+  --thumb: var(--btn-bg);
+  --rule: 1px dashed var(--edge);
+  color: var(--text);
+  color-scheme: light;
   border: 0;
-  padding-bottom: calc(var(--pad) + 10px);
-  -webkit-mask: conic-gradient(from -45deg at bottom, transparent, black 1deg 89deg, transparent 90deg) 50% / 16px 100%;
-  mask: conic-gradient(from -45deg at bottom, transparent, black 1deg 89deg, transparent 90deg) 50% / 16px 100%;
+  padding-block: calc(var(--pad) + 10px);
+  -webkit-mask:
+    conic-gradient(from 135deg at top, transparent, black 1deg 89deg, transparent 90deg) top / 16px 51% repeat-x,
+    conic-gradient(from -45deg at bottom, transparent, black 1deg 89deg, transparent 90deg) bottom / 16px 51% repeat-x;
+  mask:
+    conic-gradient(from 135deg at top, transparent, black 1deg 89deg, transparent 90deg) top / 16px 51% repeat-x,
+    conic-gradient(from -45deg at bottom, transparent, black 1deg 89deg, transparent 90deg) bottom / 16px 51% repeat-x;
 }
 .card > :where(:first-child) {
   margin-top: 0;
@@ -361,7 +393,8 @@ p {
 }
 
 /* forms. The rules sit inside :where(), so one class of the app's own is enough to change a field. */
-label {
+label,
+.label {
   display: block;
   font-family: var(--font-label);
   font-weight: 600;
@@ -415,9 +448,48 @@ input[type="radio"] {
   flex: none;
   accent-color: var(--accent);
 }
+/* slider */
 input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
   width: 100%;
-  accent-color: var(--accent);
+  height: 28px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--sunken);
+}
+input[type="range"]::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--sunken);
+}
+input[type="range"]::-moz-range-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 26px;
+  height: 22px;
+  margin-top: -8px;
+  border: var(--border) solid var(--edge);
+  border-radius: 999px;
+  background: var(--thumb);
+  box-shadow: var(--shadow-sm);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 26px;
+  height: 22px;
+  border: var(--border) solid var(--edge);
+  border-radius: 999px;
+  background: var(--thumb);
+  box-shadow: var(--shadow-sm);
 }
 input:disabled,
 select:disabled,
@@ -446,7 +518,7 @@ button {
   border: var(--border) solid var(--btn-edge);
   border-radius: var(--radius-btn);
   box-shadow: var(--btn-shadow);
-  background: var(--accent);
+  background: var(--btn-bg);
   color: var(--on-accent);
   font-weight: 600;
   text-transform: var(--caps);
@@ -454,6 +526,7 @@ button {
   transition:
     transform 120ms var(--ease),
     opacity 120ms var(--ease),
+    box-shadow 120ms var(--ease),
     background-color 120ms var(--ease);
 }
 button:where(.quiet) {
@@ -476,7 +549,6 @@ button:where(.wide) {
 }
 button:where(:not(:disabled)):active {
   transform: var(--press);
-  box-shadow: none;
 }
 button:disabled {
   opacity: 0.45;
@@ -502,6 +574,31 @@ button:disabled {
   outline-offset: 2px;
 }
 
+/* a tiny dot face before the words: <button class="face"> (only the sweet theme shows it on buttons) or
+   <span class="pill face good">. It smiles; with .bad it frowns, with .quiet its mouth is flat. */
+.face::before {
+  content: "";
+  flex: none;
+  width: 1.05em;
+  height: 1.05em;
+  background:
+    var(--eyes),
+    radial-gradient(circle at 50% 0, transparent 0.12em, currentColor 0.13em 0.19em, transparent 0.2em) 50% 82% / 0.44em 0.22em no-repeat;
+}
+.face.bad::before {
+  background:
+    var(--eyes),
+    radial-gradient(circle at 50% 100%, transparent 0.12em, currentColor 0.13em 0.19em, transparent 0.2em) 50% 78% / 0.44em 0.22em no-repeat;
+}
+.face.quiet::before {
+  background:
+    var(--eyes),
+    linear-gradient(currentColor, currentColor) 50% 72% / 0.3em 0.07em no-repeat;
+}
+button.face::before {
+  display: var(--face);
+}
+
 /* chips: quick choices and presets; the picked one has aria-pressed="true" */
 .chips {
   display: flex;
@@ -513,16 +610,16 @@ button:disabled {
   padding: var(--s1) var(--s3);
   border: var(--border) solid var(--edge);
   border-radius: 999px;
+  box-shadow: none;
   background: var(--surface);
   color: var(--text);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .chip:where([aria-pressed="true"]) {
-  background: var(--accent);
-  border-color: var(--btn-edge);
-  color: var(--on-accent);
-  box-shadow: none;
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--surface);
 }
 
 /* the answer: a small label (span or small) and one big number (strong, b or output) */
@@ -572,39 +669,40 @@ button:disabled {
   color: var(--muted);
   text-decoration: line-through;
 }
-/* badges and status pills: add .good, .bad or .quiet for a mood, and .dot for a leading dot */
+/* badges and status pills: <span class="pill good">Done</span>. Add .good, .bad or .quiet for the mood, and
+   .face for a little face that matches it */
 .badge,
 .pill {
   display: inline-flex;
   align-items: center;
-  padding: 2px var(--s2);
-  border-radius: 999px;
+  gap: 0.4em;
+  padding: 3px 10px;
+  border-radius: 8px;
   background: var(--accent-soft);
   color: var(--accent-ink);
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: 0.85rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 :where(.badge, .pill).good {
-  background: color-mix(in srgb, var(--good) 14%, var(--surface));
+  background: color-mix(in srgb, var(--good) 12%, var(--surface));
   color: var(--good);
 }
 :where(.badge, .pill).bad {
-  background: color-mix(in srgb, var(--bad) 14%, var(--surface));
+  background: color-mix(in srgb, var(--bad) 12%, var(--surface));
   color: var(--bad);
 }
 :where(.badge, .pill).quiet {
   background: var(--sunken);
   color: var(--muted);
 }
-:where(.badge, .pill).dot::before {
-  content: "";
-  width: 0.5em;
-  height: 0.5em;
-  margin-right: 0.45em;
+/* in a pill the face sits in a ring */
+:where(.badge, .pill).face::before {
+  width: 1.3em;
+  height: 1.3em;
+  border: 0.09em solid;
   border-radius: 50%;
-  background: currentColor;
 }
 progress {
   -webkit-appearance: none;
@@ -654,17 +752,44 @@ progress::-moz-progress-bar {
 .message.bad {
   color: var(--bad);
 }
+
 /* segmented control: one choice out of a few. <div class="segmented" role="group" aria-label="..."> with
-   buttons; the picked one has aria-pressed="true" */
+   buttons; the picked one has aria-pressed="true" and is filled in ink */
 .segmented {
   display: inline-flex;
   gap: 2px;
   padding: 3px;
   border: var(--border) solid var(--line);
-  border-radius: var(--radius-btn);
+  border-radius: calc(var(--radius) + 3px);
   background: var(--sunken);
 }
 .segmented > button {
+  min-height: 36px;
+  padding: var(--s1) var(--s3);
+  border-color: transparent;
+  border-radius: var(--radius);
+  box-shadow: none;
+  background: transparent;
+  color: var(--muted);
+}
+.segmented > button:where([aria-pressed="true"]) {
+  background: var(--text);
+  color: var(--surface);
+}
+
+/* tabs: a pill-shaped track; the open tab is a raised pill. <div class="tabs" role="tablist"> with buttons
+   (role="tab"); the open one has aria-selected="true". Then one panel per tab; hide the others with hidden. */
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin: 0 0 var(--s4);
+  border-radius: calc(var(--radius-btn) + 4px);
+  background: var(--sunken);
+}
+.tabs > button {
+  flex: 1 1 0;
+  min-width: 0;
   min-height: 36px;
   padding: var(--s1) var(--s3);
   border-color: transparent;
@@ -672,7 +797,7 @@ progress::-moz-progress-bar {
   background: transparent;
   color: var(--muted);
 }
-.segmented > button:where([aria-pressed="true"]) {
+.tabs > button:where([aria-selected="true"]) {
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow-sm);
@@ -688,7 +813,7 @@ input.switch {
   border-radius: 999px;
   background: var(--edge);
   cursor: pointer;
-  transition: background-color 150ms var(--ease);
+  transition: background-color 200ms var(--ease);
 }
 input.switch::before {
   content: "";
@@ -699,7 +824,8 @@ input.switch::before {
   height: 22px;
   border-radius: 50%;
   background: var(--surface);
-  transition: transform 150ms var(--ease);
+  box-shadow: var(--shadow-sm);
+  transition: transform 320ms var(--spring);
 }
 input.switch:checked {
   background: var(--accent);
@@ -708,14 +834,18 @@ input.switch:checked::before {
   transform: translateX(18px);
 }
 
-/* ring gauge: <div class="ring" role="img" aria-label="60% done" style="--value: 60"> with a number
-   (strong) and a small label (span) inside; --value goes from 0 to 100 */
+/* ring gauge, with round ends and tick marks:
+   <div class="ring" role="img" aria-label="78% complete" style="--value: 78">
+     <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" /><circle cx="50" cy="50" r="42" pathLength="100" /></svg>
+     <strong>78</strong><span>complete</span>
+   </div>
+   --value goes from 0 to 100, a plain number. Set it from the script with style.setProperty. */
 .ring {
   position: relative;
   display: grid;
   place-content: center;
   justify-items: center;
-  width: 148px;
+  width: 156px;
   max-width: 100%;
   aspect-ratio: 1;
   text-align: center;
@@ -725,15 +855,36 @@ input.switch:checked::before {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: conic-gradient(var(--accent) calc(var(--value) * 1%), var(--sunken) 0);
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 14px), black calc(100% - 13px));
-  mask: radial-gradient(farthest-side, transparent calc(100% - 14px), black calc(100% - 13px));
+  background: repeating-conic-gradient(var(--edge) 0 0.8deg, transparent 0.8deg 10deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), black calc(100% - 4px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 5px), black calc(100% - 4px));
+  opacity: 0.6;
+}
+.ring > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  filter: drop-shadow(var(--ring-glow));
+}
+.ring circle {
+  fill: none;
+  stroke: var(--sunken);
+  stroke-width: 6;
+}
+.ring circle:last-child {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  stroke-dasharray: var(--value) 100;
+  transition: stroke-dasharray 600ms var(--ease);
 }
 .ring > :where(strong, b, output) {
   font-family: var(--font-num);
-  font-size: 1.9rem;
+  font-size: 2rem;
   font-weight: var(--display-weight);
   font-variant-numeric: tabular-nums;
+  letter-spacing: var(--display-tracking);
   line-height: 1.1;
 }
 .ring > :where(span, small) {
@@ -741,7 +892,8 @@ input.switch:checked::before {
   font-size: 0.8rem;
 }
 
-/* week dots: <ol class="week"> with seven <li>; .done fills a day's dot, .today rings it */
+/* week dots: <ol class="week"> with seven <li><span>M</span><small>05</small></li>; .done fills a day's dot,
+   .today marks today. Say the day and its state in words too (a .sr-only span), not by colour alone. */
 .week {
   display: flex;
   justify-content: space-between;
@@ -761,11 +913,17 @@ input.switch:checked::before {
 }
 .week > li::before {
   content: "";
+  order: 1;
   width: 28px;
   height: 28px;
-  border: var(--border) solid var(--line);
+  border: var(--border) solid var(--edge);
   border-radius: 50%;
   background: var(--sunken);
+}
+.week > li > small {
+  order: 2;
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
 }
 .week > li.done::before {
   border-color: var(--accent);
@@ -774,12 +932,18 @@ input.switch:checked::before {
 .week > li.today {
   color: var(--text);
 }
-.week > li.today::before {
-  outline: 2px solid var(--accent-ink);
-  outline-offset: 2px;
+.week > li.today::after {
+  content: "";
+  order: 3;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
 }
 
-/* flip card: <div class="flip"><div class="flip-faces"> front, then back </div></div>; .flipped on .flip turns it */
+/* flip card: <div class="flip"><div class="flip-faces"> front, then back </div></div>; .flipped on .flip turns
+   it. The face that is turned away is hidden from the keyboard and screen readers too. Do not put overflow,
+   a filter or opacity on .flip-faces: the turn stops working. */
 .flip {
   perspective: 900px;
 }
@@ -793,6 +957,7 @@ input.switch:checked::before {
   margin: 0;
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
+  transition: visibility 0s linear 225ms;
 }
 .flip-faces > :last-child {
   transform: rotateY(180deg);
@@ -800,15 +965,21 @@ input.switch:checked::before {
 .flip.flipped > .flip-faces {
   transform: rotateY(180deg);
 }
+.flip:not(.flipped) > .flip-faces > :last-child,
+.flip.flipped > .flip-faces > :first-child {
+  visibility: hidden;
+}
 
 /* number stepper: <div class="stepper"> minus button, a text box, plus button </div> */
 .stepper {
   display: inline-flex;
   align-items: stretch;
   overflow: hidden;
+  min-width: 9rem;
   border: var(--border) solid var(--edge);
-  border-radius: var(--radius-btn);
+  border-radius: var(--radius);
   background: var(--surface);
+  box-shadow: var(--btn-shadow);
 }
 .stepper > button {
   min-width: 44px;
@@ -817,46 +988,30 @@ input.switch:checked::before {
   border-radius: 0;
   box-shadow: none;
   background: transparent;
-  color: var(--text);
+  color: var(--muted);
   font-size: 1.25rem;
+  font-weight: 400;
 }
 .stepper > input {
-  width: 5ch;
+  flex: 1 1 0;
+  width: 4ch;
   min-height: 44px;
   padding: 0;
   border: 0;
+  border-inline: 1px solid var(--line);
   border-radius: 0;
   background: transparent;
   text-align: center;
   font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
 }
-
-/* tabs: <div class="tabs" role="tablist"> with buttons (role="tab"); the open one has aria-selected="true" */
-.tabs {
-  display: flex;
-  gap: var(--s4);
-  overflow-x: auto;
-  margin: 0 0 var(--s4);
-  border-bottom: var(--rule);
-}
-.tabs > button {
-  flex: none;
-  padding: var(--s2) 0;
-  border: 0;
-  border-bottom: 3px solid transparent;
-  border-radius: 0;
-  box-shadow: none;
-  background: transparent;
-  color: var(--muted);
-}
-.tabs > button:where([aria-selected="true"]) {
-  border-bottom-color: var(--accent);
-  color: var(--text);
-}
 /* inside a clipped box the focus ring is drawn inwards, or it would be cut off */
-:where(.stepper, .tabs) > :focus-visible {
+.stepper > :focus-visible {
   outline-offset: -3px;
+}
+/* buttons that sit inside a control do not sink when pressed */
+:where(.segmented, .tabs, .stepper) > button:active {
+  transform: none;
 }
 
 .sr-only {
@@ -868,7 +1023,9 @@ input.switch:checked::before {
   white-space: nowrap;
 }
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     transition: none !important;
     animation: none !important;
   }

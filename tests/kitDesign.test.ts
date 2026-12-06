@@ -66,8 +66,12 @@ describe("the design base's cascade", () => {
     const raw = [
       ...tokenText.matchAll(/(--[\w-]+)\s*:\s*([^;]*(?:rgb|hsl|#[0-9a-f]{3,8})[^;]*);/gi),
     ];
+    // Two tokens are pictures and may hold colours of their own: the night theme's sky behind the page (its
+    // contrast is checked in starterBase.test.ts) and the sweet theme's striped slider handle.
+    const pictures = new Set(["--page-art", "--thumb"]);
     for (const [, token, value] of raw) {
       if (colorSet.has(token)) continue; // hex colours: checked by starterBase.test.ts
+      if (pictures.has(token)) continue;
       expect(token, `${token}: ${value}`).toMatch(/shadow/);
       for (const [, channels] of value.matchAll(/rgb\(([^)]*)\)/g)) {
         const [r, g, b] = channels.split("/")[0].trim().split(/\s+/).map(Number);
@@ -77,11 +81,18 @@ describe("the design base's cascade", () => {
     }
   });
 
-  // (was a check on the old "bold" theme; "sweet" is now the theme with solid shadows)
-  it("gives the sweet theme solid shadows from tokens that follow the dark colours", () => {
-    expect(names(light, '[data-theme="sweet"]')).toContain("--btn-shadow");
-    expect(code).toMatch(/\[data-theme="sweet"\] \{[^}]*--btn-shadow: 0 4px 0 var\(--accent-ink\)/);
-    expect(code).toMatch(/\[data-theme="sweet"\] \{[^}]*--shadow: 0 6px 0 var\(--line\)/);
+  // (this was a check on the hard shadows of the old "bold" theme. No theme has hard shadows now; the night
+  // theme's glow is the one effect that must follow a colour token.)
+  it("gives the night theme's gauge a glow that follows its accent, and no other theme one", () => {
+    expect(names(light, '[data-theme="night"]')).toContain("--ring-glow");
+    expect(code).toMatch(/\[data-theme="night"\] \{[^}]*--ring-glow: 0 0 12px var\(--accent\);/);
+    expect(code).toMatch(/:root \{[^}]*--ring-glow: 0 0 0 transparent;/);
+    for (const theme of ["sweet", "receipt"]) {
+      expect(names(light, `[data-theme="${theme}"]`)).not.toContain("--ring-glow");
+    }
+    // only the sweet theme shows faces on buttons
+    expect(code).toMatch(/:root \{[^}]*--face: none;/);
+    expect(code).toMatch(/\[data-theme="sweet"\] \{[^}]*--face: block;/);
   });
 
   it("keeps the night theme dark in light mode too, native controls included", () => {
@@ -92,7 +103,17 @@ describe("the design base's cascade", () => {
       const value = new RegExp(`${token}:\\s*(#[0-9a-f]{6});`).exec(nightLight)![1];
       expect(nightDark, token).toContain(`${token}: ${value};`);
     }
-    expect(nightLight).toMatch(/--page:\s*#000000;/);
+    expect(nightLight).toMatch(/--page:\s*#05070c;/);
+  });
+
+  it("keeps the receipt theme dark around its paper in light mode too", () => {
+    const receiptLight = /\[data-theme="receipt"\] \{([^}]*)\}/.exec(light)![1];
+    const receiptDark = /\[data-theme="receipt"\] \{([^}]*)\}/.exec(dark)![1];
+    expect(receiptLight).toMatch(/color-scheme:\s*dark;/);
+    for (const token of COLOR_TOKENS) {
+      const value = new RegExp(`${token}:\\s*(#[0-9a-f]{6});`).exec(receiptLight)![1];
+      expect(receiptDark, token).toContain(`${token}: ${value};`);
+    }
   });
 });
 
@@ -261,11 +282,11 @@ describe("the fixtures' scripts run", () => {
     expect(
       [...doc.querySelectorAll("#habits .pill")].map((p) => `${p.className}: ${p.textContent}`),
     ).toEqual([
-      "pill good dot: 12 days",
-      "pill: 5 days",
-      "pill: 3 days",
-      "pill quiet: New",
-      "pill: 1 day",
+      "pill face good: 12 days",
+      "pill face: 5 days",
+      "pill face: 3 days",
+      "pill face quiet: New",
+      "pill face bad: 1 day",
     ]);
     (doc.getElementById("habit-3") as HTMLInputElement).click();
     expect(text(doc, "count")).toBe("4 of 5");
@@ -286,28 +307,37 @@ describe("the fixtures' scripts run", () => {
     const { doc } = open("cards", "foundry");
     // The fixture became a real flip card (Dec 6, 2026): the question and the answer are two faces, and
     // flipping turns the card instead of swapping one text.
+    // The face that is turned away is hidden by the design base's own rule (visibility), so the fixture sets no
+    // aria-hidden.
     const card = doc.getElementById("flip-card")!;
-    const back = doc.getElementById("back")!;
+    const click = (id: string) => (doc.getElementById(id) as HTMLElement).click();
     expect(text(doc, "prompt")).toBe("What does the mitochondrion do?");
     expect(card.classList.contains("flipped")).toBe(false);
-    expect(back.getAttribute("aria-hidden")).toBe("true");
-    (doc.getElementById("flip") as HTMLElement).click();
+    expect(doc.getElementById("back")!.hasAttribute("aria-hidden")).toBe(false);
+    click("flip");
     expect(card.classList.contains("flipped")).toBe(true);
-    expect(back.getAttribute("aria-hidden")).toBe("false");
     expect(text(doc, "answer")).toContain("energy");
     expect(text(doc, "flip")).toBe("Show question");
-    (doc.getElementById("got") as HTMLElement).click();
+    click("got");
     expect(card.classList.contains("flipped")).toBe(false);
     expect(text(doc, "prompt")).toBe("Capital of Australia");
+    // the old answer stays on the back while the card turns away: the next one is written only on the next flip
+    expect(text(doc, "answer")).toContain("energy");
+    click("flip");
     expect(text(doc, "answer")).toBe("Canberra");
     expect(text(doc, "known")).toBe("1 known");
     expect(text(doc, "position")).toBe("Card 2 of 3");
-    for (let i = 0; i < 2; i++) (doc.getElementById("again") as HTMLElement).click();
+    for (let i = 0; i < 2; i++) click("again");
     expect(text(doc, "prompt")).toBe("What does the mitochondrion do?"); // wraps round
+    // a card counts as known once, however many times round
+    click("got");
+    for (let i = 0; i < 3; i++) click("got");
+    expect(text(doc, "known")).toBe("3 known");
+    expect(text(doc, "position")).toBe("Card 2 of 3");
   });
 
   it("cards: the tabs show one panel at a time", () => {
-    const { doc } = open("cards", "foundry");
+    const { doc, dom } = open("cards", "foundry");
     const study = doc.getElementById("panel-study")!;
     const add = doc.getElementById("panel-add")!;
     expect([study.hidden, add.hidden]).toEqual([false, true]);
@@ -317,6 +347,20 @@ describe("the fixtures' scripts run", () => {
     expect(doc.getElementById("tab-study")!.getAttribute("aria-selected")).toBe("false");
     (doc.getElementById("tab-study") as HTMLElement).click();
     expect([study.hidden, add.hidden]).toEqual([false, true]);
+    // the arrow keys move between the tabs, and only the open tab is in the Tab order
+    const key = (id: string, name: string) =>
+      doc
+        .getElementById(id)!
+        .dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: name, bubbles: true }));
+    key("tab-study", "ArrowRight");
+    expect([study.hidden, add.hidden]).toEqual([true, false]);
+    expect(doc.activeElement?.id).toBe("tab-add");
+    expect([
+      doc.getElementById("tab-study")!.tabIndex,
+      doc.getElementById("tab-add")!.tabIndex,
+    ]).toEqual([-1, 0]);
+    key("tab-add", "ArrowRight"); // wraps round
+    expect(doc.activeElement?.id).toBe("tab-study");
   });
 
   it("tip: the segmented control rounds each share up, and back", () => {
@@ -327,5 +371,24 @@ describe("the fixtures' scripts run", () => {
     expect(doc.getElementById("exact")!.getAttribute("aria-pressed")).toBe("false");
     (doc.getElementById("exact") as HTMLElement).click();
     expect(text(doc, "each")).toBe("$19.12");
+  });
+
+  it("tip: the slider and the chips are one setting", () => {
+    const { doc, dom } = open("tip", "foundry");
+    const slider = doc.getElementById("custom") as HTMLInputElement;
+    const pressed = () =>
+      [...doc.querySelectorAll(".chip")]
+        .filter((c) => c.getAttribute("aria-pressed") === "true")
+        .map((c) => c.textContent);
+    expect(slider.value).toBe("18");
+    slider.value = "22";
+    slider.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    expect(text(doc, "custom-value")).toBe("22%");
+    expect(text(doc, "tip")).toBe("$10.69"); // 22% of 48.60
+    expect(pressed()).toEqual([]); // no chip says 22%
+    (doc.querySelector('[data-tip="25"]') as HTMLElement).click();
+    expect(slider.value).toBe("25");
+    expect(text(doc, "custom-value")).toBe("25%");
+    expect(pressed()).toEqual(["25%"]);
   });
 });

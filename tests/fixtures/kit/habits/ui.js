@@ -8,14 +8,14 @@ const habits = [
 ];
 const list = document.getElementById("habits");
 
-/** The status pill for a streak: a week or more is going well, nothing yet is new. */
+/** The status pill for a streak: a week or more is going well, a day or two is at risk, nothing yet is new. */
 function pill(streak) {
   const el = document.createElement("span");
   if (streak === 0) {
-    el.className = "pill quiet";
+    el.className = "pill face quiet";
     el.textContent = "New";
   } else {
-    el.className = streak >= 7 ? "pill good dot" : "pill";
+    el.className = streak >= 7 ? "pill face good" : streak <= 1 ? "pill face bad" : "pill face";
     el.textContent = streak + (streak === 1 ? " day" : " days");
   }
   return el;

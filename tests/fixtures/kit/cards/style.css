@@ -4,7 +4,7 @@ progress {
 .flip {
   margin-bottom: var(--s4);
 }
-.face {
+.side-card {
   display: flex;
   flex-direction: column;
   justify-content: center;

@@ -49,8 +49,8 @@ function contrast(a: string, b: string): number {
 describe("the starter kit's design base", () => {
   it("stays small next to the 128 KB a shared app may weigh, and loads nothing from outside", () => {
     // The 16,000-byte limit in lib/pipeline/workspace.ts is for files the agents write; this is not one of them.
-    // 24,000 leaves the app itself more than 100 KB.
-    expect(new TextEncoder().encode(BASE_CSS).length).toBeLessThan(24_000);
+    // 28,000 leaves the app itself 100 KB of the 128 KB (lib/share.ts).
+    expect(new TextEncoder().encode(BASE_CSS).length).toBeLessThan(28_000);
     expect(BASE_CSS).not.toMatch(/@import|@font-face|url\(|https?:|<\/style/i);
   });
 
@@ -131,9 +131,106 @@ describe("the starter kit's design base", () => {
     // (the components come after the dark block)
     const start = code.indexOf("*,", darkEnd);
     expect(start).toBeGreaterThan(darkEnd);
-    const components = code.slice(start);
+    // One rule is a set of colours on purpose: the receipt theme's card is white paper on a dark page. It is
+    // checked by itself below.
+    const paper = /\n:where\(\[data-theme="receipt"\]\) \.card \{[^}]*\}/.exec(code.slice(start));
+    expect(paper, "the receipt card rule").toBeTruthy();
+    const components = code.slice(start).replace(paper![0], "");
     expect(components.length).toBeGreaterThan(1000);
     expect(components).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|hsl\(/i);
+  });
+
+  it("makes the receipt theme's card readable as paper: its own full set of colours, all with contrast", () => {
+    const rule = /\n:where\(\[data-theme="receipt"\]\) \.card \{([^}]*)\}/.exec(code)![1];
+    const paper = Object.fromEntries(
+      [...rule.matchAll(/(--[\w-]+)\s*:\s*(#[0-9a-f]{6});/g)].map(([, name, value]) => [
+        name,
+        value,
+      ]),
+    );
+    // every colour but the page (inside a card the paper is the background)
+    for (const token of COLOR_TOKENS.filter((t) => t !== "--page")) {
+      expect(paper[token], `the card sets ${token}`).toMatch(/^#[0-9a-f]{6}$/);
+    }
+    expect(rule).toMatch(/\n\s*color: var\(--text\);/);
+    expect(rule).toMatch(/\n\s*color-scheme: light;/);
+    // tokens that are built from colours are built again here, or they would keep the dark page's colours
+    expect(rule).toMatch(/--btn-edge: var\(--btn-bg\);/);
+    expect(rule).toMatch(/--rule: 1px dashed var\(--edge\);/);
+    const pairs: [string, string, number][] = [
+      ["--text", "--surface", 7],
+      ["--text", "--sunken", 7],
+      ["--text", "--accent-soft", 7],
+      ["--muted", "--surface", 4.5],
+      ["--muted", "--sunken", 4.5],
+      ["--on-accent", "--accent", 4.5],
+      ["--on-accent", "--btn-bg", 4.5],
+      ["--accent-ink", "--surface", 4.5],
+      ["--accent-ink", "--accent-soft", 4.5],
+      ["--good", "--surface", 4.5],
+      ["--bad", "--surface", 4.5],
+      ["--edge", "--surface", 3],
+      ["--accent", "--surface", 3],
+      ["--focus", "--surface", 3],
+    ];
+    const failures = pairs
+      .map(([front, back, least]) => ({
+        front,
+        back,
+        least,
+        ratio: contrast(paper[front], paper[back]),
+      }))
+      .filter((p) => p.ratio < p.least)
+      .map((p) => `${p.front} on ${p.back} is ${p.ratio.toFixed(2)}, needs ${p.least}`);
+    expect(failures).toEqual([]);
+    // and the paper stands out from the dark page around it
+    const receipt = resolved("receipt", "light");
+    expect(contrast(paper["--surface"], receipt["--page"])).toBeGreaterThan(10);
+  });
+
+  it("keeps the mood pills readable on their tinted backgrounds, in every theme", () => {
+    // color-mix(in srgb, X 12%, surface): each channel is 12% of the colour and 88% of the surface
+    const mix = (a: string, b: string, share: number) =>
+      "#" +
+      [1, 3, 5]
+        .map((i) =>
+          Math.round(
+            parseInt(a.slice(i, i + 2), 16) * share + parseInt(b.slice(i, i + 2), 16) * (1 - share),
+          )
+            .toString(16)
+            .padStart(2, "0"),
+        )
+        .join("");
+    expect(code).toMatch(
+      /\.good \{\s*background: color-mix\(in srgb, var\(--good\) 12%, var\(--surface\)\);/,
+    );
+    expect(code).toMatch(
+      /\.bad \{\s*background: color-mix\(in srgb, var\(--bad\) 12%, var\(--surface\)\);/,
+    );
+    const failures: string[] = [];
+    for (const { name } of KIT_THEMES) {
+      for (const scheme of ["light", "dark"] as const) {
+        const tokens = resolved(name, scheme);
+        for (const mood of ["--good", "--bad"]) {
+          const ratio = contrast(tokens[mood], mix(tokens[mood], tokens["--surface"], 0.12));
+          if (ratio < 4.5) failures.push(`${name} ${scheme} ${mood}: ${ratio.toFixed(2)}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  it("keeps the night theme's words readable on the sky at the top of the page", () => {
+    const night = resolved("night", "light");
+    const sky = [...night["--page-art"].matchAll(/#[0-9a-f]{6}/g)].map(([hex]) => hex);
+    expect(sky.length).toBeGreaterThanOrEqual(3);
+    expect(sky.at(-1)).toBe(night["--page"]); // the sky ends in the page colour, with no visible edge
+    for (const colour of sky) {
+      expect(contrast(night["--text"], colour), `text on ${colour}`).toBeGreaterThanOrEqual(7);
+      expect(contrast(night["--muted"], colour), `muted on ${colour}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(night["--edge"], colour), `edge on ${colour}`).toBeGreaterThanOrEqual(3);
+    }
+    expect(code).toMatch(/\nbody \{[^}]*background: var\(--page-art\) no-repeat, var\(--page\);/);
   });
 
   it("has the building blocks the brief names, and the states that make them feel finished", () => {
@@ -212,7 +309,12 @@ describe("the starter kit's design base", () => {
     const forced = [...code.matchAll(/([^{}]+)\{[^{}]*!important[^{}]*\}/g)].map(([, s]) =>
       s.trim(),
     );
-    expect(forced.sort()).toEqual(["*", "[hidden]"]);
+    // (the motion rule names the pseudo-elements too: a bare * does not reach ::before, where the switch's
+    // thumb moves)
+    expect(forced.map((s) => s.replace(/\s+/g, " ")).sort()).toEqual([
+      "*, *::before, *::after",
+      "[hidden]",
+    ]);
   });
 
   it("keeps the hidden attribute working on everything it gives a display to", () => {

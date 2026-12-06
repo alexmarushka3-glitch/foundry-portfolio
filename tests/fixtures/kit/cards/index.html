@@ -41,13 +41,13 @@
         <label for="deck" class="sr-only">Progress through the deck</label>
         <progress id="deck" max="3" value="1"></progress>
 
-        <div class="flip" id="flip-card">
+        <div class="flip" id="flip-card" aria-live="polite">
           <div class="flip-faces">
-            <div class="card face">
+            <div class="card side-card">
               <span class="side">Question</span>
               <p class="prompt" id="prompt">What does the mitochondrion do?</p>
             </div>
-            <div class="card face" id="back" aria-hidden="true">
+            <div class="card side-card" id="back">
               <span class="side">Answer</span>
               <p class="prompt" id="answer">It makes most of the cell's energy (ATP).</p>
             </div>
@@ -56,7 +56,7 @@
         <div class="row">
           <button type="button" class="quiet" id="flip">Show answer</button>
           <button type="button" class="quiet" id="again">Again</button>
-          <button type="button" class="grow" id="got">Got it</button>
+          <button type="button" class="grow face" id="got">Got it</button>
         </div>
         <div class="row more">
           <button type="button" class="quiet small" id="shuffle">Shuffle</button>
