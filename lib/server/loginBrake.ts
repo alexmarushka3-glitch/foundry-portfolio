@@ -84,8 +84,9 @@ export class RedisLoginBrake implements LoginBrake {
  *   checked is refused at once and not counted. Sharing the first one's answer instead would hand out several
  *   guesses for one count.
  * - After the database fails a check, it is not asked again for DATABASE_REST_MS: this instance answers from its own
- *   counter meanwhile. So a database that hangs costs one slow request, not one for every try, and a correct
- *   sign-in is not held up by a second wait to clear the count.
+ *   counter meanwhile. So a database that hangs costs one slow request for each address that arrives before the
+ *   first failure is known (up to 8 seconds), then one every DATABASE_REST_MS, not one for every try, and a
+ *   correct sign-in is not held up by a second wait to clear the count.
  * What this does not limit is tries from many different addresses: each new address still costs one request.
  */
 export const REFUSAL_MEMORY_MS = 60_000;
