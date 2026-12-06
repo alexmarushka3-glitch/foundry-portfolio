@@ -26,8 +26,15 @@ export function Statement() {
   return (
     <p className="statement">
       {profile.statement.split(VERBS).map((part, i) =>
-        // split() with a capture group puts the matched verbs at the odd positions
-        i % 2 === 1 ? <mark key={i}>{part}</mark> : part,
+        // split() with a capture group puts the matched verbs at the odd positions.
+        // A span, not <mark>: some screen readers read <mark> aloud as "highlight" at each verb.
+        i % 2 === 1 ? (
+          <span key={i} className="verb">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
       )}
     </p>
   );
@@ -36,8 +43,10 @@ export function Statement() {
 /** The eight agents in three steps: three plan, two build, three check and hand over. */
 export function Steps() {
   return (
-    <div className="steps">
-      <h2 className="steps-title">{profile.stepsTitle}</h2>
+    <section className="steps" aria-labelledby="steps-title">
+      <h2 className="steps-title" id="steps-title">
+        {profile.stepsTitle}
+      </h2>
       {profile.steps.map((s) => (
         <article key={s.title} className="step">
           <ul className="step-card" role="list" aria-label={`${s.title}: the agents`}>
@@ -63,6 +72,6 @@ export function Steps() {
           <p>{s.text}</p>
         </article>
       ))}
-    </div>
+    </section>
   );
 }
