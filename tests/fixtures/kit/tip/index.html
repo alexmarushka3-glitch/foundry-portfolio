@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tip calculator</title>
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main id="app">
+      <h1>Tip calculator</h1>
+      <p class="hint">Enter the bill, pick a tip, and split it between friends.</p>
+
+      <div class="card">
+        <label for="bill">Bill amount</label>
+        <input id="bill" inputmode="decimal" placeholder="48.60" value="48.60" />
+
+        <span class="label" id="tip-label">Tip</span>
+        <div class="chips" role="group" aria-labelledby="tip-label">
+          <button type="button" class="chip" aria-pressed="false" data-tip="15">15%</button>
+          <button type="button" class="chip" aria-pressed="true" data-tip="18">18%</button>
+          <button type="button" class="chip" aria-pressed="false" data-tip="20">20%</button>
+          <button type="button" class="chip" aria-pressed="false" data-tip="25">25%</button>
+        </div>
+        <label for="custom">Or slide to any tip: <span id="custom-value">18%</span></label>
+        <input type="range" id="custom" min="0" max="30" step="1" value="18" />
+
+        <div class="row options">
+          <div>
+            <label for="people">People</label>
+            <div class="stepper">
+              <button type="button" id="fewer" aria-label="One person fewer">−</button>
+              <input id="people" inputmode="numeric" value="3" />
+              <button type="button" id="more" aria-label="One person more">+</button>
+            </div>
+          </div>
+          <div>
+            <span class="label" id="round-label">Each share</span>
+            <div class="segmented" role="group" aria-labelledby="round-label">
+              <button type="button" id="exact" aria-pressed="true">Exact</button>
+              <button type="button" id="round" aria-pressed="false">Round up</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="stat accent">
+          <span>Each person pays</span>
+          <strong id="each">$19.12</strong>
+        </div>
+        <div class="grid totals">
+          <div class="stat"><span>Tip</span><strong id="tip">$8.75</strong></div>
+          <div class="stat"><span>Total</span><strong id="total">$57.35</strong></div>
+        </div>
+      </div>
+
+      <div class="row">
+        <button type="button" class="grow face" id="copy">Sum it up</button>
+        <button type="button" class="quiet" id="reset">Reset</button>
+      </div>
+      <p class="message good" id="message" role="status"></p>
+    </main>
+    <script src="app.js"></script>
+    <script src="ui.js"></script>
+  </body>
+</html>

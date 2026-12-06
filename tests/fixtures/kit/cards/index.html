@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flashcards</title>
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main id="app">
+      <h1>Flashcards</h1>
+      <p class="hint">Flip the card, then say whether you knew it.</p>
+
+      <div class="tabs" role="tablist" aria-label="Flashcards">
+        <button
+          type="button"
+          role="tab"
+          id="tab-study"
+          aria-selected="true"
+          aria-controls="panel-study"
+        >
+          Study
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="tab-add"
+          aria-selected="false"
+          aria-controls="panel-add"
+        >
+          Add a card
+        </button>
+      </div>
+
+      <div id="panel-study" role="tabpanel" aria-labelledby="tab-study">
+        <div class="ring half" id="gauge" role="img" aria-label="0 of 3 cards known">
+          <svg viewBox="0 0 100 56">
+            <defs>
+              <linearGradient id="ring-fade">
+                <stop offset="0" />
+                <stop offset="1" />
+              </linearGradient>
+            </defs>
+            <path d="M 8 50 A 42 42 0 0 1 92 50" />
+            <path d="M 8 50 A 42 42 0 0 1 92 50" pathLength="100" />
+          </svg>
+          <strong id="known">0 of 3</strong>
+          <span>known</span>
+        </div>
+        <p class="muted place" id="position" role="status">Card 1 of 3</p>
+
+        <div class="flip" id="flip-card">
+          <div class="flip-faces">
+            <div class="card side-card">
+              <span class="side">Question</span>
+              <p class="prompt" id="prompt">What does the mitochondrion do?</p>
+            </div>
+            <div class="card side-card" id="back">
+              <span class="side">Answer</span>
+              <p class="prompt" id="answer">It makes most of the cell's energy (ATP).</p>
+            </div>
+          </div>
+        </div>
+        <div class="row">
+          <button type="button" class="quiet" id="flip">Show answer</button>
+          <button type="button" class="quiet" id="again">Again</button>
+          <button type="button" class="grow face" id="got">Got it</button>
+        </div>
+        <div class="row more">
+          <button type="button" class="quiet small" id="shuffle">Shuffle</button>
+          <button type="button" class="danger small" id="clear" disabled>Start over</button>
+        </div>
+      </div>
+
+      <div id="panel-add" role="tabpanel" aria-labelledby="tab-add" hidden>
+        <div class="card">
+          <label for="front">Front</label>
+          <input id="front" placeholder="Capital of Australia" aria-describedby="front-error" />
+          <p class="error" id="front-error" hidden>Write a question for the front.</p>
+          <label for="back-text">Back</label>
+          <textarea id="back-text" placeholder="Canberra"></textarea>
+          <div class="row actions">
+            <button type="button" id="add">Add card</button>
+          </div>
+          <p class="message good" id="message" role="status"></p>
+        </div>
+      </div>
+    </main>
+    <script src="app.js"></script>
+    <script src="ui.js"></script>
+  </body>
+</html>

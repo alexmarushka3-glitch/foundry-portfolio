@@ -14,6 +14,7 @@
     "test:ui": "playwright test --project=chrome",
     "test:ui:browsers": "playwright test --project=firefox --project=webkit",
     "shots": "vite-node scripts/shots.ts --",
+    "shots:kit": "vite-node scripts/kit-shots.ts",
     "format:check": "prettier --check ."
   },
   "dependencies": {
