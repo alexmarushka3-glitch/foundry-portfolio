@@ -16,6 +16,10 @@ type Props = {
   heading?: "h2" | "h4";
 };
 
+/** A timestamp as "2026-10-27 12:01 UTC": the same on the server and in every browser. */
+const utcMinute = (at: number) =>
+  `${new Date(at).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+
 /** The dashboard's key actions. Ones that throw data away ask twice. */
 export default function ControlPanel({
   server,
@@ -29,6 +33,17 @@ export default function ControlPanel({
   const [confirm, setConfirm] = useState<AdminAction | null>(null);
   const { limits } = server;
   const dayShare = limits.perDay ? Math.min(1, limits.usedToday / limits.perDay) : 1;
+  // Two separate facts (see FailClosedLiveBrake). The counts could not be read: don't show a made-up "0 used",
+  // and don't claim runs are refused, because a run's own check may still work.
+  const usedToday = limits.countsUnreadable
+    ? "Today's count can't be read right now, so it is not known"
+    : `${limits.usedToday} of ${limits.perDay} live runs used today`;
+  // The last check on the server instance that answered this page failed. Other instances may differ, so the
+  // wording stays with "this server" and its last check.
+  const refusing = limits.lastCheckFailedAt !== undefined;
+  const refusingNote = refusing
+    ? `This server's last check of the live-run counter failed (${utcMinute(limits.lastCheckFailedAt!)}), so that run was refused and shown as a simulation. Runs are refused here until a check works. `
+    : "";
 
   const destructive = (action: AdminAction, label: string, sure: string) =>
     confirm === action ? (
@@ -58,7 +73,12 @@ export default function ControlPanel({
     ? { text: "Off: no API key, or FOUNDRY_LIVE=off", tone: "off" }
     : server.livePaused
       ? { text: "Paused from this dashboard", tone: "warn" }
-      : { text: "On", tone: "on" };
+      : refusing
+        ? {
+            text: "Last live-run check on this server failed; the next run checks again",
+            tone: "warn",
+          }
+        : { text: "On", tone: "on" };
 
   return (
     <section className="card controls" aria-labelledby="controls-title">
@@ -67,16 +87,19 @@ export default function ControlPanel({
         <span className="dot" aria-hidden="true" /> {status.text}
       </p>
 
-      <div
-        className="meter"
-        role="img"
-        aria-label={`${limits.usedToday} of ${limits.perDay} live runs used today`}
-      >
-        <div className="meter-fill" style={{ width: `${dayShare * 100}%` }} />
+      <div className="meter" role="img" aria-label={usedToday}>
+        {!limits.countsUnreadable && (
+          <div className="meter-fill" style={{ width: `${dayShare * 100}%` }} />
+        )}
       </div>
       <p className="meter-note">
-        {limits.usedToday} of {limits.perDay} live runs used today. {limits.perHour} per browser and{" "}
-        {limits.perNetworkHour} per network per hour.
+        {refusingNote}
+        {usedToday}
+        {limits.countsUnreadable
+          ? `.${refusing ? "" : " Live runs may still work."} The limits are `
+          : ". "}
+        {limits.perHour} per browser and {limits.perNetworkHour} per network per hour
+        {limits.countsUnreadable ? `, ${limits.perDay} a day for the site.` : "."}
       </p>
 
       <div className="actions">

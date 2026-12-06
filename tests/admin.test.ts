@@ -3,6 +3,7 @@ import { POST as actions } from "@/app/api/admin/actions/route";
 import { POST as login } from "@/app/api/admin/login/route";
 import { GET as stats } from "@/app/api/admin/stats/route";
 import { cookieFromHeader, sessionValid, sessionValue, tokenMatches } from "@/lib/server/adminAuth";
+import { FailClosedLiveBrake, RedisLiveBrake } from "@/lib/server/liveBrake";
 import { serverState } from "@/lib/server/state";
 
 const TOKEN = "correct horse battery staple";
@@ -142,8 +143,54 @@ describe("POST /api/admin/actions", () => {
       agentMs: {},
       visitor: "v",
     });
-    expect((await (await act("reset-limits")).json()).server.limits.usedToday).toBe(0);
+    const reset = await (await act("reset-limits")).json();
+    expect(reset.server.limits.usedToday).toBe(0);
+    expect(reset.actionFailed).toBeUndefined();
     expect((await (await act("clear-log")).json()).runs).toEqual([]);
+  });
+
+  it("still builds the overview, and answers a limits reset, while the live brake's database is down", async () => {
+    const limits = { perHour: 2, perNetworkHour: 6, perDay: 12 };
+    const warn = vi.fn();
+    serverState().liveLimiter = new FailClosedLiveBrake(
+      new RedisLiveBrake(limits, {
+        url: "https://redis.test",
+        token: "t",
+        fetchFn: (async () => {
+          throw new Error("database unreachable");
+        }) as unknown as typeof fetch,
+      }),
+      limits,
+      warn,
+    );
+    const overview = await stats(new Request("http://t/api/admin/stats", { headers: asAdmin() }));
+    expect(overview.status).toBe(200);
+    expect((await overview.json()).server.limits).toMatchObject({
+      perHour: 2,
+      perNetworkHour: 6,
+      perDay: 12,
+      usedToday: 0,
+      visitorsTracked: 0,
+      countsUnreadable: true,
+    });
+    const reset = await act("reset-limits");
+    expect(reset.status).toBe(200);
+    const body = await reset.json();
+    expect(body.server.limits.countsUnreadable).toBe(true);
+    // The admin is told nothing was reset, instead of a silent success.
+    expect(body.actionFailed).toMatch(/^The visitor limits may not have been reset/);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/live brake: reset failed/));
+    // No check has failed on this instance yet, so the overview does not claim runs are being refused.
+    expect(body.server.limits.lastCheckFailedAt).toBeUndefined();
+    const before = Date.now();
+    await serverState().liveLimiter.check("203.0.113.7", "b1");
+    const after = await (
+      await stats(new Request("http://t/api/admin/stats", { headers: asAdmin() }))
+    ).json();
+    expect(after.server.limits.lastCheckFailedAt).toBeGreaterThanOrEqual(before);
+    // The other actions never report a failed reset.
+    expect((await (await act("pause-live")).json()).actionFailed).toBeUndefined();
+    await act("resume-live");
   });
 });
 

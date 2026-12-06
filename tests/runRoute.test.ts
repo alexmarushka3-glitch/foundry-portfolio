@@ -15,6 +15,8 @@ vi.mock("@/lib/liveRecordings.json", async () => {
 });
 
 import { GET, POST } from "@/app/api/run/route";
+import { FailClosedLiveBrake, RedisLiveBrake } from "@/lib/server/liveBrake";
+import { counterUnreachable } from "@/lib/server/rateLimit";
 import { HmacShareSigner } from "@/lib/server/shareSigner";
 import { MemoryShareStore, RedisShareStore } from "@/lib/server/shareStore";
 import { resetServerState, serverState } from "@/lib/server/state";
@@ -132,6 +134,24 @@ describe("POST /api/run limits", () => {
     // a different visitor still gets a live run
     await (await post(idea("A habit tracker three"), { "x-forwarded-for": "198.51.100.8" })).text();
     expect(optionsOf().allowLive).toBe(true);
+  });
+
+  it("turns a typed idea into a simulation, with the reason, while the live brake's database is down", async () => {
+    pipeline.live = true;
+    const limits = { perHour: 2, perDay: 12 };
+    const warn = vi.fn();
+    serverState().liveLimiter = new FailClosedLiveBrake(
+      new RedisLiveBrake(limits, {
+        url: "https://redis.test",
+        token: "t",
+        fetchFn: (async () => new Response("no", { status: 500 })) as unknown as typeof fetch,
+      }),
+      limits,
+      warn,
+    );
+    await (await post(idea("A habit tracker one"), { "x-forwarded-for": "198.51.100.7" })).text();
+    expect(optionsOf()).toMatchObject({ allowLive: false, reason: counterUnreachable });
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 
   it("gives each browser on a shared network its own runs, up to the network's hourly cap", async () => {
