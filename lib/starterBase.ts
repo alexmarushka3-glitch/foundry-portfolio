@@ -1,8 +1,12 @@
 // The design base for the apps the agents build: one stylesheet with colour, type and spacing tokens, a set of
-// ready-made components, and five themes. It is written by hand, by Alex and Claude, not by the agents, and no
-// code in it comes from a component library. Fonts are the visitor's own system fonts: the preview's security
-// policy blocks every web font. Checked by tests/starterBase.test.ts (every theme has every colour, light and
-// dark, with readable contrast). Browser and server safe.
+// ready-made components, and four themes. It is written by hand, by Alex and Claude, not by the agents, and no
+// code in it comes from a component library: the themes "night", "sweet" and "receipt" and several components
+// (segmented control, switch, ring gauge, week dots, status pills, flip card, number stepper, tabs) follow
+// references Alex chose on 21st.dev and godly.website, by name and idea only. Fonts are the visitor's own system
+// fonts: the preview's security policy blocks every web font. Checked by tests/starterBase.test.ts (every theme
+// has every colour, light and dark, with readable contrast). Browser and server safe.
+// Size: about 19 KB. The kit's 16,000-byte limit is for files the agents write (lib/pipeline/workspace.ts), and
+// this file is not one of them; the whole bundled app must stay under the share limit (lib/share.ts, 128 KB).
 
 /** The themes an app can pick with <html data-theme="...">. "foundry" is what a page gets with no attribute. */
 export const KIT_THEMES = [
@@ -10,18 +14,20 @@ export const KIT_THEMES = [
     name: "foundry",
     suits: "anything: the Foundry site's own look, cool grey with an amber button and teal accents",
   },
-  { name: "calm", suits: "habits, wellness, journals: warm paper, sage green, soft round shapes" },
   {
-    name: "ledger",
-    suits: "money, calculators, converters: black on white, hairlines, numbers set in mono",
+    name: "night",
+    suits:
+      "fitness, steps, sleep, timers, counters: a watch face, black with one bright colour and round heavy numbers",
   },
   {
-    name: "paper",
-    suits: "notes, study, reading, lists: a printed page with serif type and a red-brown accent",
+    name: "sweet",
+    suits:
+      "habits, moods, journals, games, anything playful: candy pink, round shapes, chunky buttons that squish",
   },
   {
-    name: "bold",
-    suits: "timers, games, counters, scoreboards: thick outlines, hard shadows, loud colour",
+    name: "receipt",
+    suits:
+      "money, bills, tips, budgets, lists, notes: a till receipt, typewriter type, dashed rules, torn paper edge",
   },
 ] as const;
 
@@ -45,7 +51,7 @@ export const COLOR_TOKENS = [
 ] as const;
 
 export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; put the app's own rules in style.css.
-   Pick a theme on the html tag: data-theme="calm", "ledger", "paper" or "bold" (none = foundry, the site's own look).
+   Pick a theme on the html tag: data-theme="night", "sweet" or "receipt" (none = foundry, the site's own look).
    Use the tokens (var(--accent), var(--s3), ...) instead of raw colours and sizes, so light, dark and
    every theme keep working. */
 :root {
@@ -67,20 +73,24 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-display: var(--font);
   --font-num: var(--font);
+  --font-label: var(--font);
   --display-weight: 700;
   --display-tracking: -0.02em;
+  --caps: none;
   --radius: 10px;
   --radius-lg: 16px;
-  --font-label: var(--font);
   --radius-btn: var(--radius);
   --border: 1px;
+  --rule: 1px solid var(--line);
   --shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 8px 24px -12px rgb(0 0 0 / 0.18);
+  --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.2);
   --btn-edge: var(--btn-bg);
   --btn-shadow: none;
   --title-rule: 0 solid transparent;
   --title-pad: 0px;
   --pad: 16px;
   --press: scale(0.97);
+  --value: 0;
   --s1: 4px;
   --s2: 8px;
   --s3: 12px;
@@ -90,110 +100,90 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   color-scheme: light dark;
 }
-[data-theme="calm"] {
-  --page: #f6f1e7;
-  --surface: #fffdf8;
-  --sunken: #efe8da;
-  --text: #2a2b26;
-  --muted: #5c5d4d;
-  --line: #e4dccb;
-  --edge: #878270;
-  --accent: #3b755a;
-  --btn-bg: #3b755a;
-  --on-accent: #ffffff;
-  --accent-ink: #2f6349;
-  --accent-soft: #dcebdf;
-  --good: #2f6349;
-  --bad: #a03a2a;
-  --focus: #a2571a;
-  --font: ui-rounded, "Hiragino Maru Gothic ProN", Quicksand, "Arial Rounded MT Bold", Calibri, system-ui, sans-serif;
-  --display-weight: 700;
-  --display-tracking: -0.01em;
-  --radius: 14px;
-  --radius-lg: 24px;
-  --radius-btn: 999px;
-  --pad: 20px;
-  --shadow: 0 2px 4px rgb(60 50 20 / 0.05), 0 14px 32px -16px rgb(60 50 20 / 0.22);
-}
-[data-theme="ledger"] {
-  --page: #fafafa;
-  --surface: #ffffff;
-  --sunken: #f1f1f2;
-  --text: #0b0b0c;
-  --muted: #56585e;
-  --line: #e2e2e4;
-  --edge: #808289;
-  --accent: #0b0b0c;
-  --btn-bg: #0b0b0c;
-  --on-accent: #ffffff;
-  --accent-ink: #0a6b3d;
-  --accent-soft: #e3f3ea;
-  --good: #0a6b3d;
-  --bad: #b42318;
-  --focus: #1463ff;
-  --font-num: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
-  --display-weight: 650;
-  --display-tracking: -0.03em;
-  --font-label: var(--font-num);
-  --radius: 6px;
-  --radius-lg: 8px;
-  --shadow: none;
-  --title-rule: 1px solid var(--text);
-  --title-pad: 12px;
-  --press: scale(0.98);
-}
-[data-theme="paper"] {
-  --page: #f3ede2;
-  --surface: #fbf7ef;
-  --sunken: #e9e1d2;
-  --text: #26211b;
-  --muted: #5f5548;
-  --line: #ddd2bf;
-  --edge: #857968;
-  --accent: #8c2f23;
-  --btn-bg: #8c2f23;
-  --on-accent: #fff8ee;
-  --accent-ink: #8c2f23;
-  --accent-soft: #f0ddd4;
-  --good: #36612e;
-  --bad: #a3271b;
-  --focus: #1f5fae;
-  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "URW Palladio L", Georgia, serif;
-  --display-weight: 600;
-  --display-tracking: -0.01em;
-  --font-num: var(--font-display);
-  --radius: 3px;
-  --radius-lg: 4px;
-  --title-rule: 3px double var(--edge);
-  --title-pad: 12px;
-  --shadow: 0 1px 0 rgb(60 40 10 / 0.08);
-}
-[data-theme="bold"] {
-  --page: #fff3c4;
-  --surface: #ffffff;
-  --sunken: #ffe27a;
-  --text: #111111;
-  --muted: #4a4636;
-  --line: #111111;
-  --edge: #111111;
-  --accent: #5b2bff;
-  --btn-bg: #5b2bff;
-  --on-accent: #ffffff;
-  --accent-ink: #4a1fe0;
-  --accent-soft: #e7dfff;
-  --good: #0b6b3a;
-  --bad: #c01f1f;
-  --focus: #c93600;
-  --font-display: Bahnschrift, "DIN Alternate", "Franklin Gothic Medium", "Arial Narrow", system-ui, sans-serif;
+/* night: a watch face. Black, one bright colour, round heavy numbers. Dark whatever the device says. */
+[data-theme="night"] {
+  --page: #000000;
+  --surface: #1c1c1e;
+  --sunken: #2c2c2e;
+  --text: #ffffff;
+  --muted: #a1a1a6;
+  --line: #2c2c2e;
+  --edge: #77777d;
+  --accent: #a8f000;
+  --btn-bg: #a8f000;
+  --on-accent: #0a1400;
+  --accent-ink: #b9f73e;
+  --accent-soft: #1f2b00;
+  --good: #30d158;
+  --bad: #ff5a50;
+  --focus: #0a84ff;
+  --font: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", Quicksand, "Arial Rounded MT Bold", system-ui, sans-serif;
   --display-weight: 800;
   --display-tracking: -0.01em;
-  --radius: 12px;
-  --radius-lg: 16px;
+  --radius: 14px;
+  --radius-lg: 26px;
+  --radius-btn: 999px;
+  --shadow: none;
+  --pad: 20px;
+  color-scheme: dark;
+}
+/* sweet: candy colours and chunky buttons that squish when pressed */
+[data-theme="sweet"] {
+  --page: #fff1f5;
+  --surface: #ffffff;
+  --sunken: #ffe1ea;
+  --text: #4a1d35;
+  --muted: #8a4a68;
+  --line: #ffd0de;
+  --edge: #b8648a;
+  --accent: #d6336c;
+  --btn-bg: #d6336c;
+  --on-accent: #ffffff;
+  --accent-ink: #b3245a;
+  --accent-soft: #ffdbe7;
+  --good: #1f7a4d;
+  --bad: #c0262d;
+  --focus: #7c3aed;
+  --font: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", Quicksand, "Arial Rounded MT Bold", system-ui, sans-serif;
+  --display-weight: 800;
+  --display-tracking: -0.01em;
+  --radius: 16px;
+  --radius-lg: 26px;
+  --radius-btn: 999px;
   --border: 2px;
-  --shadow: 4px 4px 0 var(--line);
-  --btn-edge: var(--line);
-  --btn-shadow: 3px 3px 0 var(--line);
-  --press: translate(2px, 2px);
+  --shadow: 0 6px 0 var(--line);
+  --btn-edge: var(--accent-ink);
+  --btn-shadow: 0 4px 0 var(--accent-ink);
+  --pad: 20px;
+  --press: translateY(4px);
+}
+/* receipt: a till receipt. Typewriter type, dashed rules, capitals, a torn lower edge on every card. */
+[data-theme="receipt"] {
+  --page: #e7e3da;
+  --surface: #fffdf6;
+  --sunken: #efeadd;
+  --text: #1a1a1a;
+  --muted: #57534a;
+  --line: #c9c2b0;
+  --edge: #7d776a;
+  --accent: #1a1a1a;
+  --btn-bg: #1a1a1a;
+  --on-accent: #fffdf6;
+  --accent-ink: #1a1a1a;
+  --accent-soft: #efeadd;
+  --good: #1e6b3a;
+  --bad: #b3261e;
+  --focus: #2456d6;
+  --font: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Courier New", monospace;
+  --display-weight: 700;
+  --display-tracking: 0em;
+  --caps: uppercase;
+  --radius: 0px;
+  --radius-lg: 0px;
+  --rule: 1px dashed var(--edge);
+  --shadow: none;
+  --title-rule: 1px dashed var(--edge);
+  --title-pad: 12px;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -213,73 +203,56 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
     --bad: #e0806a;
     --focus: #5bbfb0;
   }
-  [data-theme="calm"] {
-    --page: #171a17;
-    --surface: #20241f;
-    --sunken: #111411;
-    --text: #edeee6;
-    --muted: #a9ad9c;
-    --line: #323830;
-    --edge: #7a8172;
-    --accent: #8fcfa9;
-    --btn-bg: #8fcfa9;
-    --on-accent: #10261a;
-    --accent-ink: #a5dcbb;
-    --accent-soft: #223528;
-    --good: #a5dcbb;
-    --bad: #f0a090;
-    --focus: #f2c078;
+  [data-theme="night"] {
+    --page: #000000;
+    --surface: #1c1c1e;
+    --sunken: #2c2c2e;
+    --text: #ffffff;
+    --muted: #a1a1a6;
+    --line: #2c2c2e;
+    --edge: #77777d;
+    --accent: #a8f000;
+    --btn-bg: #a8f000;
+    --on-accent: #0a1400;
+    --accent-ink: #b9f73e;
+    --accent-soft: #1f2b00;
+    --good: #30d158;
+    --bad: #ff5a50;
+    --focus: #0a84ff;
   }
-  [data-theme="ledger"] {
-    --page: #0a0a0b;
-    --surface: #131315;
-    --sunken: #050506;
-    --text: #f5f5f6;
-    --muted: #a1a3a9;
-    --line: #27272b;
-    --edge: #74767d;
-    --accent: #f5f5f6;
-    --btn-bg: #f5f5f6;
-    --on-accent: #0a0a0b;
-    --accent-ink: #5fd699;
-    --accent-soft: #12261c;
-    --good: #5fd699;
-    --bad: #ff8a80;
-    --focus: #7aa7ff;
+  [data-theme="sweet"] {
+    --page: #24121b;
+    --surface: #321a26;
+    --sunken: #1a0c13;
+    --text: #ffeaf2;
+    --muted: #d6a3ba;
+    --line: #4a2a3a;
+    --edge: #a87a90;
+    --accent: #ff7aa8;
+    --btn-bg: #ff7aa8;
+    --on-accent: #3d0f26;
+    --accent-ink: #ff9dbf;
+    --accent-soft: #4a1f33;
+    --good: #7fdcaa;
+    --bad: #ff9a9a;
+    --focus: #c4a5ff;
   }
-  [data-theme="paper"] {
-    --page: #1a1714;
-    --surface: #23201b;
-    --sunken: #131110;
-    --text: #efe8dc;
-    --muted: #b1a696;
-    --line: #37322a;
-    --edge: #81776a;
-    --accent: #e59a86;
-    --btn-bg: #e59a86;
-    --on-accent: #2b100b;
-    --accent-ink: #f0ae9c;
-    --accent-soft: #3a231e;
-    --good: #a3cf98;
-    --bad: #ff9a8c;
-    --focus: #8fbaf0;
-  }
-  [data-theme="bold"] {
-    --page: #121212;
-    --surface: #1c1c1c;
-    --sunken: #000000;
-    --text: #fffbe8;
-    --muted: #c2bda6;
-    --line: #fffbe8;
-    --edge: #fffbe8;
-    --accent: #ffd91a;
-    --btn-bg: #ffd91a;
-    --on-accent: #111111;
-    --accent-ink: #ffe04d;
-    --accent-soft: #3a3200;
-    --good: #6fe0a0;
-    --bad: #ff8a7a;
-    --focus: #9d85ff;
+  [data-theme="receipt"] {
+    --page: #121110;
+    --surface: #1f1d19;
+    --sunken: #151310;
+    --text: #f3efe4;
+    --muted: #b5ae9e;
+    --line: #3a372f;
+    --edge: #837d6f;
+    --accent: #f3efe4;
+    --btn-bg: #f3efe4;
+    --on-accent: #1a1a1a;
+    --accent-ink: #f3efe4;
+    --accent-soft: #2e2b25;
+    --good: #86d6a0;
+    --bad: #ff9388;
+    --focus: #8fb0ff;
   }
 }
 
@@ -311,6 +284,7 @@ h3 {
   font-weight: var(--display-weight);
   letter-spacing: var(--display-tracking);
   line-height: 1.15;
+  text-transform: var(--caps);
   text-wrap: balance;
 }
 h1 {
@@ -372,6 +346,13 @@ p {
   padding: var(--pad);
   margin: var(--s3) 0;
 }
+/* receipt: a card is a strip of paper with a torn lower edge */
+[data-theme="receipt"] .card {
+  border: 0;
+  padding-bottom: calc(var(--pad) + 10px);
+  -webkit-mask: conic-gradient(from -45deg at bottom, transparent, black 1deg 89deg, transparent 90deg) 50% / 16px 100%;
+  mask: conic-gradient(from -45deg at bottom, transparent, black 1deg 89deg, transparent 90deg) 50% / 16px 100%;
+}
 .card > :where(:first-child) {
   margin-top: 0;
 }
@@ -385,12 +366,14 @@ label {
   font-family: var(--font-label);
   font-weight: 600;
   font-size: 0.9rem;
+  text-transform: var(--caps);
   margin: var(--s3) 0 var(--s1);
 }
 /* a label beside a tick box or a field, on the same line */
 :where(.item, .row) > label {
   margin: 0;
   font: inherit;
+  text-transform: none;
 }
 input,
 select,
@@ -463,9 +446,10 @@ button {
   border: var(--border) solid var(--btn-edge);
   border-radius: var(--radius-btn);
   box-shadow: var(--btn-shadow);
-  background: var(--btn-bg);
+  background: var(--accent);
   color: var(--on-accent);
   font-weight: 600;
+  text-transform: var(--caps);
   cursor: pointer;
   transition:
     transform 120ms var(--ease),
@@ -535,7 +519,7 @@ button:disabled {
   font-variant-numeric: tabular-nums;
 }
 .chip:where([aria-pressed="true"]) {
-  background: var(--btn-bg);
+  background: var(--accent);
   border-color: var(--btn-edge);
   color: var(--on-accent);
   box-shadow: none;
@@ -579,7 +563,7 @@ button:disabled {
   align-items: center;
   gap: var(--s3);
   padding: var(--s3) 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--rule);
 }
 .item:last-child {
   border-bottom: 0;
@@ -588,7 +572,9 @@ button:disabled {
   color: var(--muted);
   text-decoration: line-through;
 }
-.badge {
+/* badges and status pills: add .good, .bad or .quiet for a mood, and .dot for a leading dot */
+.badge,
+.pill {
   display: inline-flex;
   align-items: center;
   padding: 2px var(--s2);
@@ -599,6 +585,26 @@ button:disabled {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+:where(.badge, .pill).good {
+  background: color-mix(in srgb, var(--good) 14%, var(--surface));
+  color: var(--good);
+}
+:where(.badge, .pill).bad {
+  background: color-mix(in srgb, var(--bad) 14%, var(--surface));
+  color: var(--bad);
+}
+:where(.badge, .pill).quiet {
+  background: var(--sunken);
+  color: var(--muted);
+}
+:where(.badge, .pill).dot::before {
+  content: "";
+  width: 0.5em;
+  height: 0.5em;
+  margin-right: 0.45em;
+  border-radius: 50%;
+  background: currentColor;
 }
 progress {
   -webkit-appearance: none;
@@ -648,6 +654,211 @@ progress::-moz-progress-bar {
 .message.bad {
   color: var(--bad);
 }
+/* segmented control: one choice out of a few. <div class="segmented" role="group" aria-label="..."> with
+   buttons; the picked one has aria-pressed="true" */
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-btn);
+  background: var(--sunken);
+}
+.segmented > button {
+  min-height: 36px;
+  padding: var(--s1) var(--s3);
+  border-color: transparent;
+  box-shadow: none;
+  background: transparent;
+  color: var(--muted);
+}
+.segmented > button:where([aria-pressed="true"]) {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+
+/* switch: <input type="checkbox" class="switch" role="switch" id="..."> with a label for it */
+input.switch {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  width: 46px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--edge);
+  cursor: pointer;
+  transition: background-color 150ms var(--ease);
+}
+input.switch::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface);
+  transition: transform 150ms var(--ease);
+}
+input.switch:checked {
+  background: var(--accent);
+}
+input.switch:checked::before {
+  transform: translateX(18px);
+}
+
+/* ring gauge: <div class="ring" role="img" aria-label="60% done" style="--value: 60"> with a number
+   (strong) and a small label (span) inside; --value goes from 0 to 100 */
+.ring {
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  width: 148px;
+  max-width: 100%;
+  aspect-ratio: 1;
+  text-align: center;
+}
+.ring::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) calc(var(--value) * 1%), var(--sunken) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 14px), black calc(100% - 13px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 14px), black calc(100% - 13px));
+}
+.ring > :where(strong, b, output) {
+  font-family: var(--font-num);
+  font-size: 1.9rem;
+  font-weight: var(--display-weight);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.ring > :where(span, small) {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+/* week dots: <ol class="week"> with seven <li>; .done fills a day's dot, .today rings it */
+.week {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s1);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.week > li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s1);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.week > li::before {
+  content: "";
+  width: 28px;
+  height: 28px;
+  border: var(--border) solid var(--line);
+  border-radius: 50%;
+  background: var(--sunken);
+}
+.week > li.done::before {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.week > li.today {
+  color: var(--text);
+}
+.week > li.today::before {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+
+/* flip card: <div class="flip"><div class="flip-faces"> front, then back </div></div>; .flipped on .flip turns it */
+.flip {
+  perspective: 900px;
+}
+.flip-faces {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 450ms var(--ease);
+}
+.flip-faces > * {
+  grid-area: 1 / 1;
+  margin: 0;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.flip-faces > :last-child {
+  transform: rotateY(180deg);
+}
+.flip.flipped > .flip-faces {
+  transform: rotateY(180deg);
+}
+
+/* number stepper: <div class="stepper"> minus button, a text box, plus button </div> */
+.stepper {
+  display: inline-flex;
+  align-items: stretch;
+  overflow: hidden;
+  border: var(--border) solid var(--edge);
+  border-radius: var(--radius-btn);
+  background: var(--surface);
+}
+.stepper > button {
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 1.25rem;
+}
+.stepper > input {
+  width: 5ch;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: center;
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+}
+
+/* tabs: <div class="tabs" role="tablist"> with buttons (role="tab"); the open one has aria-selected="true" */
+.tabs {
+  display: flex;
+  gap: var(--s4);
+  overflow-x: auto;
+  margin: 0 0 var(--s4);
+  border-bottom: var(--rule);
+}
+.tabs > button {
+  flex: none;
+  padding: var(--s2) 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--muted);
+}
+.tabs > button:where([aria-selected="true"]) {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+/* inside a clipped box the focus ring is drawn inwards, or it would be cut off */
+:where(.stepper, .tabs) > :focus-visible {
+  outline-offset: -3px;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

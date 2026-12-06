@@ -1,18 +1,12 @@
-.stepper input {
-  text-align: center;
-  font-family: var(--font-num);
-  font-variant-numeric: tabular-nums;
-}
-.stepper button {
-  width: 44px;
-  padding: 0;
-  font-size: 1.25rem;
+.options {
+  align-items: flex-end;
+  gap: var(--s4);
 }
 .totals {
   margin-top: var(--s4);
   padding-top: var(--s4);
-  border-top: 1px solid var(--line);
+  border-top: var(--rule);
 }
-.totals .stat > :last-child {
+.totals .stat > strong {
   font-size: 1.35rem;
 }

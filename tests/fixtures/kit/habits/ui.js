@@ -8,6 +8,19 @@ const habits = [
 ];
 const list = document.getElementById("habits");
 
+/** The status pill for a streak: a week or more is going well, nothing yet is new. */
+function pill(streak) {
+  const el = document.createElement("span");
+  if (streak === 0) {
+    el.className = "pill quiet";
+    el.textContent = "New";
+  } else {
+    el.className = streak >= 7 ? "pill good dot" : "pill";
+    el.textContent = streak + (streak === 1 ? " day" : " days");
+  }
+  return el;
+}
+
 function show() {
   list.textContent = "";
   habits.forEach((habit, i) => {
@@ -25,13 +38,6 @@ function show() {
     label.htmlFor = box.id;
     label.className = "grow";
     label.textContent = habit.name;
-    item.append(box, label);
-    if (habit.streak > 0) {
-      const badge = document.createElement("span");
-      badge.className = "badge";
-      badge.textContent = habit.streak + (habit.streak === 1 ? " day" : " days");
-      item.append(badge);
-    }
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "quiet small";
@@ -41,14 +47,17 @@ function show() {
       habits.splice(i, 1);
       show();
     });
-    item.append(remove);
+    item.append(box, label, pill(habit.streak), remove);
     list.append(item);
   });
   const done = habits.filter((h) => h.done).length;
+  const ring = document.getElementById("ring");
   document.getElementById("count").textContent = done + " of " + habits.length;
-  const bar = document.getElementById("today");
-  bar.max = Math.max(1, habits.length);
-  bar.value = done;
+  ring.style.setProperty(
+    "--value",
+    String(habits.length ? Math.round((done / habits.length) * 100) : 0),
+  );
+  ring.setAttribute("aria-label", `${done} of ${habits.length} habits done today`);
 }
 
 document.getElementById("add").addEventListener("click", () => {

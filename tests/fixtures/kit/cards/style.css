@@ -1,12 +1,15 @@
 progress {
-  margin-top: var(--s2);
+  margin: var(--s2) 0 var(--s4);
+}
+.flip {
+  margin-bottom: var(--s4);
 }
 .face {
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: var(--s3);
-  min-height: 190px;
+  min-height: 200px;
   padding: var(--s5);
   text-align: center;
 }
@@ -26,6 +29,7 @@ progress {
   line-height: 1.25;
   text-wrap: balance;
 }
+.more,
 .actions {
   margin-top: var(--s4);
 }

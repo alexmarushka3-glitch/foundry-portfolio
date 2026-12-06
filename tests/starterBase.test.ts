@@ -47,13 +47,15 @@ function contrast(a: string, b: string): number {
 }
 
 describe("the starter kit's design base", () => {
-  it("fits the kit's per-file limit with room to spare, and loads nothing from outside", () => {
-    expect(new TextEncoder().encode(BASE_CSS).length).toBeLessThan(14_000); // the cap is 16,000 bytes
+  it("stays small next to the 128 KB a shared app may weigh, and loads nothing from outside", () => {
+    // The 16,000-byte limit in lib/pipeline/workspace.ts is for files the agents write; this is not one of them.
+    // 24,000 leaves the app itself more than 100 KB.
+    expect(new TextEncoder().encode(BASE_CSS).length).toBeLessThan(24_000);
     expect(BASE_CSS).not.toMatch(/@import|@font-face|url\(|https?:|<\/style/i);
   });
 
-  it("has five themes, each with a name the agents can pick and a line saying what it suits", () => {
-    expect(KIT_THEMES.map((t) => t.name)).toEqual(["foundry", "calm", "ledger", "paper", "bold"]);
+  it("has four themes, each with a name the agents can pick and a line saying what it suits", () => {
+    expect(KIT_THEMES.map((t) => t.name)).toEqual(["foundry", "night", "sweet", "receipt"]);
     for (const theme of KIT_THEMES) {
       expect(theme.suits.length, theme.name).toBeGreaterThan(10);
       if (theme.name !== "foundry") {
@@ -62,7 +64,7 @@ describe("the starter kit's design base", () => {
     }
     // no theme block without an entry in the list
     const named = [...code.matchAll(/\[data-theme="([\w-]+)"\]/g)].map(([, name]) => name);
-    expect([...new Set(named)].sort()).toEqual(["bold", "calm", "ledger", "paper"]);
+    expect([...new Set(named)].sort()).toEqual(["night", "receipt", "sweet"]);
   });
 
   it("gives every theme every colour, as a hex value, in light and in dark", () => {
@@ -153,6 +155,22 @@ describe("the starter kit's design base", () => {
       "progress",
       '[aria-invalid="true"]',
       ".sr-only",
+      // the components Alex asked for on Dec 6, 2026
+      ".segmented",
+      '.segmented > button:where([aria-pressed="true"])',
+      "input.switch",
+      "input.switch:checked",
+      ".ring",
+      ".week",
+      ".week > li.done::before",
+      ".pill",
+      ":where(.badge, .pill).good",
+      ":where(.badge, .pill).bad",
+      ".flip",
+      ".flip.flipped > .flip-faces",
+      ".stepper",
+      ".tabs",
+      '.tabs > button:where([aria-selected="true"])',
     ]) {
       const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       expect(code, selector).toMatch(new RegExp(`(^|[\\s,}])${escaped}[\\s,:{]`, "m"));
@@ -207,7 +225,7 @@ describe("the starter kit's design base", () => {
     expect(hover, "a chip hover rule").toBeTruthy();
     expect(hover![1]).toContain('[aria-pressed="true"]');
     expect(hover![1]).toContain(":disabled");
-    // brightness does nothing to a black or a white button (the ledger theme has both)
+    // brightness does nothing to a black or a white button (the receipt theme has both)
     const main = code.match(/\n {2}button:where\(:not\(:disabled\)\):hover \{([^}]*)\}/);
     expect(main, "a button hover rule").toBeTruthy();
     expect(main![1]).toMatch(/opacity:\s*0\.\d+/);
@@ -238,12 +256,12 @@ describe("the starter kit's design base", () => {
   it("is written into the single file ahead of the app's own stylesheet", () => {
     const html = bundleApp({
       "index.html":
-        '<!doctype html>\n<html lang="en" data-theme="calm"><head><link rel="stylesheet" href="base.css" /><link rel="stylesheet" href="style.css" /></head><body><h1>x</h1></body></html>',
+        '<!doctype html>\n<html lang="en" data-theme="sweet"><head><link rel="stylesheet" href="base.css" /><link rel="stylesheet" href="style.css" /></head><body><h1>x</h1></body></html>',
       "base.css": BASE_CSS,
       "style.css": ".mine { color: var(--accent-ink); }",
     });
     expect(html).not.toMatch(/<link/);
-    const base = html.indexOf('[data-theme="calm"] {');
+    const base = html.indexOf('[data-theme="sweet"] {');
     const own = html.indexOf(".mine {");
     expect(base).toBeGreaterThan(0);
     expect(own).toBeGreaterThan(base);

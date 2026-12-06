@@ -13,15 +13,25 @@
       <p class="hint">Check off each habit today to keep its streak going.</p>
 
       <div class="card">
-        <div class="row">
-          <div class="stat accent grow">
-            <span>Done today</span>
+        <div class="row summary">
+          <div class="ring" id="ring" role="img" aria-label="3 of 5 habits done today">
             <strong id="count">3 of 5</strong>
+            <span>done today</span>
           </div>
-          <span class="badge">Best streak: 12 days</span>
+          <div class="grow">
+            <span class="pill good dot">Best streak: 12 days</span>
+            <h2>This week</h2>
+            <ol class="week" aria-label="This week">
+              <li class="done">M<span class="sr-only">, all done</span></li>
+              <li class="done">T<span class="sr-only">, all done</span></li>
+              <li>W</li>
+              <li class="done">T<span class="sr-only">, all done</span></li>
+              <li class="today">F<span class="sr-only">, today</span></li>
+              <li>S</li>
+              <li>S</li>
+            </ol>
+          </div>
         </div>
-        <label for="today" class="sr-only">Today's progress</label>
-        <progress id="today" max="5" value="3"></progress>
       </div>
 
       <div class="card">
@@ -32,10 +42,14 @@
       <div class="card">
         <label for="new-habit">New habit</label>
         <div class="row">
-          <input id="new-habit" class="grow" placeholder="Read 10 pages" />
+          <input id="new-habit" placeholder="Read 10 pages" />
           <button type="button" id="add">Add habit</button>
         </div>
         <p class="message" id="message" role="status"></p>
+        <div class="row remind">
+          <label for="remind" class="grow">Remind me every evening</label>
+          <input type="checkbox" class="switch" role="switch" id="remind" checked />
+        </div>
       </div>
 
       <h2>Last week</h2>

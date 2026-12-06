@@ -75,11 +75,11 @@ describe("themedApp", () => {
   const files = filesOf("tip");
 
   it("makes one self-contained file with the design base ahead of the app's own styles", () => {
-    const html = themedApp(files, "calm");
-    expect(html).toMatch(/<html data-theme="calm" lang="en">/);
+    const html = themedApp(files, "sweet");
+    expect(html).toMatch(/<html data-theme="sweet" lang="en">/);
     expect(html).not.toMatch(/<link|<script[^>]*\bsrc=/);
-    expect(html.indexOf('[data-theme="calm"] {')).toBeGreaterThan(0);
-    expect(html.indexOf(".stepper input")).toBeGreaterThan(html.indexOf('[data-theme="calm"] {'));
+    expect(html.indexOf('[data-theme="sweet"] {')).toBeGreaterThan(0);
+    expect(html.indexOf(".totals {")).toBeGreaterThan(html.indexOf('[data-theme="sweet"] {'));
     // the kit's own app.js comes along, as in a real run
     expect(html).toContain("function saveData");
   });
@@ -113,29 +113,29 @@ describe("themedApp", () => {
     const page = (link: string) => ({
       "index.html": `<!doctype html>\n<html lang="en"><head>${link}</head><body></body></html>`,
     });
-    expect(() => themedApp(page('<link rel="icon" href="base.css" />'), "calm")).toThrow(
+    expect(() => themedApp(page('<link rel="icon" href="base.css" />'), "sweet")).toThrow(
       /does not link base\.css/,
     );
     expect(() =>
-      themedApp(page('<!-- <link rel="stylesheet" href="base.css" /> -->'), "calm"),
+      themedApp(page('<!-- <link rel="stylesheet" href="base.css" /> -->'), "sweet"),
     ).toThrow(/does not link base\.css/);
-    expect(themedApp(page('<link href="base.css" rel="stylesheet">'), "calm")).toContain(
-      '[data-theme="calm"] {',
+    expect(themedApp(page('<link href="base.css" rel="stylesheet">'), "sweet")).toContain(
+      '[data-theme="sweet"] {',
     );
   });
 
   it("refuses a fixture it cannot theme", () => {
-    expect(() => themedApp({ "style.css": "" }, "calm")).toThrow(/no index\.html/);
-    expect(() => themedApp({ "index.html": "<p>hi</p>" }, "calm")).toThrow(/no <html> tag/);
+    expect(() => themedApp({ "style.css": "" }, "sweet")).toThrow(/no index\.html/);
+    expect(() => themedApp({ "index.html": "<p>hi</p>" }, "sweet")).toThrow(/no <html> tag/);
     expect(() =>
-      themedApp({ "index.html": '<html data-theme="bold"><body></body></html>' }, "calm"),
+      themedApp({ "index.html": '<html data-theme="night"><body></body></html>' }, "sweet"),
     ).toThrow(/data-theme/);
   });
 });
 
 describe("sheetHtml", () => {
   it("puts each app in a sealed phone-size frame, with its name, and escapes what it is given", () => {
-    const sheet = sheetHtml('calm & "light"', [
+    const sheet = sheetHtml('sweet & "light"', [
       { name: "Tip <calculator>", html: '<p class="a">1 & 2</p>' },
       { name: "Habits", html: "<p>two</p>" },
     ]);
@@ -143,7 +143,7 @@ describe("sheetHtml", () => {
     expect(sheet.match(/sandbox="allow-scripts"/g)).toHaveLength(2);
     expect(sheet).toContain('srcdoc="<p class=&quot;a&quot;>1 &amp; 2</p>"');
     expect(sheet).toContain("<figcaption>Tip &lt;calculator></figcaption>");
-    expect(sheet).toContain('<title>calm &amp; "light"</title>');
+    expect(sheet).toContain('<title>sweet &amp; "light"</title>');
     expect(sheet).toMatch(/iframe \{[^}]*width: 390px/);
     // a picture shared on its own must still say what it shows
     expect(sheet).toContain("Hand-written design samples, not agent output");

@@ -24,11 +24,22 @@
           <button type="button" class="chip" aria-pressed="false" data-tip="25">25%</button>
         </div>
 
-        <label for="people">People</label>
-        <div class="row stepper">
-          <button type="button" class="quiet" id="fewer" aria-label="One person fewer">−</button>
-          <input id="people" inputmode="numeric" value="3" />
-          <button type="button" class="quiet" id="more" aria-label="One person more">+</button>
+        <div class="row options">
+          <div>
+            <label for="people">People</label>
+            <div class="stepper">
+              <button type="button" id="fewer" aria-label="One person fewer">−</button>
+              <input id="people" inputmode="numeric" value="3" />
+              <button type="button" id="more" aria-label="One person more">+</button>
+            </div>
+          </div>
+          <div>
+            <label id="round-label">Each share</label>
+            <div class="segmented" role="group" aria-labelledby="round-label">
+              <button type="button" id="exact" aria-pressed="true">Exact</button>
+              <button type="button" id="round" aria-pressed="false">Round up</button>
+            </div>
+          </div>
         </div>
       </div>
 

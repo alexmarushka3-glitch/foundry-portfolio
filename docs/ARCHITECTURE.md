@@ -48,7 +48,7 @@ lib/                     Everything that isn't React or HTTP.
   server/                Server state: rate limits, run log, admin auth, env parsing. Server only.
   admin/                 Dashboard maths (aggregate.ts), the stats payload (overview.ts), action names.
   starter.ts             The starter kit every run begins from, and which files each engineer may write.
-  starterBase.ts         A design base for the built apps (tokens, components, five themes), written by hand. Not part of the kit yet: for now only the design fixtures use it.
+  starterBase.ts         A design base for the built apps (tokens, components, four themes: foundry, night, sweet, receipt), written by hand. Not part of the kit yet: for now only the design fixtures use it.
   kitSheet.ts            Puts a design fixture together with the design base and a theme (npm run shots:kit).
   bundle.ts              Inlines the app's files into one self-contained .html file (preview, save, browser test).
   spec.ts                validateIdea: checks the visitor's idea (length, words, no login or payment apps).
