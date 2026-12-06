@@ -184,19 +184,26 @@ describe("FailClosedLiveBrake", () => {
   /** A Redis brake whose database can be switched off and on. */
   function flaky() {
     const fake = fakeUpstash();
-    const state = { up: true };
+    // `counting` is the count and its refund (/multi-exec); `reading` is the snapshot and reset (/pipeline).
+    // `loseReply` applies the command in the database, then drops the answer on its way back.
+    const state = { up: true, counting: true, reading: true, loseReply: false };
     const fetchFn = (async (...args: Parameters<typeof fetch>) => {
       if (!state.up) throw new Error("database unreachable");
-      return fake.config.fetchFn(...args);
+      const count = String(args[0]).endsWith("/multi-exec");
+      if (count ? !state.counting : !state.reading) throw new Error("database unreachable");
+      const reply = await fake.config.fetchFn(...args);
+      if (state.loseReply) throw new Error("reply lost");
+      return reply;
     }) as typeof fetch;
     const warn = vi.fn();
+    const clock = { now: T };
     const brake = new FailClosedLiveBrake(
-      new RedisLiveBrake(limits, { ...fake.config, fetchFn }, () => T),
+      new RedisLiveBrake(limits, { ...fake.config, fetchFn }, () => clock.now),
       limits,
       warn,
-      () => T,
+      () => clock.now,
     );
-    return { brake, warn, state, data: fake.data };
+    return { brake, warn, state, clock, data: fake.data };
   }
 
   it("refuses every run with the counter reason, and warns each time, while the database is down", async () => {
@@ -225,11 +232,11 @@ describe("FailClosedLiveBrake", () => {
     expect(await brake.check("w", "b2")).toBeNull();
     expect(await brake.check("v", "b1")).toMatch(/1 live runs this hour/);
     expect(await brake.snapshot()).toMatchObject({ usedToday: 2, visitorsTracked: 2 });
-    expect((await brake.snapshot()).unreachable).toBeUndefined();
+    expect((await brake.snapshot()).countsUnreadable).toBeUndefined();
     expect(warn).toHaveBeenCalledTimes(2);
   });
 
-  it("still gives a snapshot when the database is down: the limits, no counts, marked unreachable", async () => {
+  it("still gives a snapshot when the database is down: the limits, no counts, marked unreadable", async () => {
     const { brake, warn, state } = flaky();
     await brake.check("v", "b1");
     state.up = false;
@@ -240,21 +247,104 @@ describe("FailClosedLiveBrake", () => {
       usedToday: 0,
       dayResetsAt: Date.UTC(2026, 9, 28),
       visitorsTracked: 0,
-      unreachable: true,
+      countsUnreadable: true,
     });
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/live brake: read failed/));
   });
 
-  it("does not throw on reset when the database is down, warns, and leaves the counts alone", async () => {
+  it("does not throw on reset when the database is down, warns, says nothing was reset, and leaves the counts alone", async () => {
     const { brake, warn, state, data } = flaky();
     await brake.check("v", "b1");
     state.up = false;
-    await expect(brake.reset()).resolves.toBeUndefined();
+    await expect(brake.reset()).resolves.toBe(false);
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/live brake: reset failed/));
     state.up = true;
     expect((await brake.snapshot()).usedToday).toBe(1);
-    await brake.reset();
+    await expect(brake.reset()).resolves.toBe(true);
     expect(data.size).toBe(0);
+  });
+
+  it("says this instance is refusing runs, with the real counts, when counting fails but reading works", async () => {
+    const { brake, state, clock } = flaky();
+    expect(await brake.check("v", "b1")).toBeNull();
+    expect((await brake.snapshot()).lastCheckFailedAt).toBeUndefined();
+    state.counting = false;
+    clock.now = T + 60_000;
+    expect(await brake.check("w", "b2")).toBe(counterUnreachable);
+    const snap = await brake.snapshot();
+    expect(snap).toMatchObject({ usedToday: 1, visitorsTracked: 1, lastCheckFailedAt: T + 60_000 });
+    expect(snap.countsUnreadable).toBeUndefined();
+  });
+
+  it("says so too when the count reply is unusable (run refused, counts still readable)", async () => {
+    const fake = fakeUpstash();
+    const fetchFn = (async (...args: Parameters<typeof fetch>) =>
+      String(args[0]).endsWith("/multi-exec")
+        ? new Response("[]", { status: 200 })
+        : fake.config.fetchFn(...args)) as typeof fetch;
+    const brake = new FailClosedLiveBrake(
+      new RedisLiveBrake(limits, { ...fake.config, fetchFn }, () => T),
+      limits,
+      () => {},
+      () => T,
+    );
+    expect(await brake.check("v", "b1")).toBe(counterUnreachable);
+    expect(await brake.snapshot()).toMatchObject({ usedToday: 0, lastCheckFailedAt: T });
+  });
+
+  it("keeps the time of the most recent failed check, and forgets it after the next check that works", async () => {
+    const { brake, state, clock } = flaky();
+    state.counting = false;
+    await brake.check("v", "b1");
+    clock.now = T + 5_000;
+    await brake.check("v", "b1");
+    expect((await brake.snapshot()).lastCheckFailedAt).toBe(T + 5_000);
+    state.counting = true;
+    expect(await brake.check("v", "b1")).toBeNull();
+    expect((await brake.snapshot()).lastCheckFailedAt).toBeUndefined();
+    // A check the database answered with "over the limit" is an answer too, not a failure.
+    state.counting = false;
+    await brake.check("v", "b1");
+    state.counting = true;
+    expect(await brake.check("v", "b1")).toMatch(/1 live runs this hour/);
+    expect((await brake.snapshot()).lastCheckFailedAt).toBeUndefined();
+  });
+
+  it("does not claim runs are refused when only reading the counts fails", async () => {
+    const { brake, state } = flaky();
+    state.reading = false;
+    expect(await brake.check("v", "b1")).toBeNull(); // runs still work
+    const snap = await brake.snapshot();
+    expect(snap.countsUnreadable).toBe(true);
+    expect(snap.lastCheckFailedAt).toBeUndefined();
+  });
+
+  it("reports both when the database is fully down and a check has failed", async () => {
+    const { brake, state } = flaky();
+    state.up = false;
+    await brake.check("v", "b1");
+    expect(await brake.snapshot()).toMatchObject({ countsUnreadable: true, lastCheckFailedAt: T });
+  });
+
+  it("knows only its own checks: another instance's failed check does not show here", async () => {
+    const down = flaky();
+    const other = flaky();
+    down.state.up = false;
+    await down.brake.check("v", "b1");
+    expect((await other.brake.snapshot()).lastCheckFailedAt).toBeUndefined();
+  });
+
+  // Accepted on purpose: the count was applied but its reply never arrived, so the run is refused and the count
+  // stays. Taking it back without knowing it was applied could undercount and let extra paid runs through.
+  it("leaves the count in place when it was applied but the reply was lost: the run is refused", async () => {
+    const { brake, state, data } = flaky();
+    state.loseReply = true;
+    expect(await brake.check("v", "b1")).toBe(counterUnreachable);
+    state.loseReply = false;
+    expect([...data.values()]).toEqual([1, 1, 1]); // browser, network and day: counted, not taken back
+    expect((await brake.snapshot()).usedToday).toBe(1);
+    // That browser's one run this hour is gone, though it never ran live.
+    expect(await brake.check("v", "b1")).toMatch(/1 live runs this hour/);
   });
 });
 
@@ -273,8 +363,9 @@ describe("createLiveBrake", () => {
     expect(await brake.check("v")).toBeNull();
     expect(await brake.check("v")).toMatch(/used up/);
     expect(await brake.snapshot()).toMatchObject({ usedToday: 1 });
-    expect((await brake.snapshot()).unreachable).toBeUndefined();
-    await brake.reset();
+    expect((await brake.snapshot()).countsUnreadable).toBeUndefined();
+    expect((await brake.snapshot()).lastCheckFailedAt).toBeUndefined();
+    await expect(brake.reset()).resolves.toBe(true);
     expect(await brake.check("v")).toBeNull();
   });
 });

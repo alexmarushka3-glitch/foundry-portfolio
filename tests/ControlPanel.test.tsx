@@ -25,10 +25,13 @@ const server = (limits: Partial<AdminOverview["server"]["limits"]> = {}) =>
     },
   }) satisfies AdminOverview["server"];
 
-const show = (limits?: Parameters<typeof server>[0]) =>
+const show = (
+  limits?: Parameters<typeof server>[0],
+  flags: Partial<AdminOverview["server"]> = {},
+) =>
   render(
     <ControlPanel
-      server={server(limits)}
+      server={{ ...server(limits), ...flags }}
       pending={null}
       onAct={() => {}}
       onExport={() => {}}
@@ -45,13 +48,77 @@ describe("ControlPanel live-run count", () => {
     expect(screen.getByRole("img").getAttribute("aria-label")).toBe("3 of 12 live runs used today");
   });
 
-  it("says the counter can't be reached, instead of a made-up count, when the database is down", () => {
-    const { container } = show({ usedToday: 0, visitorsTracked: 0, unreachable: true });
+  const FAILED_AT = Date.UTC(2026, 9, 27, 12, 1);
+  const REFUSING =
+    "This server's last check of the live-run counter failed (2026-10-27 12:01 UTC), so that run was refused and shown as a simulation. Runs are refused here until a check works. ";
+  const status = (container: HTMLElement) => container.querySelector(".live-status");
+
+  it("draws the meter from the real count and says On when nothing is wrong", () => {
+    const { container } = show();
+    expect(container.querySelector<HTMLElement>(".meter-fill")?.style.width).toBe("25%");
+    expect(status(container)?.textContent?.trim()).toBe("On");
+    expect(status(container)?.className).toBe("live-status on");
+  });
+
+  it("says the count can't be read, without claiming runs are refused, when only the read failed", () => {
+    const { container } = show({ usedToday: 0, visitorsTracked: 0, countsUnreadable: true });
     const note = container.querySelector(".meter-note")?.textContent ?? "";
     expect(note).toBe(
-      "The live-run counter can't be reached right now, so live runs are refused and today's count is not known. The limits are 2 per browser and 6 per network per hour, 12 a day for the site.",
+      "Today's count can't be read right now, so it is not known. Live runs may still work. The limits are 2 per browser and 6 per network per hour, 12 a day for the site.",
     );
     expect(note).not.toMatch(/used today/);
-    expect(screen.getByRole("img").getAttribute("aria-label")).not.toMatch(/used today/);
+    expect(note).not.toMatch(/refused/);
+    expect(screen.getByRole("img").getAttribute("aria-label")).toBe(
+      "Today's count can't be read right now, so it is not known",
+    );
+    // No meter fill drawn from a made-up zero.
+    expect(container.querySelector(".meter-fill")).toBeNull();
+    // Nothing says this server is refusing runs, so the status stays as it was.
+    expect(status(container)?.textContent?.trim()).toBe("On");
+  });
+
+  it("says this server is refusing runs, since when, and still shows the real count, when its last check failed", () => {
+    const { container } = show({ lastCheckFailedAt: FAILED_AT });
+    expect(container.querySelector(".meter-note")?.textContent).toBe(
+      REFUSING + "3 of 12 live runs used today. 2 per browser and 6 per network per hour.",
+    );
+    expect(status(container)?.textContent?.trim()).toBe(
+      "Refusing live runs: this server's last counter check failed",
+    );
+    expect(status(container)?.textContent).not.toMatch(/\bOn\b/);
+    expect(status(container)?.className).toBe("live-status warn");
+    expect(container.querySelector<HTMLElement>(".meter-fill")?.style.width).toBe("25%");
+  });
+
+  it("says both when the last check failed and the count can't be read", () => {
+    const { container } = show({
+      usedToday: 0,
+      visitorsTracked: 0,
+      countsUnreadable: true,
+      lastCheckFailedAt: FAILED_AT,
+    });
+    const note = container.querySelector(".meter-note")?.textContent ?? "";
+    expect(note).toBe(
+      REFUSING +
+        "Today's count can't be read right now, so it is not known. The limits are 2 per browser and 6 per network per hour, 12 a day for the site.",
+    );
+    expect(note).not.toMatch(/may still work|used today/);
+    expect(container.querySelector(".meter-fill")).toBeNull();
+    expect(status(container)?.className).toBe("live-status warn");
+  });
+
+  it("claims no more than this server knows", () => {
+    const { container } = show({ lastCheckFailedAt: FAILED_AT });
+    const text = container.textContent ?? "";
+    expect(text).toMatch(/This server's last check/);
+    expect(text).not.toMatch(/all live runs|every live run|the site is refusing/i);
+  });
+
+  it("keeps saying Off or Paused when that is why runs are not live", () => {
+    const paused = show({ lastCheckFailedAt: FAILED_AT }, { livePaused: true });
+    expect(status(paused.container)?.textContent?.trim()).toBe("Paused from this dashboard");
+    cleanup();
+    const off = show({ lastCheckFailedAt: FAILED_AT }, { liveConfigured: false });
+    expect(status(off.container)?.textContent?.trim()).toMatch(/^Off:/);
   });
 });
