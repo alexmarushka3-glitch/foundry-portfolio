@@ -10,7 +10,9 @@ import {
 import { blockCrossSite } from "@/lib/server/adminAuth";
 import { shareEnabled } from "@/lib/server/env";
 import { isShippedApp } from "@/lib/server/liveRecordings";
+import { tooManyLinkRequests } from "@/lib/server/requestBrake";
 import { readJsonBody, visitorAddress } from "@/lib/server/runApi";
+import { linksBusy } from "@/lib/server/shareBrake";
 import { checkSharedApp, refusedMessage } from "@/lib/server/shareCheck";
 import { prepareWithin } from "@/lib/server/shareSigner";
 import { newShareId } from "@/lib/server/shareStore";
@@ -96,6 +98,11 @@ export async function POST(req: Request) {
   if (!checked.ok) return json({ error: refusedMessage(checked.reason) }, 422);
 
   const address = visitorAddress(req.headers);
+  // The share brake counts in the database, two commands a request even when it refuses, so the address is counted
+  // in memory first (lib/server/requestBrake.ts) and refused here, like a refusal of the brake, without asking it.
+  const early = state.shareRequests.check(address);
+  if (early !== "ok")
+    return json({ error: early === "over" ? tooManyLinkRequests : linksBusy }, 429);
   let counted = false;
   try {
     const refused = await state.shareBrake.check(address);

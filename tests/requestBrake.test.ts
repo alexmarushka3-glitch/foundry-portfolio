@@ -148,7 +148,8 @@ describe("POST /api/run with a typed idea, hammered from one address", () => {
 });
 
 describe("POST /api/share, hammered from one address", () => {
-  const APP = "<!doctype html><html><head><title>Tip</title></head><body><h1>Tip</h1></body></html>";
+  const APP =
+    "<!doctype html><html><head><title>Tip</title></head><body><h1>Tip</h1></body></html>";
   const signer = new HmacShareSigner(async () => Buffer.alloc(32, 7));
   beforeEach(async () => {
     const state = serverState();

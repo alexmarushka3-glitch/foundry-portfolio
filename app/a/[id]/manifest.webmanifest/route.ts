@@ -25,7 +25,10 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   if (!SHARE_ID.test(id) || !shareEnabled())
     return new Response(null, { status: 404, headers: HEADERS });
   const state = serverState();
-  const retryAfter = state.openBrake.check(visitorAddress(req.headers)); // before the database is asked anything
+  // Counted before the database is asked anything; not at all when there is no database to protect.
+  const retryAfter = state.shares.persistent
+    ? state.openBrake.check(visitorAddress(req.headers))
+    : null;
   if (retryAfter !== null) return tooManyOpens(retryAfter);
   let html: string | null;
   try {

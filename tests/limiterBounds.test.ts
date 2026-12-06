@@ -5,11 +5,7 @@ import {
   MemoryLoginBrake,
   REFUSAL_MEMORY_MS,
 } from "@/lib/server/loginBrake";
-import {
-  OPENS_OVERFLOW_PER_WINDOW,
-  OPENS_PER_WINDOW,
-  OpenBrake,
-} from "@/lib/server/openBrake";
+import { OPENS_OVERFLOW_PER_WINDOW, OPENS_PER_WINDOW, OpenBrake } from "@/lib/server/openBrake";
 import {
   LiveLimiter,
   MAX_LIMITER_KEYS,

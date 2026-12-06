@@ -10,7 +10,12 @@ export type LimiterOptions = {
   pruneEveryMs?: number;
   /** What a key gets when there is no room for it: refused (the default), or a place in one shared bucket. */
   whenFull?: "refuse" | "share";
+  /** How many hits the shared bucket of `whenFull: "share"` allows in one window. Default: the same as one key. */
+  sharedLimit?: number;
 };
+
+/** What `tryHit` answers: counted, refused because the key is over its own limit, or refused for lack of room. */
+export type HitAnswer = "ok" | "over" | "full";
 
 /**
  * Allows `limit` hits per key inside a sliding window.
@@ -23,8 +28,12 @@ export type LimiterOptions = {
  *   - "refuse" (the default): it is refused until stale keys have left. A limiter that is full fails closed. The
  *     other choice, dropping old keys to make room, would let a flood of new addresses wash out the lockouts the
  *     limiter exists to keep, so nothing is ever evicted before its window is over.
- *   - "share": every such key is counted in one shared bucket with the same limit. For a limiter that guards
- *     something everyone should still reach while it is full (see lib/server/openBrake.ts).
+ *   - "share": every such key is counted in one shared bucket of `sharedLimit` hits (by default one key's limit).
+ *     For a limiter that guards something new keys should still reach while it is full (see
+ *     lib/server/openBrake.ts).
+ * - Stale keys leave the map only in the clean-up. So a map full of keys whose windows are all over can still
+ *   refuse a new key (or put it in the shared bucket) for up to `pruneEveryMs` after the window, until the next
+ *   clean-up is due. Keys already held are not affected.
  */
 export class SlidingWindowLimiter {
   private hits = new Map<string, number[]>();
@@ -33,6 +42,7 @@ export class SlidingWindowLimiter {
   private maxKeys: number;
   private pruneEveryMs: number;
   private whenFull: "refuse" | "share";
+  private sharedLimit: number;
   private lastPrune: number;
   private scans = 0;
 
@@ -45,6 +55,7 @@ export class SlidingWindowLimiter {
     this.maxKeys = options.maxKeys ?? MAX_LIMITER_KEYS;
     this.pruneEveryMs = options.pruneEveryMs ?? Math.min(windowMs, PRUNE_INTERVAL_MS);
     this.whenFull = options.whenFull ?? "refuse";
+    this.sharedLimit = options.sharedLimit ?? limit;
     this.lastPrune = now();
   }
 
@@ -55,48 +66,59 @@ export class SlidingWindowLimiter {
     return stale === 0 ? times : times.slice(stale);
   }
 
-  /** The hits that count for `key` right now: its own, or the shared bucket's when it has no place in the map. */
-  private current(key: string, now: number): number[] {
+  /**
+   * The hits that count for `key` right now and the limit they are held to: its own, or the shared bucket's when
+   * it has no place in the map.
+   */
+  private current(key: string, now: number): { recent: number[]; limit: number } {
     const own = this.hits.get(key);
-    if (own) return this.live(own, now);
+    if (own) return { recent: this.live(own, now), limit: this.limit };
     if (this.whenFull === "share" && this.hits.size >= this.maxKeys)
-      return this.live(this.overflow, now);
-    return [];
+      return { recent: this.live(this.overflow, now), limit: this.sharedLimit };
+    return { recent: [], limit: this.limit };
   }
 
   /** Count one hit for `key`. Returns false (and does not count it) when the key is over the limit or has no room. */
   hit(key: string): boolean {
+    return this.tryHit(key) === "ok";
+  }
+
+  /**
+   * `hit`, with the reason for a refusal: "over" when the key (or the shared bucket it was put in) is over its
+   * limit, "full" when the key is not held and there is no room to hold it. Nothing is counted unless it says "ok".
+   */
+  tryHit(key: string): HitAnswer {
     const now = this.now();
     this.pruneIfDue(now);
     const own = this.hits.get(key);
     if (!own && this.hits.size >= this.maxKeys) {
-      if (this.whenFull === "refuse") return false;
+      if (this.whenFull === "refuse") return "full";
       this.overflow = this.live(this.overflow, now);
-      if (this.overflow.length >= this.limit) return false;
+      if (this.overflow.length >= this.sharedLimit) return "over";
       this.overflow.push(now);
-      return true;
+      return "ok";
     }
     const recent = own ? this.live(own, now) : [];
     if (recent.length >= this.limit) {
       if (own && recent !== own) this.hits.set(key, recent);
-      return false;
+      return "over";
     }
     recent.push(now);
     this.hits.set(key, recent);
-    return true;
+    return "ok";
   }
 
   /** Hits that still count for `key`. Does not record anything. */
   used(key: string): number {
-    return this.current(key, this.now()).length;
+    return this.current(key, this.now()).recent.length;
   }
 
   /** How long until `key` may be hit again: 0 when it is under the limit now. */
   retryAfterMs(key: string): number {
     const now = this.now();
-    const recent = this.current(key, now);
-    if (recent.length < this.limit || recent.length === 0) return 0;
-    return Math.max(0, (recent[recent.length - this.limit] as number) + this.windowMs - now);
+    const { recent, limit } = this.current(key, now);
+    if (recent.length < limit || recent.length === 0) return 0;
+    return Math.max(0, (recent[recent.length - limit] as number) + this.windowMs - now);
   }
 
   /** False when `key` is not held and there is no room to hold it, so a hit would be refused or shared. */

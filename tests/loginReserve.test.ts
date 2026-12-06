@@ -38,7 +38,10 @@ function setup(maxKeys = MAX_LIMITER_KEYS) {
   return { fake, state, clock, brake };
 }
 
-/** Fills the memory counter and spends this minute's ordinary budget. */
+/**
+ * Fills the memory counter (pass as many addresses as it holds) and spends this minute's ordinary budget: the first
+ * 30 tries are asked of the database, the rest are answered and counted in memory.
+ */
 async function flood(brake: FallbackLoginBrake, addresses: number) {
   for (let i = 0; i < addresses; i++) expect(await brake.hit(flooder(i))).toBe(true);
 }
@@ -50,7 +53,7 @@ describe("the sign-in brake's reserve of database questions", () => {
 
   it("after a 10,000-address flood and a spent budget, a new address still reaches the database and signs in", async () => {
     const { fake, brake } = setup();
-    await flood(brake, MAX_LIMITER_KEYS + DATABASE_QUESTIONS_PER_MINUTE);
+    await flood(brake, MAX_LIMITER_KEYS);
     expect(fake.calls).toHaveLength(DATABASE_QUESTIONS_PER_MINUTE);
     expect(await brake.hit(OWNER)).toBe(true);
     expect(fake.calls).toHaveLength(DATABASE_QUESTIONS_PER_MINUTE + 1);
@@ -60,8 +63,8 @@ describe("the sign-in brake's reserve of database questions", () => {
   });
 
   it("the reserve is bounded too, and a try refused when it is spent leaves no refusal note", async () => {
-    const { fake, clock, brake } = setup(20);
-    await flood(brake, 20 + DATABASE_QUESTIONS_PER_MINUTE);
+    const { fake, clock, brake } = setup(40);
+    await flood(brake, 40);
     for (let i = 0; i < RESERVED_QUESTIONS_PER_MINUTE; i++)
       expect(await brake.hit(`203.0.113.${i}`)).toBe(true);
     expect(await brake.hit(OWNER)).toBe(false);
@@ -72,8 +75,8 @@ describe("the sign-in brake's reserve of database questions", () => {
   });
 
   it("an address that is itself over five tries is still refused, with no database call", async () => {
-    const { fake, brake } = setup(20);
-    await flood(brake, 20 + DATABASE_QUESTIONS_PER_MINUTE);
+    const { fake, brake } = setup(40);
+    await flood(brake, 40);
     const held = flooder(DATABASE_QUESTIONS_PER_MINUTE); // answered from memory, so counted there
     for (let i = 1; i < LOGIN_TRIES; i++) expect(await brake.hit(held)).toBe(true);
     const before = fake.calls.length;
@@ -82,8 +85,8 @@ describe("the sign-in brake's reserve of database questions", () => {
   });
 
   it("the reserve cannot be used for more than five tries per address per 15 minutes", async () => {
-    const { clock, brake } = setup(20);
-    await flood(brake, 20 + DATABASE_QUESTIONS_PER_MINUTE);
+    const { clock, brake } = setup(40);
+    await flood(brake, 40);
     const answers: boolean[] = [];
     for (let i = 0; i < LOGIN_TRIES + 3; i++) {
       answers.push(await brake.hit(OWNER));
@@ -94,8 +97,8 @@ describe("the sign-in brake's reserve of database questions", () => {
   });
 
   it("with the database failing, a full counter refuses a new address as before", async () => {
-    const { state, brake } = setup(20);
-    await flood(brake, 20 + DATABASE_QUESTIONS_PER_MINUTE);
+    const { state, brake } = setup(40);
+    await flood(brake, 40);
     state.up = false;
     expect(await brake.hit(OWNER)).toBe(false); // the reserve's question fails
     expect(await brake.hit("192.0.2.78")).toBe(false); // resting: memory alone, and it has no room
@@ -121,8 +124,7 @@ describe("the sign-in brake's reserve of database questions", () => {
             body: JSON.stringify({ token }),
           }),
         );
-      for (let i = 0; i < 40 + DATABASE_QUESTIONS_PER_MINUTE; i++)
-        expect((await signIn(flooder(i), "nope")).status).toBe(401);
+      for (let i = 0; i < 40; i++) expect((await signIn(flooder(i), "nope")).status).toBe(401);
       expect((await signIn(OWNER, "correct horse battery staple")).status).toBe(200);
     });
   });

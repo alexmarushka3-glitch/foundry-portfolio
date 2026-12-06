@@ -3,6 +3,7 @@ import {
   MAX_LIMITER_KEYS,
   PRUNE_INTERVAL_MS,
   SlidingWindowLimiter,
+  type HitAnswer,
   type LimiterOptions,
 } from "./rateLimit";
 import { upstashConfig, upstashPipeline, upstashTransaction, type UpstashConfig } from "./upstash";
@@ -22,14 +23,22 @@ export interface LoginBrake {
   clear(address: string): Promise<void>;
 }
 
+/** An instance's own count, which can also say why it refused a try (see `FallbackLoginBrake`). */
+export interface LocalLoginCount extends LoginBrake {
+  /** `hit`, with the reason for a refusal: "over" (this address has used its tries) or "full" (no room to count it). */
+  tryHit(address: string): HitAnswer;
+}
+
 /**
  * This instance's own count. It holds at most `MAX_LIMITER_KEYS` addresses; while it is full, an address it does not
  * know is refused (see SlidingWindowLimiter: a full limiter fails closed, and no lockout is dropped to make room).
- * For sign-in that means a flood of 10,000 different addresses inside 15 minutes can keep new addresses out of
- * this instance's count until some leave, the owner's included if the database is not answering just then. That is
- * the safe side for a sign-in: the other choice would let the same flood erase every lockout.
+ * A flood of 10,000 different addresses inside 15 minutes fills it, and it does so whether or not the database is
+ * answering: once the flood has used up the budget of database questions, its tries are counted here. Used alone
+ * (no database), or while the database is failing, a full count keeps new addresses out until some leave, the
+ * owner's included. That is the safe side for a sign-in: the other choice would let the same flood erase every
+ * lockout. While the database answers, `FallbackLoginBrake` sends such a try to it out of a small reserve instead.
  */
-export class MemoryLoginBrake implements LoginBrake {
+export class MemoryLoginBrake implements LocalLoginCount {
   private limiter: SlidingWindowLimiter;
 
   constructor(
@@ -41,6 +50,10 @@ export class MemoryLoginBrake implements LoginBrake {
 
   async hit(address: string): Promise<boolean> {
     return this.limiter.hit(address);
+  }
+
+  tryHit(address: string): HitAnswer {
+    return this.limiter.tryHit(address);
   }
 
   async clear(address: string): Promise<void> {
@@ -114,6 +127,21 @@ export class RedisLoginBrake implements LoginBrake {
  *   can send from more than 30 addresses a minute can bring that about on purpose. The 24-character minimum for
  *   the token is what makes guessing hopeless either way; the brake only slows it.
  *
+ * - A reserve for an address this instance's counter has no room for. The same flood that uses the budget up also
+ *   fills the counter (its tries are counted there), and a full counter refuses every address it does not know.
+ *   Left at that, the flood would lock the owner out with the right token while the database is healthy. So a try
+ *   the counter refuses only for lack of room (not one from an address over its own five) is asked of the database
+ *   after all, out of RESERVED_QUESTIONS_PER_MINUTE questions a minute that the ordinary budget cannot use: the
+ *   database counts it, so the five tries hold for it. No refusal is noted for it unless the database itself
+ *   refuses. When the reserve is used up too, or the database is resting or fails, the try is refused. A flood
+ *   can use the reserve up as well (it takes addresses the counter does not hold), so this makes a lockout of the
+ *   owner much less likely, not impossible; a try in the next minute gets a fresh reserve.
+ *   At most the budget plus the reserve, 40 questions a minute of two commands each, reach the database.
+ *
+ * A try the database allows is also counted in this instance's counter, to keep it in step for an outage. That
+ * write never makes room for itself: with the counter full it is simply not made (the database is the authority
+ * while it answers), so it cannot push out a lockout, and it is not what shuts new addresses out.
+ *
  * Memory stays bounded as well. The refusal notes are capped at MAX_REFUSAL_NOTES and looked through for expired
  * ones at most once per PRUNE_INTERVAL_MS, not on every refusal. When there is no room, a refusal is simply not
  * noted: a note only saves a database request and never decides anything, so the address is still refused by the
@@ -126,6 +154,8 @@ export const DATABASE_REST_MS = 30_000;
 /** How many times a minute one server instance asks the database about sign-in tries. */
 export const DATABASE_QUESTIONS_PER_MINUTE = 30;
 export const DATABASE_BUDGET_WINDOW_MS = 60_000;
+/** Database questions a minute kept back for addresses this instance's counter has no room for. Not part of the budget above. */
+export const RESERVED_QUESTIONS_PER_MINUTE = 10;
 /** The most refusal notes one instance keeps. */
 export const MAX_REFUSAL_NOTES = MAX_LIMITER_KEYS;
 
@@ -134,6 +164,8 @@ export type FallbackLoginBrakeOptions = {
   maxNotes?: number;
   /** Default `DATABASE_QUESTIONS_PER_MINUTE`. */
   questionsPerMinute?: number;
+  /** Default `RESERVED_QUESTIONS_PER_MINUTE`. */
+  reservedPerMinute?: number;
 };
 
 export class FallbackLoginBrake implements LoginBrake {
@@ -142,6 +174,9 @@ export class FallbackLoginBrake implements LoginBrake {
   private restUntil = 0;
   private maxNotes: number;
   private questionsPerMinute: number;
+  private reservedPerMinute: number;
+  /** The minute the reserve is counted in, from its first question. */
+  private reserve = { startedAt: Number.NEGATIVE_INFINITY, asked: 0 };
   private notesPrunedAt: number;
   private noteScans = 0;
   /** The minute the budget is counted in: when it started, how many questions it has had, and whether that was logged. */
@@ -149,13 +184,14 @@ export class FallbackLoginBrake implements LoginBrake {
 
   constructor(
     private primary: LoginBrake,
-    private memory: LoginBrake,
+    private memory: LocalLoginCount,
     private warn: (message: string) => void = (m) => console.warn(m),
     private now: () => number = Date.now,
     options: FallbackLoginBrakeOptions = {},
   ) {
     this.maxNotes = options.maxNotes ?? MAX_REFUSAL_NOTES;
     this.questionsPerMinute = options.questionsPerMinute ?? DATABASE_QUESTIONS_PER_MINUTE;
+    this.reservedPerMinute = options.reservedPerMinute ?? RESERVED_QUESTIONS_PER_MINUTE;
     this.notesPrunedAt = now();
   }
 
@@ -203,6 +239,16 @@ export class FallbackLoginBrake implements LoginBrake {
     return false;
   }
 
+  /** Takes one question out of this minute's reserve. False when it is used up. */
+  private mayAskReserved(): boolean {
+    const now = this.now();
+    if (now - this.reserve.startedAt >= DATABASE_BUDGET_WINDOW_MS)
+      this.reserve = { startedAt: now, asked: 0 };
+    if (this.reserve.asked >= this.reservedPerMinute) return false;
+    this.reserve.asked += 1;
+    return true;
+  }
+
   private resting(): boolean {
     return this.restUntil > this.now();
   }
@@ -215,7 +261,15 @@ export class FallbackLoginBrake implements LoginBrake {
     if ((this.refusedUntil.get(address) ?? 0) > this.now()) return false; // refused a moment ago: no database call
     if (this.resting()) return this.fromMemory(address); // the database just failed: not asked again yet
     if (this.asking.has(address)) return false; // one question at a time for each address
-    if (!this.mayAsk()) return this.fromMemory(address); // this minute's questions are used up
+    if (!this.mayAsk()) {
+      // This minute's questions are used up: this instance's counter answers.
+      const answer = this.memory.tryHit(address);
+      if (answer === "ok") return true;
+      if (answer === "over") return this.refuse(address);
+      // The counter has no room for this address. That says nothing about the address, so the database is asked
+      // out of the reserve; with the reserve used up the try is refused, and not noted.
+      if (!this.mayAskReserved()) return false;
+    }
     this.asking.add(address);
     let allowed: boolean;
     try {
@@ -230,7 +284,8 @@ export class FallbackLoginBrake implements LoginBrake {
       this.asking.delete(address);
     }
     if (!allowed) return this.refuse(address);
-    await this.memory.hit(address); // kept in step for an outage; the database's answer stands either way
+    // Kept in step for an outage; the database's answer stands either way. A full counter does not take it.
+    this.memory.tryHit(address);
     return true;
   }
 

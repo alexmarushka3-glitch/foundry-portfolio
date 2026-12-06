@@ -11,6 +11,8 @@ import {
   visitorMessage,
 } from "@/lib/server/runApi";
 import { shareEnabled } from "@/lib/server/env";
+import { limiterFull } from "@/lib/server/rateLimit";
+import { tooManyRuns } from "@/lib/server/requestBrake";
 import { prepareWithin } from "@/lib/server/shareSigner";
 import { serverState } from "@/lib/server/state";
 import type { FoundryEvent } from "@/lib/types";
@@ -46,10 +48,19 @@ export async function POST(req: Request) {
 
   // Recorded examples never cost anything, so only other requests count against the limits. The same check
   // answers whether an admin has paused live runs (and refuses the run if that cannot be read).
-  const couldGoLive = liveConfigured() && !findServerRecording(request);
+  const typedIdea = !findServerRecording(request);
+  const couldGoLive = liveConfigured() && typedIdea;
   let allowLive = true;
   let reason: string | undefined;
-  if (couldGoLive) {
+  // A typed idea costs database commands (the live brake's counters, the run log), so its address is counted in
+  // memory first (lib/server/requestBrake.ts). Past that limit the run is the labelled simulation with the reason,
+  // exactly as when the live brake refuses, and the database is asked and told nothing: no brake counters, and no
+  // run-log entry (see `finally` below). Recorded examples are not counted here.
+  const early = typedIdea ? state.runRequests.check(address) : "ok";
+  if (early !== "ok") {
+    allowLive = false;
+    reason = early === "over" ? tooManyRuns : limiterFull;
+  } else if (couldGoLive) {
     reason = (await state.liveLimiter.check(address, browser.id)) ?? undefined;
     allowLive = !reason;
   }
@@ -88,7 +99,11 @@ export async function POST(req: Request) {
           emit({ type: "error", message: visitorMessage(err) });
         }
       } finally {
-        await state.runLog.add(recorder.close(abort.signal.aborted));
+        // A run refused by the request limit is not logged: the log is in the database, and a write for every
+        // request of a client that is hammering is what the limit exists to prevent. So the admin's run counts
+        // leave these out.
+        const record = recorder.close(abort.signal.aborted);
+        if (early === "ok") await state.runLog.add(record);
         if (!closed) {
           closed = true;
           controller.close();

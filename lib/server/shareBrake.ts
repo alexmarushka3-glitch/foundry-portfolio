@@ -8,10 +8,10 @@ import { upstashConfig, upstashTransaction, type UpstashConfig } from "./upstash
 export type ShareLimits = { perHour: number; perDay: number };
 
 export const addressUsedUp = (l: ShareLimits) =>
-  `You've made ${l.perHour} links this hour. Try again later, or use Save the app.`;
-export const dayUsedUp = "Links are paused for today. Use Save the app.";
+  `You've made ${l.perHour} links this hour. Try again later, or use Save the web app.`;
+export const dayUsedUp = "Links are paused for today. Use Save the web app.";
 /** The memory counter holds as many addresses as it can, so an address it does not know is refused. */
-export const linksBusy = "Links can't be made right now. Use Save the app.";
+export const linksBusy = "Links can't be made right now. Use Save the web app.";
 
 export interface ShareBrake {
   /** Counts one link for this address. Returns why it is refused, or null when it may go ahead. */
