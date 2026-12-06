@@ -11,21 +11,43 @@ export type KitTheme = (typeof KIT_THEMES)[number]["name"];
 export function themedApp(files: Record<string, string>, theme: KitTheme): string {
   const index = files["index.html"];
   if (!index) throw new Error("the fixture has no index.html");
-  if (!/<html\b[^>]*>/i.test(index)) throw new Error("the fixture's index.html has no <html> tag");
-  if (/<html\b[^>]*\bdata-theme=/i.test(index)) {
+  if (!/<html(?=[\s>])[^>]*>/i.test(index)) {
+    throw new Error("the fixture's index.html has no <html> tag");
+  }
+  if (/<html(?=[\s>])[^>]*\bdata-theme=/i.test(index)) {
     throw new Error("the fixture sets its own data-theme; leave that to the script");
   }
   // The kit's page links base.css itself, and a fixture must match the kit. Without the link nothing would be
   // written in and the picture would show an unstyled page that looks like a broken theme.
-  if (!/<link\b[^>]*\bhref=["'](?:\.\/)?base\.css["']/i.test(index)) {
+  // Only a stylesheet link that is really in the page counts: bundleApp writes in nothing else.
+  const links = index.replace(/<!--[\s\S]*?-->/g, "").match(/<link\b[^>]*>/gi) ?? [];
+  const linked = links.some(
+    (tag) => /\brel=["']?stylesheet/i.test(tag) && /\bhref=["'](?:\.\/)?base\.css["']/i.test(tag),
+  );
+  if (!linked) {
     throw new Error(
       'the fixture\'s index.html does not link base.css (<link rel="stylesheet" href="base.css" />)',
     );
   }
   const themed =
-    theme === "plain" ? index : index.replace(/<html\b/i, `<html data-theme="${theme}"`);
-  return bundleApp({ ...files, "index.html": themed, "base.css": BASE_CSS });
+    theme === "plain" ? index : index.replace(/<html(?=[\s>])/i, `<html data-theme="${theme}"`);
+  const bundled = bundleApp({ ...files, "index.html": themed, "base.css": BASE_CSS });
+  // bundleApp signs every file as built by the agents. These are not: say what they are instead.
+  const signed = bundled.replace(
+    /<!-- Built by Foundry's AI agents[^>]*-->\n?/,
+    `${SAMPLE_MARK}\n`,
+  );
+  if (signed === bundled || /Built by Foundry/i.test(signed)) {
+    throw new Error("could not replace the agents' mark in the bundled fixture");
+  }
+  return signed;
 }
+
+/** What each fixture file says about itself, in place of the mark that real agent-built files carry. */
+export const SAMPLE_MARK =
+  "<!-- Hand-written design sample for Foundry's starter kit. Not agent output. -->";
+/** Shown on every sheet, so a picture passed on by itself still says what it shows. */
+export const SAMPLE_NOTE = "Hand-written design samples, not agent output";
 
 const attribute = (text: string) => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
 const text = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -50,7 +72,8 @@ export function sheetHtml(heading: string, apps: { name: string; html: string }[
   :root { color-scheme: light dark; --back: #c9ccd2; --ink: #1b1d21; }
   @media (prefers-color-scheme: dark) { :root { --back: #33363c; --ink: #f1f2f4; } }
   body { margin: 0; padding: 28px 32px 40px; background: var(--back); color: var(--ink); font: 15px/1.4 system-ui, sans-serif; }
-  h1 { margin: 0 0 20px; font-size: 20px; }
+  h1 { margin: 0 0 4px; font-size: 20px; }
+  .note { margin: 0 0 20px; opacity: 0.75; }
   .row { display: flex; gap: 32px; align-items: flex-start; }
   figure { margin: 0; }
   figcaption { margin: 0 0 8px; font-weight: 600; }
@@ -59,6 +82,7 @@ export function sheetHtml(heading: string, apps: { name: string; html: string }[
 </head>
 <body>
 <h1>${text(heading)}</h1>
+<p class="note">${SAMPLE_NOTE}</p>
 <div class="row">
 ${frames}
 </div>

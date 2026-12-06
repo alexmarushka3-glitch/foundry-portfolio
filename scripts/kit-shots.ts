@@ -64,16 +64,30 @@ async function main() {
           reducedMotion: "reduce",
         });
         const page = await context.newPage();
+        const errors: string[] = [];
+        page.on("pageerror", (error) => errors.push(error.message)); // script errors in the frames land here too
         // opened from a file: handing a page this size to the browser directly made Chrome close the tab
         const sheet = join(OUT_DIR, "html", `sheet-${theme}.html`);
         writeFileSync(sheet, sheetHtml(`${theme}, ${scheme}`, apps));
         await page.goto(pathToFileURL(resolve(sheet)).href, { waitUntil: "load" });
-        // every frame must have drawn its app before the picture: an empty frame would look like a broken theme
-        for (const frame of page.frames().filter((f) => f !== page.mainFrame())) {
-          await frame.waitForSelector("h1", { state: "visible", timeout: 15_000 });
+        const frames = page.frames().filter((f) => f !== page.mainFrame());
+        if (frames.length !== apps.length) {
+          throw new Error(`expected ${apps.length} app frames, found ${frames.length}`);
         }
-        if (page.frames().length !== apps.length + 1) {
-          throw new Error(`expected ${apps.length} app frames, found ${page.frames().length - 1}`);
+        // every frame must have drawn its app before the picture: an empty frame would look like a broken theme
+        const heights: number[] = [];
+        for (const frame of frames) {
+          await frame.waitForSelector("h1", { state: "visible", timeout: 15_000 });
+          heights.push(await frame.evaluate(() => document.documentElement.scrollHeight));
+        }
+        // each frame as tall as its app, so nothing is cut off at the bottom of the picture
+        await page.evaluate((list) => {
+          document.querySelectorAll("iframe").forEach((frame, i) => {
+            frame.style.height = `${Math.max(600, list[i])}px`;
+          });
+        }, heights);
+        if (errors.length > 0) {
+          throw new Error(`a sample app threw in ${theme}, ${scheme}: ${errors.join("; ")}`);
         }
         const file = join(OUT_DIR, `${theme}-${scheme}.png`);
         await page.screenshot({ path: file, fullPage: true, animations: "disabled" });

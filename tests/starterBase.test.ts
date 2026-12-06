@@ -136,13 +136,13 @@ describe("the starter kit's design base", () => {
   it("has the building blocks the brief names, and the states that make them feel finished", () => {
     for (const selector of [
       "button",
-      "button.quiet",
-      "button.danger",
+      "button:where(.quiet)",
+      "button:where(.danger)",
       "button:disabled",
       ".card",
       ".stat",
       ".chip",
-      '.chip[aria-pressed="true"]',
+      '.chip:where([aria-pressed="true"])',
       ".list",
       ".item",
       ".badge",
@@ -162,6 +162,76 @@ describe("the starter kit's design base", () => {
     expect(code).toMatch(/font-variant-numeric:\s*tabular-nums/);
     // buttons and inputs are big enough to tap
     expect(code).toMatch(/min-height:\s*44px/);
+  });
+
+  it("lets an app's own one-class rule win: the kit's element and variant rules carry no extra weight", () => {
+    // the variants of a button weigh no more than a button
+    expect(code).toContain("\nbutton:where(.quiet) {");
+    expect(code).toContain("\nbutton:where(.danger) {");
+    expect(code).not.toMatch(/\nbutton\.(quiet|danger|small|wide|chip)\b/);
+    // text boxes are picked out without adding weight, and buttons made with <input> are left alone
+    const boxes = code.match(/\ninput:where\(:not\(([^)]*)\)\),/);
+    expect(boxes, "a text-box rule wrapped in :where()").toBeTruthy();
+    for (const type of [
+      "checkbox",
+      "radio",
+      "range",
+      "submit",
+      "button",
+      "reset",
+      "file",
+      "color",
+    ]) {
+      expect(boxes![1], type).toContain(`[type="${type}"]`);
+    }
+    expect(code).not.toMatch(/\ninput:not\(/);
+    // a text box in a row, and a card's first and last child, weigh one class
+    expect(code).toContain("\n.row > :where(input:not(");
+    expect(code).toContain("\n.card > :where(:first-child) {");
+    expect(code).toContain("\n.card > :where(:last-child) {");
+    // nothing is forced, except switching motion off and the hidden attribute
+    const forced = [...code.matchAll(/([^{}]+)\{[^{}]*!important[^{}]*\}/g)].map(([, s]) =>
+      s.trim(),
+    );
+    expect(forced.sort()).toEqual(["*", "[hidden]"]);
+  });
+
+  it("keeps the hidden attribute working on everything it gives a display to", () => {
+    expect(code).toMatch(/\[hidden\] \{\s*display: none !important;\s*\}/);
+  });
+
+  it("keeps the picked chip readable under the mouse, and shows a hover on every theme's main button", () => {
+    // hovering must not repaint the picked chip's background under its light text
+    const hover = code.match(/\.chip:where\(:not\(([^{]*)\)\):hover \{/);
+    expect(hover, "a chip hover rule").toBeTruthy();
+    expect(hover![1]).toContain('[aria-pressed="true"]');
+    expect(hover![1]).toContain(":disabled");
+    // brightness does nothing to a black or a white button (the ledger theme has both)
+    const main = code.match(/\n {2}button:where\(:not\(:disabled\)\):hover \{([^}]*)\}/);
+    expect(main, "a button hover rule").toBeTruthy();
+    expect(main![1]).toMatch(/opacity:\s*0\.\d+/);
+    expect(code).not.toMatch(/filter:\s*brightness/);
+  });
+
+  it("shows placeholders at full strength: the muted colour is the one checked for contrast", () => {
+    const rule = code.match(/::placeholder \{([^}]*)\}/);
+    expect(rule![1]).toMatch(/color:\s*var\(--muted\)/);
+    expect(rule![1]).toMatch(/opacity:\s*1;/);
+  });
+
+  it("styles a stat by what its parts are, not by how many there are", () => {
+    expect(code).toContain("\n.stat > :where(span, small) {");
+    expect(code).toContain("\n.stat > :where(strong, b, output) {");
+    expect(code).not.toMatch(/\.stat > :(first|last)-child/);
+  });
+
+  it("makes tick boxes big enough to hit, and a label beside one sit on its line", () => {
+    const box = code.match(/input\[type="checkbox"\],\s*input\[type="radio"\] \{([^}]*)\}/);
+    expect(box![1]).toMatch(/width:\s*24px/);
+    expect(box![1]).toMatch(/height:\s*24px/);
+    expect(code).toMatch(/\n:where\(\.item, \.row\) > label \{[^}]*margin:\s*0/);
+    // only the item's own text is struck through when done, never a button in it
+    expect(code).toContain("\n.item.done > :where(.grow, label):not(button) {");
   });
 
   it("is written into the single file ahead of the app's own stylesheet", () => {

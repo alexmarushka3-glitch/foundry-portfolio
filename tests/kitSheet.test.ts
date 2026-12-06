@@ -87,8 +87,41 @@ describe("themedApp", () => {
   it("leaves the html tag alone for the plain theme, and works for every theme", () => {
     expect(themedApp(files, "plain")).toMatch(/<html lang="en">/);
     for (const { name } of KIT_THEMES) {
-      expect(themedApp(files, name).length, name).toBeGreaterThan(BASE_CSS.length);
+      const html = themedApp(files, name);
+      expect(html.match(/<html [^>]*>/)![0], name).toBe(
+        name === "plain" ? '<html lang="en">' : `<html data-theme="${name}" lang="en">`,
+      );
+      expect(html, name).toContain(BASE_CSS.trim().slice(0, 200));
     }
+  });
+
+  it("marks the file as a hand-written sample, never as built by the agents", () => {
+    for (const { name } of KIT_THEMES) {
+      const html = themedApp(files, name);
+      expect(html, name).not.toMatch(/Built by Foundry/i);
+      expect(html, name).not.toMatch(/AI agents/i);
+      expect(
+        html.startsWith(
+          "<!doctype html>\n<!-- Hand-written design sample for Foundry's starter kit. Not agent output. -->\n",
+        ),
+        name,
+      ).toBe(true);
+    }
+  });
+
+  it("refuses a link to base.css that would not be written in", () => {
+    const page = (link: string) => ({
+      "index.html": `<!doctype html>\n<html lang="en"><head>${link}</head><body></body></html>`,
+    });
+    expect(() => themedApp(page('<link rel="icon" href="base.css" />'), "calm")).toThrow(
+      /does not link base\.css/,
+    );
+    expect(() =>
+      themedApp(page('<!-- <link rel="stylesheet" href="base.css" /> -->'), "calm"),
+    ).toThrow(/does not link base\.css/);
+    expect(themedApp(page('<link href="base.css" rel="stylesheet">'), "calm")).toContain(
+      '[data-theme="calm"] {',
+    );
   });
 
   it("refuses a fixture it cannot theme", () => {
@@ -112,5 +145,7 @@ describe("sheetHtml", () => {
     expect(sheet).toContain("<figcaption>Tip &lt;calculator></figcaption>");
     expect(sheet).toContain('<title>calm &amp; "light"</title>');
     expect(sheet).toMatch(/iframe \{[^}]*width: 390px/);
+    // a picture shared on its own must still say what it shows
+    expect(sheet).toContain("Hand-written design samples, not agent output");
   });
 });

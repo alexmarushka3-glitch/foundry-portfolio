@@ -274,6 +274,10 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
 *::after {
   box-sizing: border-box;
 }
+/* the kit gives many things a display; the hidden attribute must still hide them */
+[hidden] {
+  display: none !important;
+}
 body {
   margin: 0;
   font: 16px/1.5 var(--font);
@@ -305,6 +309,10 @@ h2 {
   font-size: 1.15rem;
   margin: var(--s5) 0 var(--s2);
 }
+h3 {
+  font-size: 1rem;
+  margin: var(--s4) 0 var(--s1);
+}
 p {
   margin: 0 0 var(--s3);
 }
@@ -331,15 +339,9 @@ p {
   align-items: center;
   gap: var(--s2);
 }
+/* takes the room that is left; moves to its own line when its text does not fit */
 .grow {
-  flex: 1 1 0;
-  min-width: 0;
-}
-/* a text box in a row shares the line with the button beside it */
-.row > input:not([type="checkbox"], [type="radio"]),
-.row > select {
-  flex: 1 1 6ch;
-  width: auto;
+  flex: 1 1 auto;
   min-width: 0;
 }
 .grid {
@@ -356,20 +358,25 @@ p {
   padding: var(--pad);
   margin: var(--s3) 0;
 }
-.card > :first-child {
+.card > :where(:first-child) {
   margin-top: 0;
 }
-.card > :last-child {
+.card > :where(:last-child) {
   margin-bottom: 0;
 }
 
-/* forms */
+/* forms. The rules sit inside :where(), so one class of the app's own is enough to change a field. */
 label {
   display: block;
   font-family: var(--font-label);
   font-weight: 600;
   font-size: 0.9rem;
   margin: var(--s3) 0 var(--s1);
+}
+/* a label beside a tick box or a field, on the same line */
+:where(.item, .row) > label {
+  margin: 0;
+  font: inherit;
 }
 input,
 select,
@@ -378,7 +385,7 @@ button {
   font: inherit;
   color: inherit;
 }
-input:not([type="checkbox"], [type="radio"], [type="range"]),
+input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="submit"], [type="button"], [type="reset"], [type="file"], [type="color"])),
 select,
 textarea {
   width: 100%;
@@ -393,14 +400,20 @@ textarea {
   min-height: 96px;
   resize: vertical;
 }
+/* a text box in a row shares the line with the button beside it */
+.row > :where(input:not([type="checkbox"], [type="radio"]), select) {
+  flex: 1 1 12ch;
+  width: auto;
+  min-width: 0;
+}
 ::placeholder {
   color: var(--muted);
-  opacity: 0.8;
+  opacity: 1;
 }
 input[type="checkbox"],
 input[type="radio"] {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   margin: 0;
   flex: none;
   accent-color: var(--accent);
@@ -409,8 +422,15 @@ input[type="range"] {
   width: 100%;
   accent-color: var(--accent);
 }
-[aria-invalid="true"] {
-  border-color: var(--bad) !important;
+input:disabled,
+select:disabled,
+textarea:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+[aria-invalid="true"],
+[aria-invalid="true"]:hover {
+  border-color: var(--bad);
 }
 .error {
   color: var(--bad);
@@ -435,43 +455,42 @@ button {
   cursor: pointer;
   transition:
     transform 120ms var(--ease),
-    filter 120ms var(--ease),
+    opacity 120ms var(--ease),
     background-color 120ms var(--ease);
 }
-button.quiet {
+button:where(.quiet) {
   background: var(--surface);
   color: var(--text);
   border-color: var(--edge);
 }
-button.danger {
+button:where(.danger) {
   background: var(--surface);
   color: var(--bad);
   border-color: var(--bad);
 }
-button.small {
+button:where(.small) {
   min-height: 36px;
   padding: var(--s1) var(--s3);
   font-size: 0.9rem;
 }
-button.wide {
+button:where(.wide) {
   width: 100%;
 }
-button:active {
+button:where(:not(:disabled)):active {
   transform: var(--press);
   box-shadow: none;
 }
 button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-  transform: none;
 }
 @media (hover: hover) {
-  button:not(:disabled):hover {
-    filter: brightness(1.08) saturate(1.05);
+  button:where(:not(:disabled)):hover {
+    opacity: 0.86;
   }
-  button.quiet:not(:disabled):hover,
-  .chip:not(:disabled):hover {
-    filter: none;
+  button:where(.quiet, .danger):where(:not(:disabled)):hover,
+  .chip:where(:not(:disabled, [aria-pressed="true"])):hover {
+    opacity: 1;
     background: var(--sunken);
   }
   input:hover,
@@ -491,7 +510,6 @@ button:disabled {
   flex-wrap: wrap;
   gap: var(--s2);
 }
-button.chip,
 .chip {
   min-height: 40px;
   padding: var(--s1) var(--s3);
@@ -502,19 +520,20 @@ button.chip,
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.chip[aria-pressed="true"] {
+.chip:where([aria-pressed="true"]) {
   background: var(--accent);
   border-color: var(--btn-edge);
   color: var(--on-accent);
+  box-shadow: none;
 }
 
-/* the answer: one big number with a small label over it */
+/* the answer: a small label (span or small) and one big number (strong, b or output) */
 .stat {
   display: flex;
   flex-direction: column;
   gap: var(--s1);
 }
-.stat > :first-child {
+.stat > :where(span, small) {
   color: var(--muted);
   font-family: var(--font-label);
   font-size: 0.8rem;
@@ -522,7 +541,7 @@ button.chip,
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-.stat > :last-child {
+.stat > :where(strong, b, output) {
   font-family: var(--font-num);
   font-size: clamp(1.9rem, 9vw, 2.75rem);
   font-weight: var(--display-weight);
@@ -531,7 +550,7 @@ button.chip,
   line-height: 1.05;
   overflow-wrap: anywhere;
 }
-.stat.accent > :last-child {
+.stat.accent > :where(strong, b, output) {
   color: var(--accent-ink);
 }
 
@@ -551,7 +570,7 @@ button.chip,
 .item:last-child {
   border-bottom: 0;
 }
-.item.done .grow {
+.item.done > :where(.grow, label):not(button) {
   color: var(--muted);
   text-decoration: line-through;
 }
@@ -568,6 +587,7 @@ button.chip,
   white-space: nowrap;
 }
 progress {
+  -webkit-appearance: none;
   appearance: none;
   display: block;
   width: 100%;
