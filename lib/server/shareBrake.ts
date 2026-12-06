@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { SlidingWindowLimiter } from "./rateLimit";
+import { SlidingWindowLimiter, type LimiterOptions } from "./rateLimit";
 import { upstashConfig, upstashTransaction, type UpstashConfig } from "./upstash";
 
 // How often hosted links may be made: a few per address per hour, and a day total for the whole site. The day total
@@ -10,6 +10,8 @@ export type ShareLimits = { perHour: number; perDay: number };
 export const addressUsedUp = (l: ShareLimits) =>
   `You've made ${l.perHour} links this hour. Try again later, or use Save the app.`;
 export const dayUsedUp = "Links are paused for today. Use Save the app.";
+/** The memory counter holds as many addresses as it can, so an address it does not know is refused. */
+export const linksBusy = "Links can't be made right now. Use Save the app.";
 
 export interface ShareBrake {
   /** Counts one link for this address. Returns why it is refused, or null when it may go ahead. */
@@ -25,8 +27,9 @@ export class MemoryShareBrake implements ShareBrake {
   constructor(
     private limits: ShareLimits,
     now: () => number = Date.now,
+    options: Pick<LimiterOptions, "maxKeys" | "pruneEveryMs"> = {},
   ) {
-    this.perAddress = new SlidingWindowLimiter(limits.perHour, 3_600_000, now);
+    this.perAddress = new SlidingWindowLimiter(limits.perHour, 3_600_000, now, options);
     this.perDay = new SlidingWindowLimiter(limits.perDay, 86_400_000, now);
   }
 
@@ -35,6 +38,8 @@ export class MemoryShareBrake implements ShareBrake {
     // asking cannot use up everyone's day (RedisShareBrake does the same).
     if (this.perAddress.used(visitor) >= this.limits.perHour) return addressUsedUp(this.limits);
     if (this.perDay.used("site") >= this.limits.perDay) return dayUsedUp;
+    // A full counter refuses an address it does not know (see SlidingWindowLimiter), before the day is counted.
+    if (!this.perAddress.hasRoom(visitor)) return linksBusy;
     this.perAddress.hit(visitor);
     this.perDay.hit("site");
     return null;
