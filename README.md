@@ -86,7 +86,7 @@ Copy `.env.example` to `.env.local`. Nothing is required.
 | `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, `GITHUB_APP_PRIVATE_KEY` | none | The GitHub App the daily cron uses to close old draft pull requests on taskly-sample (runs open none now). The key is the .pem text or its base64. |
 | `CRON_SECRET` | none | Lets Vercel Cron call `/api/cron/close-stale-prs` to close pull requests older than a day. Without it that route returns 404. |
 | `FOUNDRY_MODEL_SMART` / `_BUILD` / `_FAST` | Sonnet 5.5 / Sonnet 5.5 / Haiku 5.5 | Models for each tier. |
-| `ADMIN_TOKEN` | none | Turns on the admin dashboard. Use a long random value. |
+| `ADMIN_TOKEN` | none | Turns on the admin dashboard. Must be at least 24 characters, not counting spaces around it, or the dashboard stays off; use a random value of 32 characters or more. |
 
 An empty or invalid number falls back to its default, so `FOUNDRY_LIVE_PER_HOUR=` does not mean "zero runs".
 
@@ -98,13 +98,19 @@ Live runs use Haiku 5.5 for the researcher and release agent, and Sonnet 5.5 for
 - A run stops, and stops spending, when the visitor closes the page.
 - Limits per browser, per network and per day. They are shared across instances in Upstash Redis when `KV_REST_API_URL` and `KV_REST_API_TOKEN` are set, and kept per instance in memory otherwise, so without Redis they are a brake and not a hard cap. With Redis set, a run is not started live while Redis cannot be reached: the visitor gets the labelled simulation and is told the counter can't be reached.
 - The hard cap is the spend limit set in the Anthropic console. Set one.
-- Ideas are limited to 160 characters, and ideas asking for logins or payment details are turned down before any agent runs. `FOUNDRY_LIVE=off`, or **Pause live runs** in the admin dashboard, turns live runs off at any time.
+- Ideas are limited to 160 characters, and ideas asking for logins or payment details are turned down before any agent runs. `FOUNDRY_LIVE=off`, or **Pause live runs** in the admin dashboard, turns live runs off at any time. With Redis set, the pause is kept there, so it holds on every server instance and after a restart; without Redis it is held in memory on one instance, so use `FOUNDRY_LIVE=off` there. A visitor whose run is paused gets the labelled simulation and is told live runs are paused.
+- What a pause does and does not do:
+  - It stops **new** live runs. A run that already started is not stopped: it finishes, within the run route's 300-second limit (`maxDuration` in `app/api/run/route.ts`) and the $0.60 cap.
+  - A pause is obeyed at once on every server instance. After a **resume**, other server instances may keep refusing live runs for up to a minute, because each one trusts a pause it has seen for that long without asking Redis again.
+  - The form's hint ("Your idea runs live…" or "Live runs are off right now…") comes from `GET /api/run`, which follows a pause or a resume within about a minute, and says live runs are off whenever the pause state is not known (Redis can't be reached).
+  - `scripts/record-live-runs.ts` and `scripts/run-eval.ts` call the pipeline directly from a developer's machine. The dashboard pause does not stop them.
 
 ## Security
 
 - **Headers:** every response carries a Content-Security-Policy limited to the site itself (no framing, no plugins, no other origins), `X-Content-Type-Options`, `X-Frame-Options`, a referrer policy, a permissions policy and a cross-origin opener policy (`lib/securityHeaders.ts`, wired in `next.config.ts`). The policy is left out in development. Admin pages and `/api/admin/*` are never cached.
 - **Admin session:** the cookie is HttpOnly, Secure and SameSite=Strict, and holds a signed expiry the server checks, so a copied cookie stops working after 8 hours. State-changing admin requests that a browser says came from another site are refused (`blockCrossSite`). Login is limited to five tries per address per 15 minutes, and the token comparison is constant-time.
 - **Inputs:** request bodies are capped at 4 KB (`readJsonBody`). The visitor's idea is cleaned and checked (`validateIdea`), and the agents are told it is data, not instructions. The agents' file writes are allowlisted, the sandbox runs their code with the network off, and the finished app runs in a sandboxed frame whose CSP allows no network (`previewHeaders`).
+- **The pause switch is shared and fails closed:** with Redis set, **Pause live runs** is stored in Redis and read together with the live-run counts, so every server instance obeys it and a cold start does not forget it. If it cannot be read, the run is refused like any other failed check, and if a pause or resume cannot be confirmed, the dashboard says so instead of reporting it as done (when the pause state can't be read, it offers both **Pause** and **Resume**). Each instance remembers the pause state for up to a minute, only to refuse paused runs without a Redis request and to keep the public form from promising a live run; that memory can never allow a run. Resetting the visitor limits does not remove a pause, and a stored pause is still there after live runs are switched off and on again.
 - **Live-run limits fail closed:** when Redis is set and the count cannot be read or written (an outage, or its request quota ran out), the run is refused and shown as a labelled simulation with the reason, instead of being counted on one server instance. So an outage cannot hand every instance a fresh day's total (`FailClosedLiveBrake` in `lib/server/liveBrake.ts`). A refused run can still stay counted, on purpose: when taking its count back fails, or when the count was applied but its reply was lost or unusable. Taking a count back without knowing it was applied could undercount and let extra paid runs through, while a stray count only uses the budget up sooner.
 - **Secrets:** only `.env.example` is committed. The GitHub App key, the API key and the admin token live in Vercel. The cron route does not exist without `CRON_SECRET`.
 - **Known, not fixed:** `npm audit` reports 6 advisories in build-time and CLI dependencies (`zod` inside `@vercel/sandbox`, `postcss` inside `next`). Neither handles visitor input, and the only fixes are major version changes. Without Redis, live-run limits are per server instance, so the spend limit set in the Anthropic console is the real cap.
@@ -112,13 +118,13 @@ Live runs use Haiku 5.5 for the researcher and release agent, and Sonnet 5.5 for
 
 ## Admin dashboard
 
-Set `ADMIN_TOKEN` and open `/admin`. Without a token the page and its API return 404.
+Set `ADMIN_TOKEN` (at least 24 characters, not counting spaces around it) and open `/admin`. Without a token, or with a shorter one, the page and its API return 404.
 
 - **Overview cards:** runs, live runs, approval rate, average time, estimated cost, errors.
 - **Charts:** runs over time by mode, results, average time per agent.
 - **Table:** sortable, paged, with per-run details (rounds, tokens, time per agent, error).
 - **Filters:** time range, mode, result, and a search over idea text and visitor id.
-- **Actions:** pause or resume live runs, reset visitor limits, clear the log, export the filtered runs as CSV.
+- **Actions:** pause or resume live runs (on every server instance when Redis is set), reset visitor limits, clear the log, export the filtered runs as CSV.
 
 The run log is in Upstash Redis when `KV_REST_API_URL` and `KV_REST_API_TOKEN` are set. Otherwise it is in memory on one server instance (the last 500 runs) and resets on a restart or cold start. It only sees runs that reach the API; recorded examples replay in the visitor's browser and are not counted. It stores a short hash of each visitor's address, never the address. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how to back it with a database.
 

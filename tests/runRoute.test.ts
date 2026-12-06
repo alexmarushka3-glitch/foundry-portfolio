@@ -6,7 +6,7 @@ import type { FoundryEvent } from "@/lib/types";
 const pipeline = vi.hoisted(() => ({ runPipeline: vi.fn(), live: false }));
 vi.mock("@/lib/pipeline", () => ({
   runPipeline: pipeline.runPipeline,
-  liveEnabled: () => pipeline.live,
+  liveConfigured: () => pipeline.live,
 }));
 
 vi.mock("@/lib/liveRecordings.json", async () => {
@@ -16,7 +16,7 @@ vi.mock("@/lib/liveRecordings.json", async () => {
 
 import { GET, POST } from "@/app/api/run/route";
 import { FailClosedLiveBrake, RedisLiveBrake } from "@/lib/server/liveBrake";
-import { counterUnreachable } from "@/lib/server/rateLimit";
+import { counterUnreachable, livePausedReason } from "@/lib/server/rateLimit";
 import { HmacShareSigner } from "@/lib/server/shareSigner";
 import { MemoryShareStore, RedisShareStore } from "@/lib/server/shareStore";
 import { resetServerState, serverState } from "@/lib/server/state";
@@ -56,6 +56,111 @@ beforeEach(() => {
 describe("GET /api/run", () => {
   it("reports whether live runs are on", async () => {
     pipeline.live = true;
+    expect(await (await GET()).json()).toEqual({ live: true });
+  });
+
+  // The form builds its hint from this flag, so it must not promise a live run while live runs are paused, or
+  // while it is not known whether they are. The route is public with no rate limit, so it reads the pause from
+  // the brake's per-instance hint: at most one small database read a minute, never one per page load.
+  describe("with a database", () => {
+    const limits = { perHour: 2, perDay: 12 };
+    const PAUSE_KEY = "foundry:admin:paused";
+    /** A fake database that can go down, a clock, and server instances on both. `requests` counts every try. */
+    function database() {
+      const fake = fakeUpstash();
+      const state = { up: true, requests: 0 };
+      const clock = { now: Date.UTC(2026, 11, 5, 12) };
+      const fetchFn = (async (...args: Parameters<typeof fetch>) => {
+        state.requests += 1;
+        if (!state.up) throw new Error("database unreachable");
+        return fake.fetchFn(...args);
+      }) as typeof fetch;
+      const instance = () =>
+        new FailClosedLiveBrake(
+          new RedisLiveBrake(limits, { ...fake.config, fetchFn }, () => clock.now),
+          limits,
+          () => {},
+          () => clock.now,
+        );
+      return { fake, state, clock, instance };
+    }
+    const live = async () => ((await (await GET()).json()) as { live: boolean }).live;
+
+    it("says live when live runs are set up and known not to be paused", async () => {
+      pipeline.live = true;
+      const db = database();
+      serverState().liveLimiter = db.instance();
+      expect(await (await GET()).json()).toEqual({ live: true });
+    });
+
+    it("says not live while live runs are paused, also on an instance that did not handle the pause", async () => {
+      pipeline.live = true;
+      const db = database();
+      const admin = db.instance();
+      await admin.setPaused(true);
+      serverState().liveLimiter = admin;
+      expect(await (await GET()).json()).toEqual({ live: false });
+      serverState().liveLimiter = db.instance();
+      expect(await (await GET()).json()).toEqual({ live: false });
+    });
+
+    it("says not live when the pause state is not known (the database can't be reached)", async () => {
+      pipeline.live = true;
+      const db = database();
+      db.state.up = false;
+      serverState().liveLimiter = db.instance();
+      expect(await (await GET()).json()).toEqual({ live: false });
+    });
+
+    it("asks the database at most once a minute per instance, with one small read, across many page loads", async () => {
+      pipeline.live = true;
+      const db = database();
+      serverState().liveLimiter = db.instance();
+      for (let i = 0; i < 100; i++) expect(await live()).toBe(true);
+      expect(db.state.requests).toBe(1);
+      expect(db.fake.calls[0].commands).toEqual([["GET", PAUSE_KEY]]);
+      db.clock.now += 59_999;
+      expect(await Promise.all(Array.from({ length: 50 }, live))).not.toContain(false);
+      expect(db.state.requests).toBe(1);
+      db.clock.now += 1;
+      for (let i = 0; i < 100; i++) expect(await live()).toBe(true);
+      expect(db.state.requests).toBe(2);
+      // The same holds while the database is down: one failed try a minute, not one per page load.
+      db.state.up = false;
+      db.clock.now += 60_000;
+      for (let i = 0; i < 100; i++) expect(await live()).toBe(false);
+      expect(db.state.requests).toBe(3);
+    });
+
+    it("follows a pause and a resume made on another instance within a minute", async () => {
+      pipeline.live = true;
+      const db = database();
+      serverState().liveLimiter = db.instance();
+      expect(await live()).toBe(true);
+      const admin = db.instance();
+      await admin.setPaused(true);
+      db.clock.now += 60_000;
+      expect(await live()).toBe(false);
+      await admin.setPaused(false);
+      db.clock.now += 60_000;
+      expect(await live()).toBe(true);
+    });
+
+    it("asks the database nothing when live runs are not set up", async () => {
+      pipeline.live = false;
+      const db = database();
+      serverState().liveLimiter = db.instance();
+      expect(await (await GET()).json()).toEqual({ live: false });
+      expect(db.state.requests).toBe(0);
+    });
+  });
+
+  it("follows the pause held in memory when there is no database, as before", async () => {
+    pipeline.live = true;
+    expect(await (await GET()).json()).toEqual({ live: true });
+    await serverState().liveLimiter.setPaused(true);
+    expect(await (await GET()).json()).toEqual({ live: false });
+    await serverState().liveLimiter.setPaused(false);
     expect(await (await GET()).json()).toEqual({ live: true });
   });
 });
@@ -152,6 +257,66 @@ describe("POST /api/run limits", () => {
     await (await post(idea("A habit tracker one"), { "x-forwarded-for": "198.51.100.7" })).text();
     expect(optionsOf()).toMatchObject({ allowLive: false, reason: counterUnreachable });
     expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a typed idea as a simulation, with the paused reason, when another instance paused live runs", async () => {
+    pipeline.live = true;
+    const limits = { perHour: 2, perDay: 12 };
+    const fake = fakeUpstash();
+    const clock = { now: Date.UTC(2026, 11, 5, 12) };
+    const instance = () =>
+      new FailClosedLiveBrake(
+        new RedisLiveBrake(limits, fake.config, () => clock.now),
+        limits,
+        () => {},
+        () => clock.now,
+      );
+    await instance().setPaused(true); // the instance that handled the admin's click
+    serverState().liveLimiter = instance(); // the instance that gets the visitor's run
+    await (await post(idea("A habit tracker one"), { "x-forwarded-for": "198.51.100.7" })).text();
+    expect(optionsOf()).toEqual(
+      expect.objectContaining({ allowLive: false, reason: livePausedReason }),
+    );
+    // Not counted, and found out in the run's one database request (plus the one taking the counts back).
+    expect((await serverState().liveLimiter.snapshot()).usedToday).toBe(0);
+    await instance().setPaused(false);
+    // This instance learned "paused" a moment ago and trusts that for up to a minute (tests/pauseSwitch.test.ts).
+    clock.now += 60_000;
+    await (await post(idea("A habit tracker two"), { "x-forwarded-for": "198.51.100.7" })).text();
+    expect(optionsOf().allowLive).toBe(true);
+    expect(optionsOf().reason).toBeUndefined();
+  });
+
+  it("shows a typed idea as a simulation, with the paused reason, when paused in memory (no database)", async () => {
+    pipeline.live = true;
+    await serverState().liveLimiter.setPaused(true);
+    await (await post(idea("A habit tracker one"), { "x-forwarded-for": "198.51.100.7" })).text();
+    expect(optionsOf()).toEqual(
+      expect.objectContaining({ allowLive: false, reason: livePausedReason }),
+    );
+    await serverState().liveLimiter.setPaused(false);
+    await (await post(idea("A habit tracker two"), { "x-forwarded-for": "198.51.100.7" })).text();
+    expect(optionsOf().allowLive).toBe(true);
+  });
+
+  it("never signs a paused run's files, so a paused run cannot get a hosted link", async () => {
+    pipeline.live = true;
+    const fake = fakeUpstash();
+    const limits = { perHour: 2, perDay: 12 };
+    const brake = new FailClosedLiveBrake(new RedisLiveBrake(limits, fake.config), limits);
+    await brake.setPaused(true);
+    serverState().liveLimiter = brake;
+    serverState().shares = new RedisShareStore(fake.config);
+    serverState().shareSigner = new HmacShareSigner(async () => Buffer.alloc(32, 5));
+    const files = { "index.html": "<!doctype html><html></html>" };
+    pipeline.runPipeline.mockImplementation(
+      async (_req: string, emit: (e: FoundryEvent) => void) => {
+        emit({ type: "files", files });
+        emit({ type: "finish", ms: 1, rounds: 1, approved: true });
+      },
+    );
+    const events = await readLines(await post(NICK));
+    expect(events.find((e) => e.type === "files")).toEqual({ type: "files", files });
   });
 
   it("gives each browser on a shared network its own runs, up to the network's hourly cap", async () => {

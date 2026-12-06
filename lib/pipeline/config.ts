@@ -1,5 +1,3 @@
-import { serverState } from "../server/state";
-
 // Live runs default to the cheaper models. Override with env vars to try bigger ones.
 // Recorded runs used Haiku 5.5, Sonnet 5.5 and Fable 5.1; their model names are stored with them.
 export const MODELS = {
@@ -35,15 +33,13 @@ export const MAX_ROUNDS = 2;
 export const ROUND_TIME_BUDGET_MS = 100_000;
 
 /**
- * Live runs need a key on the server. They can be switched off with FOUNDRY_LIVE=off,
- * or paused from the admin dashboard.
+ * Whether this deployment is set up for live runs: a key on the server, and not switched off with FOUNDRY_LIVE=off.
+ * This is configuration only. Whether an admin has paused live runs is a separate question, answered by the live
+ * brake (lib/server/liveBrake.ts) when a run is requested, because with a database the pause is kept there.
+ * The public flag (GET /api/run) combines this with the brake's pause hint.
  */
 export function liveConfigured(): boolean {
   return Boolean(process.env.ANTHROPIC_API_KEY) && process.env.FOUNDRY_LIVE !== "off";
-}
-
-export function liveEnabled(): boolean {
-  return liveConfigured() && !serverState().admin.livePaused;
 }
 
 /**

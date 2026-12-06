@@ -1,6 +1,7 @@
+import { resetAdminTokenWarning } from "./adminAuth";
 import { envInt } from "./env";
 import { createLiveBrake, type LiveBrake } from "./liveBrake";
-import { SlidingWindowLimiter } from "./rateLimit";
+import { createLoginBrake, type LoginBrake } from "./loginBrake";
 import { createShareBrake, type ShareBrake } from "./shareBrake";
 import { createShareSigner, type ShareSigner } from "./shareSigner";
 import { createShareStore, type ShareStore } from "./shareStore";
@@ -13,12 +14,16 @@ type ServerState = {
   startedAt: number;
   runLog: RunStore;
   liveLimiter: LiveBrake;
-  loginLimiter: SlidingWindowLimiter;
+  /** Admin sign-in tries per address. Shared through the database when one is connected. */
+  loginLimiter: LoginBrake;
   /** Hosted app links: where the apps are kept and how often links may be made. */
   shares: ShareStore;
   shareBrake: ShareBrake;
   shareSigner: ShareSigner;
-  /** Admin kill switch. `paused` turns live runs off until someone turns them back on. */
+  /**
+   * The admin kill switch when there is no database: this instance's memory, read and written through
+   * `liveLimiter`. With a database the pause is kept there instead (see lib/server/liveBrake.ts) and this stays false.
+   */
   admin: { livePaused: boolean };
 };
 
@@ -31,17 +36,23 @@ function openRunLog(): RunStore {
 }
 
 export function serverState(): ServerState {
-  g.__foundry ??= {
+  if (g.__foundry) return g.__foundry;
+  const admin = { livePaused: false };
+  g.__foundry = {
     startedAt: Date.now(),
     runLog: openRunLog(),
-    liveLimiter: createLiveBrake({
-      // A live run with tools costs roughly 20 cents, so these keep a bad day to a couple of dollars.
-      perHour: envInt("FOUNDRY_LIVE_PER_HOUR", 2),
-      // People on one Wi-Fi share an address; each browser gets its own perHour, up to this many for the network.
-      perNetworkHour: envInt("FOUNDRY_LIVE_PER_NETWORK_HOUR", 6),
-      perDay: envInt("FOUNDRY_LIVE_PER_DAY", 12),
-    }),
-    loginLimiter: new SlidingWindowLimiter(5, 15 * 60_000),
+    liveLimiter: createLiveBrake(
+      {
+        // A live run with tools costs roughly 20 cents, so these keep a bad day to a couple of dollars.
+        perHour: envInt("FOUNDRY_LIVE_PER_HOUR", 2),
+        // People on one Wi-Fi share an address; each browser gets its own perHour, up to this many for the network.
+        perNetworkHour: envInt("FOUNDRY_LIVE_PER_NETWORK_HOUR", 6),
+        perDay: envInt("FOUNDRY_LIVE_PER_DAY", 12),
+      },
+      process.env,
+      admin,
+    ),
+    loginLimiter: createLoginBrake(),
     shares: createShareStore(),
     shareSigner: createShareSigner(),
     // Links last up to SHARE_MAX_SECONDS, so the day total (not a separate cap) is what bounds how many exist at once.
@@ -49,7 +60,7 @@ export function serverState(): ServerState {
       perHour: envInt("FOUNDRY_SHARE_PER_HOUR", 5),
       perDay: envInt("FOUNDRY_SHARE_PER_DAY", 40),
     }),
-    admin: { livePaused: false },
+    admin,
   };
   return g.__foundry;
 }
@@ -57,4 +68,5 @@ export function serverState(): ServerState {
 /** Test helper: forget everything. */
 export function resetServerState(): void {
   delete g.__foundry;
+  resetAdminTokenWarning();
 }

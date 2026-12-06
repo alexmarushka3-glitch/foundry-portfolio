@@ -1,16 +1,10 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { findServerRecording } from "../server/liveRecordings";
+import { livePausedReason } from "../server/rateLimit";
 import { serverState } from "../server/state";
 import type { AgentName, Emit } from "../types";
 import { runAgent, type LlmClient, type RunContext } from "./agentRunner";
-import {
-  liveConfigured,
-  liveEnabled,
-  MAX_ROUNDS,
-  MODELS,
-  modelParams,
-  ROUND_TIME_BUDGET_MS,
-} from "./config";
+import { liveConfigured, MAX_ROUNDS, MODELS, modelParams, ROUND_TIME_BUDGET_MS } from "./config";
 import { AGENT_SPECS } from "./prompts";
 import { replayOnServer } from "./replay";
 import {
@@ -26,7 +20,7 @@ import { e2ePassed, validatorApproved } from "./verdicts";
 import { createWorkspace, type Workspace } from "./workspace";
 
 export type { AgentName, FoundryEvent, Emit, Gate, Mode } from "../types";
-export { costOf, liveConfigured, liveEnabled } from "./config";
+export { costOf, liveConfigured } from "./config";
 export type { LlmClient } from "./agentRunner";
 
 export type RunOptions = {
@@ -71,7 +65,6 @@ function describeBrowser(b: { runs: number; last?: BrowserReport } | undefined):
   return `Browser run (real Chromium, in a sandbox): ${b.last.summary}\n${b.last.output}`;
 }
 
-const PAUSED_REASON = "Live runs are paused right now, so this run is a simulation.";
 const UNAVAILABLE_REASON = "Live mode isn't available right now, so this run is a simulation.";
 
 /**
@@ -90,14 +83,16 @@ export async function runPipeline(
   if (recorded) return replayOnServer(recorded, emit, pace, opts.signal);
 
   const t0 = Date.now();
-  const wantLive = opts.allowLive !== false && (opts.client !== undefined || liveEnabled());
+  // The run route asks the live brake first, which knows the limits and the admin's pause (shared by every
+  // instance when there is a database), and passes `allowLive: false` with the reason. The check of this
+  // instance's memory below only covers a caller that did not ask the brake, on a server with no database.
+  const pausedHere = liveConfigured() && serverState().admin.livePaused;
+  const wantLive =
+    opts.allowLive !== false && (opts.client !== undefined || (liveConfigured() && !pausedHere));
   let client: LlmClient | null = wantLive
     ? (opts.client ?? (new Anthropic() as unknown as LlmClient))
     : null;
-  let reason = client
-    ? undefined
-    : (opts.reason ??
-      (liveConfigured() && serverState().admin.livePaused ? PAUSED_REASON : undefined));
+  let reason = client ? undefined : (opts.reason ?? (pausedHere ? livePausedReason : undefined));
 
   // A one-token check before the real run. If the key is wrong, the account is out of credit,
   // or the API is down, the visitor gets the labelled simulation instead of an error.
