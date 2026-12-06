@@ -155,9 +155,11 @@ export default function ControlPanel({
         ) : (
           <>
             A pause stops new live runs; runs already started finish. With a database connected, a
-            pause holds on every server instance and after a restart (after a resume, other
-            instances may keep refusing for up to a minute); without one it is held in memory on
-            this server instance. To turn live runs off for good, set <code>FOUNDRY_LIVE=off</code>.
+            pause holds on every server instance and after a restart. Runs are refused everywhere at
+            once; the public form can take up to a minute to stop offering live runs, and after a
+            resume other instances may keep refusing for up to a minute. Without a database the
+            pause is held in memory on this server instance. To turn live runs off for good, set{" "}
+            <code>FOUNDRY_LIVE=off</code>.
           </>
         )}
       </p>

@@ -406,7 +406,9 @@ export class FailClosedLiveBrake implements LiveBrake {
       this.hintRead ??= this.readHint().finally(() => (this.hintRead = undefined));
       await this.hintRead;
     }
-    return this.hint?.paused ?? null;
+    // Only a fresh hint counts. If the read's result was dropped (a pause change here overtook it) and nothing
+    // newer was learned, the answer is "not known", never an old "not paused".
+    return this.hintIsFresh() ? (this.hint?.paused ?? null) : null;
   }
 
   private async readHint(): Promise<void> {
