@@ -15,6 +15,13 @@ export function themedApp(files: Record<string, string>, theme: KitTheme): strin
   if (/<html\b[^>]*\bdata-theme=/i.test(index)) {
     throw new Error("the fixture sets its own data-theme; leave that to the script");
   }
+  // The kit's page links base.css itself, and a fixture must match the kit. Without the link nothing would be
+  // written in and the picture would show an unstyled page that looks like a broken theme.
+  if (!/<link\b[^>]*\bhref=["'](?:\.\/)?base\.css["']/i.test(index)) {
+    throw new Error(
+      'the fixture\'s index.html does not link base.css (<link rel="stylesheet" href="base.css" />)',
+    );
+  }
   const themed =
     theme === "plain" ? index : index.replace(/<html\b/i, `<html data-theme="${theme}"`);
   return bundleApp({ ...files, "index.html": themed, "base.css": BASE_CSS });
