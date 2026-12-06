@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Habit tracker</title>
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main id="app">
+      <h1>Habit tracker</h1>
+      <p class="hint">Check off each habit today to keep its streak going.</p>
+
+      <div class="card">
+        <div class="row">
+          <div class="stat accent grow">
+            <span>Done today</span>
+            <strong id="count">3 of 5</strong>
+          </div>
+          <span class="badge">Best streak: 12 days</span>
+        </div>
+        <label for="today" class="sr-only">Today's progress</label>
+        <progress id="today" max="5" value="3"></progress>
+      </div>
+
+      <div class="card">
+        <h2>Today</h2>
+        <ul class="list" id="habits"></ul>
+      </div>
+
+      <div class="card">
+        <label for="new-habit">New habit</label>
+        <div class="row">
+          <input id="new-habit" class="grow" placeholder="Read 10 pages" />
+          <button type="button" id="add">Add habit</button>
+        </div>
+        <p class="message" id="message" role="status"></p>
+      </div>
+
+      <h2>Last week</h2>
+      <div class="empty">Nothing here yet. Finish a full week to see it.</div>
+    </main>
+    <script src="app.js"></script>
+    <script src="ui.js"></script>
+  </body>
+</html>
