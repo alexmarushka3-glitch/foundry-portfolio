@@ -263,6 +263,12 @@ h4 {
     opacity 180ms var(--ease-out),
     visibility 0s 180ms;
 }
+/* before the page's own script has loaded, a small script in the page marks <html> while the hero's logo and
+   name are under the nav (lib/navBrandScript.ts): the link shows then, so a page opened part-way down has it */
+html[data-nav-brand="show"] .brand[data-shown="false"] {
+  visibility: visible;
+  opacity: 1;
+}
 .nav nav {
   justify-self: center;
   display: flex;

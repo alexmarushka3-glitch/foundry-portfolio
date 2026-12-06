@@ -189,6 +189,82 @@ describe("NavBrand", () => {
     expect(disconnect).toHaveBeenCalledTimes(1);
   });
 
+  it("watches the nav itself for a change of height where the browser can, not only window resizes", () => {
+    const { made, disconnect } = stubObserver();
+    const resize: { callback: () => void; watched: Element[]; disconnect: () => void }[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        private record: (typeof resize)[number];
+        constructor(callback: () => void) {
+          this.record = { callback, watched: [], disconnect: vi.fn() };
+          resize.push(this.record);
+        }
+        observe(el: Element) {
+          this.record.watched.push(el);
+        }
+        disconnect() {
+          this.record.disconnect();
+        }
+      },
+    );
+    const height = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue({ height: 64 } as DOMRect);
+    const listen = vi.spyOn(window, "addEventListener");
+    const { container, unmount } = render(<Page />);
+    expect(resize).toHaveLength(1);
+    expect(resize[0].watched).toEqual([container.querySelector("header.nav")]);
+    expect(listen.mock.calls.filter(([type]) => type === "resize")).toHaveLength(0);
+    // a font loading late makes the phone nav taller, with no window resize
+    height.mockReturnValue({ height: 71 } as DOMRect);
+    act(() => resize[0].callback());
+    expect(made).toHaveLength(2);
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(made[1].options?.rootMargin).toBe("-71px 0px 0px 0px");
+    unmount();
+    expect(resize[0].disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it("has a pre-paint script in the page's head, so the logo can show before the page's own script has loaded", () => {
+    const layout = readFileSync(join(process.cwd(), "app", "layout.tsx"), "utf8");
+    const head = layout.slice(layout.indexOf("<head>"), layout.indexOf("</head>"));
+    expect(head).toContain("<script dangerouslySetInnerHTML={{ __html: NAV_BRAND_SCRIPT }} />");
+    expect(layout).toContain('import { NAV_BRAND_SCRIPT } from "@/lib/navBrandScript";');
+    // the link itself carries no script: React would warn about one whenever it draws the link in the browser
+    expect(renderToStaticMarkup(<NavBrand />)).not.toContain("<script");
+    const css = readFileSync(join(process.cwd(), "app", "globals.css"), "utf8");
+    const hidden = css.indexOf('\n.brand[data-shown="false"] {');
+    const override = css.match(
+      /\nhtml\[data-nav-brand="show"\] \.brand\[data-shown="false"\] \{([^}]*)\}/,
+    );
+    expect(override, "a rule that shows the link when the script has marked the page").toBeTruthy();
+    expect(override![1]).toMatch(/visibility:\s*visible/);
+    expect(override![1]).toMatch(/opacity:\s*1/);
+    expect(override!.index!).toBeGreaterThan(hidden);
+  });
+
+  it("takes over from the pre-paint script only once it knows where the hero is", () => {
+    const done = vi.fn();
+    (window as { __navBrandDone?: () => void }).__navBrandDone = done;
+    try {
+      const { made } = stubObserver();
+      render(<Page />);
+      expect(done).not.toHaveBeenCalled();
+      act(() => made[0].callback([{ isIntersecting: false }]));
+      expect(done).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("link", { name: "Foundry" }).getAttribute("data-shown")).toBe("true");
+      cleanup();
+      // with nothing to watch it is shown at once, and takes over at once
+      vi.unstubAllGlobals();
+      done.mockClear();
+      render(<Page />);
+      expect(done).toHaveBeenCalledTimes(1);
+    } finally {
+      delete (window as { __navBrandDone?: () => void }).__navBrandDone;
+    }
+  });
+
   it("is simply shown when there is no hero to wait for, or the browser cannot watch one", () => {
     // no IntersectionObserver in this jsdom
     const first = render(<Page />);

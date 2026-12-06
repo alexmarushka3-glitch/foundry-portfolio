@@ -358,6 +358,48 @@ test("a page opened part-way down shows the nav logo and name straight away", as
   await expect(page.locator("header.nav .brand")).toBeVisible();
 });
 
+test("a page opened part-way down shows the nav logo even when the page's own script never loads", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  // every script file fails; only the small script inside the page itself can run
+  await page.route(/\.js(\?|$)/, (route) => route.abort());
+  await page.goto("/#about");
+  await expect(page.locator(".hero h1")).not.toBeInViewport();
+  const brand = page.locator("header.nav .brand");
+  await expect(brand).toBeVisible();
+  await expect(brand).toHaveCSS("opacity", "1");
+  // and it still waits while the hero's own logo and name are on screen
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.locator(".hero h1")).toBeInViewport();
+  await expect(brand).toBeHidden();
+});
+
+// Checked in Chrome and Firefox on Dec 5, 2026: Enter on an in-page link moves the browser's place in the page to
+// the link's target, so the nav logo hiding at the top leaves no focus stuck on something invisible.
+test("Enter on the nav logo goes to the top, and Tab carries on from the first hero button", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await page.locator("#about").scrollIntoViewIfNeeded();
+  const brand = page.locator("header.nav .brand");
+  await expect(brand).toBeVisible();
+  // Shift+Tab from the first section link reaches the nav logo (both are in the sticky nav, so the page does
+  // not scroll); Enter takes the page back to the top
+  await page.locator("header.nav nav a").first().focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(brand).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".hero h1")).toBeInViewport();
+  await expect(brand).toBeHidden();
+  await expect(brand).not.toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".hero-actions a").first()).toBeFocused();
+});
+
 // The closing band ("Try it yourself") was removed on Dec 1, 2026 at Alex's request.
 test("the page ends with About and its contact links, then the footer, with no closing band", async ({
   page,

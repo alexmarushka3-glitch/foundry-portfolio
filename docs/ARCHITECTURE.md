@@ -36,6 +36,7 @@ components/              React UI.
 
 lib/                     Everything that isn't React or HTTP.
   profile.ts, reality.ts All the page copy (see "Reference notes").
+  navBrandScript.ts      Small script in the page's head: shows the nav's logo on a page opened part-way down, until NavBrand has loaded.
   types.ts               Shared types: AgentName, FoundryEvent (the stream protocol), Mode.
   agents.ts              Labels and one-line jobs for the eight agents (what the page shows).
   run.ts                 Run and step types, frames at a moment. Browser and server safe.
