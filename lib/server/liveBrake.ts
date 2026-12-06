@@ -5,6 +5,7 @@ import {
   browserUsedUp,
   counterUnreachable,
   dayUsedUp,
+  livePausedReason,
   networkLimit,
   networkUsedUp,
   type LiveLimits,
@@ -14,6 +15,11 @@ import { upstashConfig, upstashPipeline, upstashTransaction, type UpstashConfig 
 // The brake on live (paid) runs. Memory alone is per server instance and resets on a cold start. With an
 // Upstash Redis database connected, the counts are shared by every instance and survive restarts, and a run is
 // refused while the database cannot be reached.
+//
+// The brake also holds the admin's pause switch ("Pause live runs"), because every live run already asks the brake.
+// With a database the pause is one key there, read in the same request as the counts, so it holds on every
+// instance and after a cold start, and a pause that cannot be read refuses the run like any other failed check.
+// Without a database it is a boolean in this instance's memory.
 
 export type LiveBrakeSnapshot = {
   perHour: number;
@@ -32,33 +38,63 @@ export type LiveBrakeSnapshot = {
    * Absent once a later check works. Other instances keep their own; see `FailClosedLiveBrake`.
    */
   lastCheckFailedAt?: number;
+  /**
+   * Set when the pause switch could not be read just now, so it is not known whether live runs are paused.
+   * The `paused` that comes with it is a placeholder, not a real "not paused".
+   */
+  pauseUnreadable?: boolean;
 };
+
+/** What a brake reports: the limits and counts, plus whether the admin paused live runs. */
+export type LiveBrakeState = LiveBrakeSnapshot & { paused: boolean };
+
+/** Where the pause is kept when there is no database: `admin` in lib/server/state.ts. */
+export type PauseMemory = { livePaused: boolean };
 
 export interface LiveBrake {
   /** Returns null when the run may go live, or the reason it can't (shown to the visitor). */
   check(visitor: string, browser?: string): Promise<string | null>;
   /** Resolves to false when nothing was reset (the counts could not be reached), true otherwise. */
   reset(): Promise<boolean>;
-  snapshot(): Promise<LiveBrakeSnapshot>;
+  /**
+   * Pause or resume live runs. Resolves to true when the change was stored, and to false when it was not (the
+   * database could not be reached), so the caller never reports a pause that did not happen.
+   */
+  setPaused(paused: boolean): Promise<boolean>;
+  snapshot(): Promise<LiveBrakeState>;
 }
 
 export class MemoryLiveBrake implements LiveBrake {
-  constructor(private limiter: LiveLimiter) {}
+  constructor(
+    private limiter: LiveLimiter,
+    private memory: PauseMemory = { livePaused: false },
+  ) {}
   async check(visitor: string, browser?: string) {
+    if (this.memory.livePaused) return livePausedReason; // asked before counting, so a paused run is not counted
     return this.limiter.check(visitor, browser);
   }
+  /** Resets the counts only: a pause stays on. */
   async reset() {
     this.limiter.reset();
     return true;
   }
+  async setPaused(paused: boolean) {
+    this.memory.livePaused = paused;
+    return true;
+  }
   async snapshot() {
-    return this.limiter.snapshot();
+    return { ...this.limiter.snapshot(), paused: this.memory.livePaused };
   }
 }
 
 const DAY_MS = 86_400_000;
 const nextUtcMidnight = (now: number) => Math.floor(now / DAY_MS) * DAY_MS + DAY_MS;
 const PREFIX = "foundry:live:";
+/**
+ * The admin's pause switch: the key exists while live runs are paused, with no expiry. It is outside `PREFIX` on
+ * purpose, so "Reset visitor limits" (which deletes `foundry:live:*`) can never remove a pause.
+ */
+export const PAUSE_KEY = "foundry:admin:paused";
 
 /**
  * Counts in Redis. Each browser and each network get a count per hour, the whole site gets a count per UTC day
@@ -71,6 +107,9 @@ const PREFIX = "foundry:live:";
  * - the count was applied but its reply was lost or unusable, so the run is refused and nothing is taken back.
  * Taking a count back without knowing it was applied could undercount and let extra paid runs through, while a
  * stray count only uses the budget up sooner.
+ *
+ * The pause switch is read in the same transaction as the counts, so a run costs no extra request and a paused
+ * run is refused (and its counts taken back) like a run over a limit.
  */
 export class RedisLiveBrake implements LiveBrake {
   constructor(
@@ -88,26 +127,31 @@ export class RedisLiveBrake implements LiveBrake {
     const mine = `${PREFIX}b:${hash(browserKey(visitor, browser))}`;
     const net = `${PREFIX}n:${hash(visitor)}`;
     const day = this.dayKey();
-    const [b, n, d] = await upstashTransaction(this.config, [
+    const [b, n, d, , , , pause] = await upstashTransaction(this.config, [
       ["INCR", mine],
       ["INCR", net],
       ["INCR", day],
       ["EXPIRE", mine, 3600, "NX"],
       ["EXPIRE", net, 3600, "NX"],
       ["EXPIRE", day, 172_800, "NX"],
+      ["GET", PAUSE_KEY],
     ]);
     // A reply without three whole-number counts is no answer. Throwing here refuses the run (see FailClosedLiveBrake):
     // a missing or odd count compared with a limit would otherwise read as "under it".
     if (![b, n, d].every((count) => Number.isInteger(count)))
       throw new Error("the live brake got a reply without usable counts");
+    // The same for the pause switch: null means "not paused", but no answer at all means it is not known.
+    if (pause === undefined) throw new Error("the live brake got a reply without the pause switch");
     const reason =
-      Number(d) > this.limits.perDay
-        ? dayUsedUp
-        : Number(b) > this.limits.perHour
-          ? browserUsedUp(this.limits)
-          : Number(n) > networkLimit(this.limits)
-            ? networkUsedUp(this.limits)
-            : null;
+      pause !== null
+        ? livePausedReason
+        : Number(d) > this.limits.perDay
+          ? dayUsedUp
+          : Number(b) > this.limits.perHour
+            ? browserUsedUp(this.limits)
+            : Number(n) > networkLimit(this.limits)
+              ? networkUsedUp(this.limits)
+              : null;
     if (reason)
       await upstashTransaction(this.config, [
         ["DECR", mine],
@@ -131,18 +175,36 @@ export class RedisLiveBrake implements LiveBrake {
     return found;
   }
 
+  /** Deletes the counts only. The pause key is outside `PREFIX`, and is filtered out here as well. */
   async reset(): Promise<boolean> {
-    const keys = await this.keys(`${PREFIX}*`);
+    const keys = (await this.keys(`${PREFIX}*`)).filter(
+      (key) => key.startsWith(PREFIX) && key !== PAUSE_KEY,
+    );
     if (keys.length) await upstashPipeline(this.config, [["DEL", ...keys]]);
     return true;
   }
 
-  async snapshot(): Promise<LiveBrakeSnapshot> {
-    const [[used], visitors] = await Promise.all([
-      upstashPipeline(this.config, [["GET", this.dayKey()]]),
+  /** Throws when the database did not store the change (see `FailClosedLiveBrake.setPaused`). */
+  async setPaused(paused: boolean): Promise<boolean> {
+    const [reply] = await upstashPipeline(this.config, [
+      paused ? ["SET", PAUSE_KEY, "1"] : ["DEL", PAUSE_KEY],
+    ]);
+    if (paused ? reply !== "OK" : !Number.isInteger(reply))
+      throw new Error("the live brake got an unexpected reply to a pause change");
+    return true;
+  }
+
+  async snapshot(): Promise<LiveBrakeState> {
+    const [[used, pause], visitors] = await Promise.all([
+      upstashPipeline(this.config, [
+        ["GET", this.dayKey()],
+        ["GET", PAUSE_KEY],
+      ]),
       this.keys(`${PREFIX}b:*`),
     ]);
+    if (pause === undefined) throw new Error("the live brake got a reply without the pause switch");
     return {
+      paused: pause !== null,
       perHour: this.limits.perHour,
       perNetworkHour: networkLimit(this.limits),
       perDay: this.limits.perDay,
@@ -207,11 +269,26 @@ export class FailClosedLiveBrake implements LiveBrake {
   }
 
   /**
+   * A pause or resume that the database did not store resolves to false, with a note in the server log, so the
+   * admin action can say it did not take effect. Nothing is kept on this instance instead: a pause only this
+   * instance knew about would look done while other instances kept running live runs.
+   */
+  async setPaused(paused: boolean): Promise<boolean> {
+    try {
+      return await this.primary.setPaused(paused);
+    } catch (err) {
+      this.failed(paused ? "pause" : "resume", "the pause switch was not changed", err);
+      return false;
+    }
+  }
+
+  /**
    * Two separate facts, so the admin page still builds and says what is true: `countsUnreadable` when this read
    * failed (the limits, with placeholder counts), and `lastCheckFailedAt` when this instance's last check failed.
    * Either can be set without the other (writes failing while reads work, or the other way round).
+   * The pause switch is read with the counts, so a failed read also sets `pauseUnreadable`.
    */
-  async snapshot(): Promise<LiveBrakeSnapshot> {
+  async snapshot(): Promise<LiveBrakeState> {
     const refusing =
       this.lastCheckFailedAt === undefined ? {} : { lastCheckFailedAt: this.lastCheckFailedAt };
     try {
@@ -226,19 +303,25 @@ export class FailClosedLiveBrake implements LiveBrake {
         dayResetsAt: nextUtcMidnight(this.now()),
         visitorsTracked: 0,
         countsUnreadable: true,
+        paused: false,
+        pauseUnreadable: true,
         ...refusing,
       };
     }
   }
 }
 
-/** Redis (refusing live runs while it cannot be reached) when the Upstash REST variables are set, memory otherwise. */
+/**
+ * Redis (refusing live runs while it cannot be reached) when the Upstash REST variables are set, memory otherwise.
+ * `memory` is where the pause switch is kept when there is no database; with one it is not used.
+ */
 export function createLiveBrake(
   limits: LiveLimits,
   env: Record<string, string | undefined> = process.env,
+  memory?: PauseMemory,
 ): LiveBrake {
   const config = upstashConfig(env);
   return config
     ? new FailClosedLiveBrake(new RedisLiveBrake(limits, config), limits)
-    : new MemoryLiveBrake(new LiveLimiter(limits));
+    : new MemoryLiveBrake(new LiveLimiter(limits), memory);
 }

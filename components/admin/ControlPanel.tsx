@@ -69,16 +69,22 @@ export default function ControlPanel({
       </button>
     );
 
+  // The pause switch could not be read: `livePaused` is a placeholder then, so neither "Paused" nor "On" is known.
   const status = !server.liveConfigured
     ? { text: "Off: no API key, or FOUNDRY_LIVE=off", tone: "off" }
-    : server.livePaused
-      ? { text: "Paused from this dashboard", tone: "warn" }
-      : refusing
-        ? {
-            text: "Last live-run check on this server failed; the next run checks again",
-            tone: "warn",
-          }
-        : { text: "On", tone: "on" };
+    : limits.pauseUnreadable
+      ? {
+          text: "The pause switch can't be read right now, so it is not known whether live runs are paused",
+          tone: "warn",
+        }
+      : server.livePaused
+        ? { text: "Paused from this dashboard", tone: "warn" }
+        : refusing
+          ? {
+              text: "Last live-run check on this server failed; the next run checks again",
+              tone: "warn",
+            }
+          : { text: "On", tone: "on" };
 
   return (
     <section className="card controls" aria-labelledby="controls-title">
@@ -136,8 +142,9 @@ export default function ControlPanel({
           "In this sample, these buttons only change what is on your screen. Nothing is sent anywhere."
         ) : (
           <>
-            Pausing is held in memory on this server instance. To turn live runs off for good, set{" "}
-            <code>FOUNDRY_LIVE=off</code>.
+            With a database connected, a pause holds on every server instance and after a restart;
+            without one it is held in memory on this server instance. To turn live runs off for
+            good, set <code>FOUNDRY_LIVE=off</code>.
           </>
         )}
       </p>

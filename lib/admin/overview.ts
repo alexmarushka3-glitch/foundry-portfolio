@@ -1,4 +1,4 @@
-import { liveConfigured, liveEnabled, MODELS } from "../pipeline/config";
+import { liveConfigured, MODELS } from "../pipeline/config";
 import type { LiveBrakeSnapshot } from "../server/liveBrake";
 import type { RunRecord } from "../server/runLog";
 import { serverState } from "../server/state";
@@ -15,7 +15,9 @@ export type AdminOverview = {
   server: {
     uptimeMs: number;
     liveConfigured: boolean;
+    /** An admin paused live runs. With a database this is the shared switch, the same on every server instance. */
     livePaused: boolean;
+    /** Configured, and known not to be paused. False when the pause can't be read (`limits.pauseUnreadable`). */
     liveEnabled: boolean;
     models: typeof MODELS;
     limits: LiveBrakeSnapshot;
@@ -33,8 +35,20 @@ export type AdminActionResult = AdminOverview & { actionFailed?: string };
 export const LIMITS_NOT_RESET =
   "The visitor limits may not have been reset: the live-run counter could not be reached. Try again later.";
 
+/** Shown when "Pause live runs" could not be stored. It does not say what the switch is now: that may be unknown. */
+export const PAUSE_NOT_SAVED =
+  "The pause was NOT saved: the database that holds it could not be reached, so live runs may still be on. Try again, or set FOUNDRY_LIVE=off to turn them off.";
+
+/** Shown when "Resume live runs" could not be stored. */
+export const RESUME_NOT_SAVED =
+  "The resume was NOT saved: the database that holds the pause could not be reached, so live runs may still be paused. Try again later.";
+
 export async function buildOverview(now: number = Date.now()): Promise<AdminOverview> {
   const state = serverState();
+  // One read of the brake gives the counts and the pause switch. The switch goes in `server.livePaused`, where
+  // the dashboard has always looked for it; `limits` keeps its shape.
+  const { paused, ...limits } = await state.liveLimiter.snapshot();
+  const configured = liveConfigured();
   return {
     generatedAt: now,
     runs: await state.runLog.list(),
@@ -42,11 +56,11 @@ export async function buildOverview(now: number = Date.now()): Promise<AdminOver
     logPersistent: state.runLog.persistent,
     server: {
       uptimeMs: now - state.startedAt,
-      liveConfigured: liveConfigured(),
-      livePaused: state.admin.livePaused,
-      liveEnabled: liveEnabled(),
+      liveConfigured: configured,
+      livePaused: paused,
+      liveEnabled: configured && !paused && !limits.pauseUnreadable,
       models: MODELS,
-      limits: await state.liveLimiter.snapshot(),
+      limits,
     },
     recorded: recordedExamples(),
   };

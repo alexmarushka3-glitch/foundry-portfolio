@@ -1,5 +1,11 @@
 import { ADMIN_ACTIONS } from "@/lib/admin/actions";
-import { LIMITS_NOT_RESET, buildOverview, type AdminActionResult } from "@/lib/admin/overview";
+import {
+  LIMITS_NOT_RESET,
+  PAUSE_NOT_SAVED,
+  RESUME_NOT_SAVED,
+  buildOverview,
+  type AdminActionResult,
+} from "@/lib/admin/overview";
 import { requireAdmin } from "@/lib/server/adminAuth";
 import { readJsonBody } from "@/lib/server/runApi";
 import { serverState } from "@/lib/server/state";
@@ -8,7 +14,8 @@ export const runtime = "nodejs";
 
 /**
  * The dashboard's key actions. Each returns the fresh overview so the page can update in one round trip, with
- * `actionFailed` added when the action did not happen (a limits reset while the counter can't be reached).
+ * `actionFailed` added when the action did not happen (a pause, a resume or a limits reset while the database that
+ * holds them can't be reached). A pause is never reported as done unless it was stored.
  */
 export async function POST(req: Request) {
   const denied = requireAdmin(req);
@@ -25,10 +32,10 @@ export async function POST(req: Request) {
   let actionFailed: string | undefined;
   switch (action) {
     case "pause-live":
-      state.admin.livePaused = true;
+      if (!(await state.liveLimiter.setPaused(true))) actionFailed = PAUSE_NOT_SAVED;
       break;
     case "resume-live":
-      state.admin.livePaused = false;
+      if (!(await state.liveLimiter.setPaused(false))) actionFailed = RESUME_NOT_SAVED;
       break;
     case "reset-limits":
       if (!(await state.liveLimiter.reset())) actionFailed = LIMITS_NOT_RESET;

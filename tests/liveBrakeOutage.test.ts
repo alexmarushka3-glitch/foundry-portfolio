@@ -15,6 +15,9 @@ describe("live brake when the database is down or erroring", () => {
     reset: async () => {
       throw new Error("down");
     },
+    setPaused: async () => {
+      throw new Error("down");
+    },
     snapshot: async () => {
       throw new Error("down");
     },

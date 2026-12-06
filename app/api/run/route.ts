@@ -1,5 +1,5 @@
 import { encodeEvent } from "@/lib/ndjson";
-import { liveEnabled, runPipeline } from "@/lib/pipeline";
+import { liveConfigured, runPipeline } from "@/lib/pipeline";
 import { findServerRecording } from "@/lib/server/liveRecordings";
 import { createRecorder, hashVisitor } from "@/lib/server/runLog";
 import {
@@ -18,9 +18,13 @@ import type { FoundryEvent } from "@/lib/types";
 export const runtime = "nodejs";
 export const maxDuration = 300; // a live run takes about 1 to 2 minutes; a second round adds about as much
 
-/** Tells the page whether requests built in the form can run live. */
+/**
+ * Tells the page whether requests built in the form can run live. It answers from the configuration alone: this
+ * route is public and has no rate limit, so it never asks the database. An admin's pause is found out when a run
+ * is requested (the brake below), and that run is then shown as a labelled simulation with the reason.
+ */
 export async function GET() {
-  return Response.json({ live: liveEnabled() });
+  return Response.json({ live: liveConfigured() });
 }
 
 export async function POST(req: Request) {
@@ -34,10 +38,12 @@ export async function POST(req: Request) {
   const address = visitorAddress(req.headers);
   const browser = browserId(req.headers);
 
-  // Recorded examples never cost anything, so only other requests count against the limits.
+  // Recorded examples never cost anything, so only other requests count against the limits. The same check
+  // answers whether an admin has paused live runs (and refuses the run if that cannot be read).
+  const couldGoLive = liveConfigured() && !findServerRecording(request);
   let allowLive = true;
   let reason: string | undefined;
-  if (liveEnabled() && !findServerRecording(request)) {
+  if (couldGoLive) {
     reason = (await state.liveLimiter.check(address, browser.id)) ?? undefined;
     allowLive = !reason;
   }
@@ -47,8 +53,7 @@ export async function POST(req: Request) {
   // waited for briefly: a slow database means this run just has no link.
   const signing =
     allowLive &&
-    liveEnabled() &&
-    !findServerRecording(request) &&
+    couldGoLive &&
     shareEnabled() &&
     state.shares.persistent &&
     (await prepareWithin(state.shareSigner, 1500));

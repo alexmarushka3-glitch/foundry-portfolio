@@ -6,7 +6,6 @@ import type { FoundryEvent } from "@/lib/types";
 const pipeline = vi.hoisted(() => ({ runPipeline: vi.fn(), live: false }));
 vi.mock("@/lib/pipeline", () => ({
   runPipeline: pipeline.runPipeline,
-  liveEnabled: () => pipeline.live,
   liveConfigured: () => pipeline.live,
 }));
 

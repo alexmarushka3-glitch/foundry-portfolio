@@ -276,7 +276,7 @@ describe("the admin dashboard and the shared pause", () => {
     const res = await act("pause-live");
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.actionFailed).toMatch(/^Live runs are NOT paused/);
+    expect(body.actionFailed).toMatch(/^The pause was NOT saved/);
     expect(body.server).toMatchObject({ livePaused: false, liveEnabled: true });
     coldStart();
     expect((await overview()).server.livePaused).toBe(false);
@@ -286,7 +286,7 @@ describe("the admin dashboard and the shared pause", () => {
     await act("pause-live");
     db.state.pauseWrites = false;
     const body = await (await act("resume-live")).json();
-    expect(body.actionFailed).toMatch(/^Live runs are still paused/);
+    expect(body.actionFailed).toMatch(/^The resume was NOT saved/);
     expect(body.server).toMatchObject({ livePaused: true, liveEnabled: false });
   });
 
@@ -298,7 +298,7 @@ describe("the admin dashboard and the shared pause", () => {
     expect(server.liveEnabled).toBe(false);
     // A pause pressed during the outage is reported as not stored.
     expect((await (await act("pause-live")).json()).actionFailed).toMatch(
-      /^Live runs are NOT paused/,
+      /^The pause was NOT saved/,
     );
   });
 
