@@ -54,10 +54,21 @@ describe("Home page", () => {
     expect(screen.getAllByRole("link", { name: "Build a web app" })).toHaveLength(1);
   });
 
+  it("has one nav brand link, reachable by its name and shown when the browser cannot watch the hero", () => {
+    render(<Home />);
+    const link = screen.getByRole("link", { name: "Foundry" });
+    expect(link.className).toBe("brand");
+    expect(link.getAttribute("href")).toBe("#top");
+    expect(link.getAttribute("data-shown")).toBe("true");
+  });
+
   it("shows the logo in the nav and next to the title, hidden from screen readers", () => {
     const { container } = render(<Home />);
     const marks = container.querySelectorAll("svg[aria-hidden='true']");
     expect(container.querySelector(".nav .brand svg")).toBeTruthy();
+    // the nav's copy is the first thing in the header, and there is only one
+    expect(container.querySelector("header.nav")!.firstElementChild?.className).toBe("brand");
+    expect(container.querySelectorAll("a.brand")).toHaveLength(1);
     expect(container.querySelector(".hero .hero-mark")).toBeTruthy();
     expect(marks.length).toBeGreaterThanOrEqual(2);
   });
@@ -79,6 +90,29 @@ describe("Home page", () => {
     expect(side.querySelector(".hero-lede")).toBeTruthy();
     expect(side.querySelector(".hero-actions")).toBeTruthy();
     expect([...side.children].map((c) => c.className)).toEqual(["hero-lede", "hero-actions"]);
+  });
+
+  it("has no <mark> element and no duplicate id on the full page, and the steps section is named by its heading", () => {
+    const { container } = render(<Home />);
+    expect(container.querySelectorAll("mark")).toHaveLength(0);
+    const ids = [...container.querySelectorAll("[id]")].map((e) => e.id);
+    expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+    expect(container.querySelectorAll("#steps-title")).toHaveLength(1);
+    expect(screen.getByRole("region", { name: "What a live run does" })).toBeTruthy();
+  });
+
+  it("shows the word Foundry beside the hero logo, as the page's visible h1", () => {
+    const { container } = render(<Home />);
+    const h1 = container.querySelector(".hero .lockup > h1")!;
+    expect(h1.textContent).toBe("Foundry");
+    expect(h1.className).toBe("hero-name");
+    expect(h1.classList.contains("sr-only")).toBe(false);
+    expect(h1.getAttribute("aria-hidden")).toBeNull();
+    // the mark comes first, the word after it (side by side)
+    expect([...container.querySelector(".hero .lockup")!.children].map((c) => c.tagName)).toEqual([
+      "svg",
+      "H1",
+    ]);
   });
 
   it("names the site in the nav and links the sections in page order, with no projects or made-up dashboard on the home page", () => {

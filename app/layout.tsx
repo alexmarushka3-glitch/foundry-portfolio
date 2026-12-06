@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Schibsted_Grotesk } from "next/font/google";
 import "./globals.css";
+import { NAV_BRAND_SCRIPT } from "@/lib/navBrandScript";
 import { profile } from "@/lib/profile";
 
 const sans = Schibsted_Grotesk({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
@@ -27,6 +28,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        {/* shows the nav's logo on a page opened part-way down, before the page's own script has loaded */}
+        <script dangerouslySetInnerHTML={{ __html: NAV_BRAND_SCRIPT }} />
       </head>
       <body>
         {children}

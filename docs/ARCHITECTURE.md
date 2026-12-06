@@ -30,11 +30,13 @@ components/              React UI.
   HowItWorks.tsx         The still "How it works" diagram in the case study (see "Reference notes").
   AgentIcon.tsx          The eight 24px agent glyphs used in the pipeline drawing and the diagram.
   Logo.tsx               The mark, used in the nav and hero.
+  NavBrand.tsx           The nav's small logo and name: hidden while the hero's own are on screen.
   EvalCard.tsx           Measured-runs card. Off the page since Nov 1, 2026 (see "Reference notes").
   admin/                 Dashboard: AdminDashboard, KpiCards, FilterBar, RunsTable, ControlPanel, charts, useAdminData.
 
 lib/                     Everything that isn't React or HTTP.
   profile.ts, reality.ts All the page copy (see "Reference notes").
+  navBrandScript.ts      Small script in the page's head: shows the nav's logo on a page opened part-way down, until NavBrand has loaded.
   types.ts               Shared types: AgentName, FoundryEvent (the stream protocol), Mode.
   agents.ts              Labels and one-line jobs for the eight agents (what the page shows).
   run.ts                 Run and step types, frames at a moment. Browser and server safe.

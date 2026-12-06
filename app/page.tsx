@@ -2,6 +2,7 @@ import DemoLink from "@/components/DemoLink";
 import { FactsStrip, Statement, Steps } from "@/components/home/Intro";
 import { AboutSection, ProjectSection, ScopeSection, SiteFooter } from "@/components/home/Lower";
 import Logo from "@/components/Logo";
+import NavBrand from "@/components/NavBrand";
 import Stage from "@/components/Stage";
 import ThemeToggle from "@/components/ThemeToggle";
 import { profile } from "@/lib/profile";
@@ -17,10 +18,7 @@ export default function Home() {
         Skip to content
       </a>
       <header className="nav">
-        <a href="#top" className="brand">
-          <Logo size={26} />
-          <span>{profile.headline}</span>
-        </a>
+        <NavBrand />
         <nav aria-label="Sections">
           <a href="#demo">Demo</a>
           <a href="#project">Project</a>
@@ -37,7 +35,7 @@ export default function Home() {
         <section className="hero">
           <div className="lockup">
             <Logo className="hero-mark" />
-            <h1 className="sr-only">{profile.headline}</h1>
+            <h1 className="hero-name">{profile.headline}</h1>
           </div>
           <p className="hero-tagline">{profile.tagline}</p>
           <div className="hero-side">

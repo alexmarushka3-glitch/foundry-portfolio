@@ -23,15 +23,15 @@ colors:
 typography:
   display:
     fontFamily: "Schibsted Grotesk, system-ui, sans-serif"
-    fontSize: "clamp(3.4rem, 10vw, 7rem)"
-    fontWeight: 600
-    lineHeight: 0.95
-    letterSpacing: "-0.045em"
+    fontSize: "min(clamp(3rem, 7vw, 4.75rem), 15vw)"
+    fontWeight: 700
+    lineHeight: 1
+    letterSpacing: "-0.04em"
   headline:
     fontFamily: "Schibsted Grotesk, system-ui, sans-serif"
-    fontSize: "clamp(1.55rem, 3.4vw, 2.4rem)"
+    fontSize: "clamp(1.6rem, 3vw, 2.25rem)"
     fontWeight: 550
-    lineHeight: 1.12
+    lineHeight: 1.1
     letterSpacing: "-0.025em"
   title:
     fontFamily: "Schibsted Grotesk, system-ui, sans-serif"
@@ -156,8 +156,8 @@ A cool neutral pair, one amber accent, and two status colors that each come in a
 **Character:** a humanist grotesque with a sharp, slightly editorial edge, set tight at large sizes and open at body size. The mono face appears only where something is machine output.
 
 ### Hierarchy
-- **Display:** not used at present. The word Foundry is visible only in the nav; in the hero it is a screen-reader-only h1 next to the logo mark.
-- **Headline** (550, clamp 2 to 3rem, 1.06, -0.03em): the tagline, which is the hero's visible title. It sits beside the logo mark (64 to 88px, at the left edge of the content), max 38 characters wide with room kept on its right, balanced wrapping: two lines on a wide screen, three on a tablet. The lede and the buttons go under it at its left edge. Below 640px the mark stacks above it.
+- **Display** (700, clamp 3 to 4.75rem, 1, -0.04em): the word Foundry, the page's h1, beside the hero's logo mark (64 to 88px, at the left edge of the content). The nav's small logo and name stay hidden while this is on screen and fade in once it has scrolled under the nav.
+- **Headline** (550, clamp 1.6 to 2.25rem, 1.1, -0.025em): the tagline, under the logo and the name at the left edge, max 38 characters wide, balanced wrapping: two lines on a wide screen. From 901px the lede and the buttons sit in a right-hand column (27rem, behind a thin rule) that ends level with the tagline's last line; at 900px and below they stack under the tagline.
 - **Title** (600, clamp 1.5 to 2rem, 1.2): section headings. The stage title is slightly smaller.
 - **Body** (400, 1.0625rem, 1.6): paragraphs, max about 62 characters wide; the hero lede is muted and capped at 30rem. In "The project in short" and "About" the content sits under the section heading, not beside it.
 - **Label** (400, 0.9rem): form labels and captions.
