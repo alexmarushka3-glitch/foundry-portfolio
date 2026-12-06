@@ -12,6 +12,7 @@ import {
 } from "@/lib/server/adminAuth";
 import {
   FallbackLoginBrake,
+  DATABASE_REST_MS,
   MemoryLoginBrake,
   REFUSAL_MEMORY_MS,
   RedisLoginBrake,
@@ -672,14 +673,38 @@ describe("the sign-in limit: review fixes (December 2026)", () => {
         throw new Error("down");
       },
     };
-    const broken = new FallbackLoginBrake(down, memory, warn);
+    // Only the clear fails here (the checks work), so the database is asked and its error is a warning.
+    const clearFails: LoginBrake = {
+      hit: async () => true,
+      clear: async () => {
+        throw new Error("down");
+      },
+    };
+    const broken = new FallbackLoginBrake(clearFails, memory, warn);
     for (let i = 0; i < 5; i++) await broken.hit("192.0.2.1");
-    warn.mockClear();
     await expect(broken.clear("192.0.2.1")).resolves.toBeUndefined();
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0][0]).toMatch(/login brake: clear failed/);
     expect(warn.mock.calls[0][0]).not.toContain("192.0.2.1");
     expect(await memory.hit("192.0.2.1")).toBe(true); // memory was cleared
+
+    // When the checks fail too, the database is being rested: clear does not ask it, and does not wait on it.
+    const cleared = vi.fn(async () => {
+      throw new Error("down");
+    });
+    const resting = new FallbackLoginBrake(
+      {
+        hit: async () => {
+          throw new Error("down");
+        },
+        clear: cleared,
+      },
+      new MemoryLoginBrake(),
+      () => {},
+    );
+    await resting.hit("192.0.2.1");
+    await expect(resting.clear("192.0.2.1")).resolves.toBeUndefined();
+    expect(cleared).not.toHaveBeenCalled();
   });
 
   it("in Redis: a count that is not a whole number is no answer, so the fallback uses memory", async () => {
@@ -719,9 +744,91 @@ describe("the sign-in limit: review fixes (December 2026)", () => {
     const out: boolean[] = [];
     for (let i = 0; i < 6; i++) out.push(await brake.hit("192.0.2.1"));
     expect(out).toEqual([true, true, true, true, true, false]);
-    // Six questions, six odd replies: the sixth try is refused by memory and then noted for a minute.
-    expect(warn).toHaveBeenCalledTimes(6);
+    // One question, one odd reply, one warning: after that the database is rested and memory answers alone.
+    expect(warn).toHaveBeenCalledTimes(1);
     expect(await brake.hit("192.0.2.1")).toBe(false);
-    expect(warn).toHaveBeenCalledTimes(6); // refused from the note: the database was not asked again
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("many tries at once from a locked-out address cost one database call, not one each", async () => {
+    const fake = fakeUpstash();
+    const brake = new FallbackLoginBrake(
+      new RedisLoginBrake(fake.config),
+      new MemoryLoginBrake(),
+      () => {},
+    );
+    for (let i = 0; i < 5; i++) expect(await brake.hit("192.0.2.1")).toBe(true);
+    expect(fake.calls).toHaveLength(5);
+    // 200 tries sent together: none has an answer yet when the others arrive.
+    const burst = await Promise.all(Array.from({ length: 200 }, () => brake.hit("192.0.2.1")));
+    expect(burst.every((allowed) => allowed === false)).toBe(true);
+    expect(fake.calls).toHaveLength(6);
+  });
+
+  it("tries sent together from one address get one answer between them, never several guesses for one count", async () => {
+    const fake = fakeUpstash();
+    const brake = new FallbackLoginBrake(
+      new RedisLoginBrake(fake.config),
+      new MemoryLoginBrake(),
+      () => {},
+    );
+    const burst = await Promise.all(Array.from({ length: 50 }, () => brake.hit("192.0.2.1")));
+    expect(burst.filter(Boolean)).toHaveLength(1); // one was checked and allowed; the rest were refused unasked
+    expect(fake.calls).toHaveLength(1);
+    expect([...fake.data.values()]).toEqual([1]); // and one try was counted, not fifty
+    // Another address at the same moment is not held up by it.
+    const [a, b] = await Promise.all([brake.hit("192.0.2.1"), brake.hit("192.0.2.2")]);
+    expect([a, b]).toEqual([true, true]);
+  });
+
+  it("after the database fails a check it is rested for half a minute, then asked again", async () => {
+    let t = 1_000_000;
+    let up = false;
+    const asked = vi.fn(async () => {
+      if (!up) throw new Error("down");
+      return true;
+    });
+    const warn = vi.fn();
+    const brake = new FallbackLoginBrake(
+      { hit: asked, clear: async () => {} },
+      new MemoryLoginBrake(() => t),
+      warn,
+      () => t,
+    );
+    // Five tries during the outage: one question (which fails), then memory alone. Still limited to five.
+    for (let i = 0; i < 5; i++) expect(await brake.hit("192.0.2.1")).toBe(true);
+    expect(await brake.hit("192.0.2.1")).toBe(false);
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+    // Another address during the rest: memory answers, the database is not asked.
+    expect(await brake.hit("192.0.2.2")).toBe(true);
+    expect(asked).toHaveBeenCalledTimes(1);
+    // Half a minute later the database is asked again, and it is back.
+    up = true;
+    t += DATABASE_REST_MS + 1;
+    expect(await brake.hit("192.0.2.3")).toBe(true);
+    expect(asked).toHaveBeenCalledTimes(2);
+  });
+
+  it("an address that used its tries here stays locked out when the database stops answering, even after the refusal note runs out", async () => {
+    // This is what the memory count is for: without it, an outage would hand a locked-out address five more tries.
+    const fake = fakeUpstash();
+    let t = 1_000_000;
+    let up = true;
+    const fetchFn = (async (...args: Parameters<typeof fetch>) => {
+      if (!up) throw new Error("database unreachable");
+      return fake.fetchFn(...(args as Parameters<typeof fake.fetchFn>));
+    }) as typeof fetch;
+    const brake = new FallbackLoginBrake(
+      new RedisLoginBrake({ ...fake.config, fetchFn }),
+      new MemoryLoginBrake(() => t),
+      () => {},
+      () => t,
+    );
+    for (let i = 0; i < 5; i++) expect(await brake.hit("192.0.2.1")).toBe(true);
+    expect(await brake.hit("192.0.2.1")).toBe(false); // the database refuses the sixth
+    t += REFUSAL_MEMORY_MS + 1; // the note of that refusal has run out
+    up = false; // and now the database is gone
+    expect(await brake.hit("192.0.2.1")).toBe(false); // memory still holds the five allowed tries
   });
 });

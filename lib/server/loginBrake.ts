@@ -74,15 +74,27 @@ export class RedisLoginBrake implements LoginBrake {
  * While the database answers, it alone decides: a try it refuses is not added to the memory count, so this instance
  * never keeps an address out for longer than the database does (beyond the short note below).
  *
- * A refusal is remembered here for REFUSAL_MEMORY_MS and repeated without asking the database again, so hammering
- * the sign-in route from a locked-out address costs at most one database request a minute on each instance and
- * cannot use up the request quota (which the live-run brake also depends on). The price: after a lockout ends, or
- * after a sign-in on another instance clears it, this instance can go on refusing for up to that minute.
+ * Three things keep the sign-in route from spending the database's request quota (which the live-run brake also
+ * depends on):
+ * - A refusal is remembered here for REFUSAL_MEMORY_MS and repeated without asking the database again, so hammering
+ *   from a locked-out address costs at most one database request a minute for that address on each instance. The
+ *   price: after a lockout ends, or after a sign-in on another instance clears it, this instance can go on refusing
+ *   that address for up to that minute.
+ * - One question at a time for each address: a try that arrives while another from the same address is still being
+ *   checked is refused at once and not counted. Sharing the first one's answer instead would hand out several
+ *   guesses for one count.
+ * - After the database fails a check, it is not asked again for DATABASE_REST_MS: this instance answers from its own
+ *   counter meanwhile. So a database that hangs costs one slow request, not one for every try, and a correct
+ *   sign-in is not held up by a second wait to clear the count.
+ * What this does not limit is tries from many different addresses: each new address still costs one request.
  */
 export const REFUSAL_MEMORY_MS = 60_000;
+export const DATABASE_REST_MS = 30_000;
 
 export class FallbackLoginBrake implements LoginBrake {
   private refusedUntil = new Map<string, number>();
+  private asking = new Set<string>();
+  private restUntil = 0;
 
   constructor(
     private primary: LoginBrake,
@@ -99,16 +111,30 @@ export class FallbackLoginBrake implements LoginBrake {
     return false;
   }
 
+  private resting(): boolean {
+    return this.restUntil > this.now();
+  }
+
+  private async fromMemory(address: string): Promise<boolean> {
+    return (await this.memory.hit(address)) || this.refuse(address);
+  }
+
   async hit(address: string): Promise<boolean> {
     if ((this.refusedUntil.get(address) ?? 0) > this.now()) return false; // refused a moment ago: no database call
+    if (this.resting()) return this.fromMemory(address); // the database just failed: not asked again yet
+    if (this.asking.has(address)) return false; // one question at a time for each address
+    this.asking.add(address);
     let allowed: boolean;
     try {
       allowed = await this.primary.hit(address);
     } catch (err) {
+      this.restUntil = this.now() + DATABASE_REST_MS;
       this.warn(
-        `login brake: check failed, using this instance's counters (${err instanceof Error ? err.message : "unknown"})`,
+        `login brake: check failed, using this instance's counters for a while (${err instanceof Error ? err.message : "unknown"})`,
       );
-      return (await this.memory.hit(address)) || this.refuse(address);
+      return this.fromMemory(address);
+    } finally {
+      this.asking.delete(address);
     }
     if (!allowed) return this.refuse(address);
     await this.memory.hit(address); // kept in step for an outage; the database's answer stands either way
@@ -117,11 +143,13 @@ export class FallbackLoginBrake implements LoginBrake {
 
   /**
    * Clears both counts. A database error must not fail the sign-in that asked for this: it is noted in the server
-   * log, and the count left in the database ends by itself when its 15 minutes are over.
+   * log, and the count left in the database ends by itself when its 15 minutes are over. While the database is
+   * being rested after a failed check it is not asked at all, so the sign-in does not wait on it.
    */
   async clear(address: string): Promise<void> {
     this.refusedUntil.delete(address);
     await this.memory.clear(address);
+    if (this.resting()) return;
     try {
       await this.primary.clear(address);
     } catch (err) {
