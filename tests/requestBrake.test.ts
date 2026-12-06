@@ -132,6 +132,15 @@ describe("POST /api/run with a typed idea, hammered from one address", () => {
     expect(fake.calls.length).toBeGreaterThan(before);
   });
 
+  it("without a database there is no quota to protect, so typed ideas are not limited", async () => {
+    resetServerState(); // a fresh state with no database connected: the run log is in memory
+    expect(serverState().runLog.persistent).toBe(false);
+    for (let i = 0; i < RUN_REQUESTS_PER_WINDOW + 10; i++) {
+      await post(idea);
+      expect(lastOptions().reason).not.toBe(tooManyRuns);
+    }
+  });
+
   it("a full counter refuses an address it does not know, with no database call", async () => {
     serverState().runRequests = new RequestBrake(
       RUN_REQUESTS_PER_WINDOW,
@@ -193,6 +202,30 @@ describe("POST /api/share, hammered from one address", () => {
     const before = fake.calls.length;
     await post();
     expect(fake.calls.length).toBeGreaterThan(before); // the window freed up: the share brake is asked again
+  });
+
+  it("requests with a wrong signature are counted too, so a loop of them stops reaching the signing key", async () => {
+    const files = { "index.html": APP };
+    const forged = (address = "203.0.113.7") =>
+      share(
+        new Request("https://foundry.example/api/share", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-forwarded-for": address },
+          body: JSON.stringify({ files, sig: "not-a-real-signature" }),
+        }),
+      );
+    const refresh = vi.spyOn(signer, "refresh");
+    const statuses: number[] = [];
+    for (let i = 0; i < SHARE_REQUESTS_PER_WINDOW; i++) statuses.push((await forged()).status);
+    expect(new Set(statuses)).toEqual(new Set([403])); // refused for the signature, and each one counted
+    const asked = refresh.mock.calls.length;
+    for (let i = 0; i < 20; i++) {
+      const res = await forged();
+      expect(res.status).toBe(429);
+      expect(await res.json()).toEqual({ error: tooManyLinkRequests });
+    }
+    expect(refresh.mock.calls.length).toBe(asked); // past the limit the signing key is not looked up again
+    refresh.mockRestore();
   });
 
   it("a full counter refuses an address it does not know, with no database call", async () => {

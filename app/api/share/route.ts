@@ -69,6 +69,15 @@ export async function POST(req: Request) {
     return json({ error: "That doesn't look like a finished web app." }, 400);
   }
 
+  // Everything below can ask the database (the signing key, then the share brake, two commands a request even when
+  // it refuses), so a well-formed request is counted in memory first (lib/server/requestBrake.ts) and refused here
+  // without asking it. Counting before the signature check matters: a loop of requests with a wrong signature
+  // would otherwise cost a database read each and never be counted.
+  const address = visitorAddress(req.headers);
+  const early = state.shareRequests.check(address);
+  if (early !== "ok")
+    return json({ error: early === "over" ? tooManyLinkRequests : linksBusy }, 429);
+
   // Only apps that came from a real run: a recording the site ships, or files the server signed when the run ended.
   if (!isShippedApp(files)) {
     if (!(await prepareWithin(state.shareSigner, 3000)))
@@ -97,12 +106,6 @@ export async function POST(req: Request) {
   const checked = checkSharedApp(html);
   if (!checked.ok) return json({ error: refusedMessage(checked.reason) }, 422);
 
-  const address = visitorAddress(req.headers);
-  // The share brake counts in the database, two commands a request even when it refuses, so the address is counted
-  // in memory first (lib/server/requestBrake.ts) and refused here, like a refusal of the brake, without asking it.
-  const early = state.shareRequests.check(address);
-  if (early !== "ok")
-    return json({ error: early === "over" ? tooManyLinkRequests : linksBusy }, 429);
   let counted = false;
   try {
     const refused = await state.shareBrake.check(address);

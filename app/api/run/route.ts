@@ -56,7 +56,9 @@ export async function POST(req: Request) {
   // memory first (lib/server/requestBrake.ts). Past that limit the run is the labelled simulation with the reason,
   // exactly as when the live brake refuses, and the database is asked and told nothing: no brake counters, and no
   // run-log entry (see `finally` below). Recorded examples are not counted here.
-  const early = typedIdea ? state.runRequests.check(address) : "ok";
+  // Only with a database connected: without one there is no quota to protect, and a developer (or the browser
+  // tests) typing ideas on one machine would otherwise run into the limit.
+  const early = typedIdea && state.runLog.persistent ? state.runRequests.check(address) : "ok";
   if (early !== "ok") {
     allowLive = false;
     reason = early === "over" ? tooManyRuns : limiterFull;
