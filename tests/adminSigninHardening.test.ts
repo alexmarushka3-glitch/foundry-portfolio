@@ -13,6 +13,7 @@ import {
 import {
   FallbackLoginBrake,
   MemoryLoginBrake,
+  REFUSAL_MEMORY_MS,
   RedisLoginBrake,
   createLoginBrake,
   type LoginBrake,
@@ -533,22 +534,73 @@ describe("admin sign-in: more security checks", () => {
 describe("the sign-in limit: review fixes (December 2026)", () => {
   const key = (fake: ReturnType<typeof fakeUpstash>) => [...fake.data.keys()];
 
-  it("an address this instance already refuses costs no database calls; another address still reaches the database", async () => {
+  it("a refused address costs at most one database call a minute; another address still reaches the database", async () => {
     const fake = fakeUpstash();
+    let t = 1_000_000;
     const brake = new FallbackLoginBrake(
       new RedisLoginBrake(fake.config),
-      new MemoryLoginBrake(),
+      new MemoryLoginBrake(() => t),
       () => {},
+      () => t,
     );
     for (let i = 0; i < 5; i++) expect(await brake.hit("192.0.2.1")).toBe(true);
     expect(fake.calls).toHaveLength(5);
+    // The sixth try asks the database once and is refused; the next nineteen are refused from the note of that.
     for (let i = 0; i < 20; i++) expect(await brake.hit("192.0.2.1")).toBe(false);
-    expect(fake.calls).toHaveLength(5);
-    expect(await brake.hit("192.0.2.2")).toBe(true);
     expect(fake.calls).toHaveLength(6);
+    expect(await brake.hit("192.0.2.2")).toBe(true);
+    expect(fake.calls).toHaveLength(7);
+    // A minute later the note has run out: one more question to the database, still refused there.
+    t += REFUSAL_MEMORY_MS + 1;
+    for (let i = 0; i < 20; i++) expect(await brake.hit("192.0.2.1")).toBe(false);
+    expect(fake.calls).toHaveLength(8);
   });
 
-  it("through the route: hammering from a locked-out address makes no database calls", async () => {
+  it("does not keep an address out for longer than the database does", async () => {
+    // Five failed tries were made through another instance, so the database refuses this address.
+    const fake = fakeUpstash();
+    const other = new RedisLoginBrake(fake.config);
+    for (let i = 0; i < 5; i++) await other.hit("192.0.2.1");
+    let t = 1_000_000;
+    const here = new FallbackLoginBrake(
+      new RedisLoginBrake(fake.config),
+      new MemoryLoginBrake(() => t),
+      () => {},
+      () => t,
+    );
+    // The owner, on the same address, tries here several times while locked out, a minute apart.
+    for (let i = 0; i < 6; i++) {
+      expect(await here.hit("192.0.2.1")).toBe(false);
+      t += REFUSAL_MEMORY_MS + 1;
+    }
+    // The database's 15 minutes end (its key expires). This instance must let the address in again at once:
+    // the refused tries were never added to its own count.
+    fake.data.clear();
+    fake.ttls.clear();
+    expect(await here.hit("192.0.2.1")).toBe(true);
+  });
+
+  it("a sign-in on another instance ends this instance's refusal within a minute", async () => {
+    const fake = fakeUpstash();
+    let t = 1_000_000;
+    const make = () =>
+      new FallbackLoginBrake(
+        new RedisLoginBrake(fake.config),
+        new MemoryLoginBrake(() => t),
+        () => {},
+        () => t,
+      );
+    const a = make();
+    const b = make();
+    for (let i = 0; i < 5; i++) expect(await a.hit("192.0.2.1")).toBe(true);
+    expect(await a.hit("192.0.2.1")).toBe(false);
+    await b.clear("192.0.2.1"); // what a successful sign-in on instance b does
+    expect(await a.hit("192.0.2.1")).toBe(false); // a still holds its note
+    t += REFUSAL_MEMORY_MS + 1;
+    expect(await a.hit("192.0.2.1")).toBe(true);
+  });
+
+  it("through the route: hammering from a locked-out address makes one database call, not thirty", async () => {
     process.env.ADMIN_TOKEN = "correct horse battery staple";
     const fake = fakeUpstash();
     process.env.KV_REST_API_URL = "https://redis.test";
@@ -565,10 +617,11 @@ describe("the sign-in limit: review fixes (December 2026)", () => {
       );
     for (let i = 0; i < 5; i++) expect((await attempt("192.0.2.1")).status).toBe(401);
     expect(fake.fetchFn).toHaveBeenCalledTimes(5);
+    // One question to the database for the first refused try, none for the twenty-nine after it.
     for (let i = 0; i < 30; i++) expect((await attempt("192.0.2.1")).status).toBe(429);
-    expect(fake.fetchFn).toHaveBeenCalledTimes(5);
-    expect((await attempt("192.0.2.2")).status).toBe(401);
     expect(fake.fetchFn).toHaveBeenCalledTimes(6);
+    expect((await attempt("192.0.2.2")).status).toBe(401);
+    expect(fake.fetchFn).toHaveBeenCalledTimes(7);
   });
 
   it("in memory: clear forgets one address and leaves the others", async () => {
@@ -666,6 +719,9 @@ describe("the sign-in limit: review fixes (December 2026)", () => {
     const out: boolean[] = [];
     for (let i = 0; i < 6; i++) out.push(await brake.hit("192.0.2.1"));
     expect(out).toEqual([true, true, true, true, true, false]);
-    expect(warn).toHaveBeenCalledTimes(5);
+    // Six questions, six odd replies: the sixth try is refused by memory and then noted for a minute.
+    expect(warn).toHaveBeenCalledTimes(6);
+    expect(await brake.hit("192.0.2.1")).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(6); // refused from the note: the database was not asked again
   });
 });

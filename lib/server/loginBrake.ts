@@ -68,30 +68,51 @@ export class RedisLoginBrake implements LoginBrake {
 /**
  * Keeps sign-in braked when the database is down: it answers from this instance's own counter (with a note in the
  * server log) instead of refusing everyone. Refusing would lock the owner out of the dashboard for the whole outage,
- * and the memory counter still slows guessing down. Every try is counted in memory as well, so an address that is
- * already locked out on this instance stays locked out when the database stops answering.
+ * and the memory counter still slows guessing down. Every try the database allows is counted in memory as well, so
+ * an address that has used its tries on this instance stays locked out when the database stops answering.
  *
- * An address this instance already refuses is refused without asking the database, so hammering the sign-in route
- * from one address cannot use up the database's request quota (which the live-run brake also depends on).
+ * While the database answers, it alone decides: a try it refuses is not added to the memory count, so this instance
+ * never keeps an address out for longer than the database does (beyond the short note below).
+ *
+ * A refusal is remembered here for REFUSAL_MEMORY_MS and repeated without asking the database again, so hammering
+ * the sign-in route from a locked-out address costs at most one database request a minute on each instance and
+ * cannot use up the request quota (which the live-run brake also depends on). The price: after a lockout ends, or
+ * after a sign-in on another instance clears it, this instance can go on refusing for up to that minute.
  */
+export const REFUSAL_MEMORY_MS = 60_000;
+
 export class FallbackLoginBrake implements LoginBrake {
+  private refusedUntil = new Map<string, number>();
+
   constructor(
     private primary: LoginBrake,
     private memory: LoginBrake,
     private warn: (message: string) => void = (m) => console.warn(m),
+    private now: () => number = Date.now,
   ) {}
 
+  private refuse(address: string): false {
+    const now = this.now();
+    // Drop notes that have run out, so the map only ever holds the last minute's refusals.
+    for (const [key, until] of this.refusedUntil) if (until <= now) this.refusedUntil.delete(key);
+    this.refusedUntil.set(address, now + REFUSAL_MEMORY_MS);
+    return false;
+  }
+
   async hit(address: string): Promise<boolean> {
-    // Refused here already: no database call. (Reaching the database below means memory allowed this try.)
-    if (!(await this.memory.hit(address))) return false;
+    if ((this.refusedUntil.get(address) ?? 0) > this.now()) return false; // refused a moment ago: no database call
+    let allowed: boolean;
     try {
-      return await this.primary.hit(address);
+      allowed = await this.primary.hit(address);
     } catch (err) {
       this.warn(
         `login brake: check failed, using this instance's counters (${err instanceof Error ? err.message : "unknown"})`,
       );
-      return true;
+      return (await this.memory.hit(address)) || this.refuse(address);
     }
+    if (!allowed) return this.refuse(address);
+    await this.memory.hit(address); // kept in step for an outage; the database's answer stands either way
+    return true;
   }
 
   /**
@@ -99,6 +120,7 @@ export class FallbackLoginBrake implements LoginBrake {
    * log, and the count left in the database ends by itself when its 15 minutes are over.
    */
   async clear(address: string): Promise<void> {
+    this.refusedUntil.delete(address);
     await this.memory.clear(address);
     try {
       await this.primary.clear(address);
