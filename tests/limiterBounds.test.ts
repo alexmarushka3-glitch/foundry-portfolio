@@ -5,7 +5,11 @@ import {
   MemoryLoginBrake,
   REFUSAL_MEMORY_MS,
 } from "@/lib/server/loginBrake";
-import { OPENS_PER_WINDOW, OpenBrake } from "@/lib/server/openBrake";
+import {
+  OPENS_OVERFLOW_PER_WINDOW,
+  OPENS_PER_WINDOW,
+  OpenBrake,
+} from "@/lib/server/openBrake";
 import {
   LiveLimiter,
   MAX_LIMITER_KEYS,
@@ -108,6 +112,44 @@ describe("SlidingWindowLimiter under a flood of different keys", () => {
     expect(l.hit("a")).toBe(false);
     c.advance(60_001);
     expect(l.hit("z")).toBe(true); // and the window frees the shared bucket like any other
+  });
+});
+
+describe("SlidingWindowLimiter: why a hit was refused, and stale keys", () => {
+  it("tryHit says whether a key is over its own limit or there is no room for it", () => {
+    const l = new SlidingWindowLimiter(1, 60_000, clock().now, { maxKeys: 1 });
+    expect(l.tryHit("a")).toBe("ok");
+    expect(l.tryHit("a")).toBe("over");
+    expect(l.tryHit("b")).toBe("full");
+    expect(l.used("b")).toBe(0);
+  });
+
+  it("the shared bucket can be given its own, larger limit", () => {
+    const l = new SlidingWindowLimiter(1, 60_000, clock().now, {
+      maxKeys: 1,
+      whenFull: "share",
+      sharedLimit: 3,
+    });
+    l.hit("a");
+    expect([l.hit("x"), l.hit("y"), l.hit("z"), l.hit("w")]).toEqual([true, true, true, false]);
+    expect(l.retryAfterMs("w")).toBe(60_000);
+    expect(l.hit("a")).toBe(false); // a held key keeps its own limit
+  });
+
+  it("a map full of expired keys can still refuse a new key until the next clean-up is due", () => {
+    const c = clock();
+    const l = new SlidingWindowLimiter(1, 60_000, c.now, { maxKeys: 2, pruneEveryMs: 10_000 });
+    l.hit("a");
+    l.hit("b");
+    c.advance(59_999);
+    expect(l.hit("c")).toBe(false); // this call ran the clean-up, one millisecond too early to drop anything
+    c.advance(2);
+    expect(l.used("a")).toBe(0); // both keys are stale now
+    expect(l.hit("c")).toBe(false); // but still held: the clean-up is not due again yet
+    c.advance(9_997);
+    expect(l.hit("c")).toBe(false);
+    c.advance(1); // ten seconds after the last clean-up
+    expect(l.hit("c")).toBe(true);
   });
 });
 
@@ -270,7 +312,7 @@ describe("the link-making brake in memory", () => {
     const brake = new MemoryShareBrake({ perHour: 2, perDay: 1000 }, clock().now, { maxKeys: 5 });
     for (let i = 0; i < 5; i++) expect(await brake.check(`198.51.100.${i}`)).toBeNull();
     for (let i = 0; i < 50; i++)
-      expect(await brake.check(`203.0.113.${i}`)).toMatch(/Save the app/);
+      expect(await brake.check(`203.0.113.${i}`)).toMatch(/Save the web app/);
     expect(await brake.check("198.51.100.0")).toBeNull(); // a known address still has its second link
     expect(await brake.check("198.51.100.0")).toMatch(/2 links this hour/);
   });
@@ -280,9 +322,11 @@ describe("the hosted-link opens limiter under a flood of different addresses", (
   it("never tracks more than its cap, and does not take hosted links down for addresses it has no room for", () => {
     const brake = new OpenBrake(clock().now, { maxKeys: 10 });
     for (let i = 0; i < 10; i++) expect(brake.check(`198.51.100.${i}`)).toBeNull();
-    // The map is full: the next addresses are served, out of one shared budget.
-    for (let i = 0; i < OPENS_PER_WINDOW; i++) expect(brake.check(`203.0.113.${i}`)).toBeNull();
-    expect(brake.check("203.0.113.200")).toBeGreaterThan(0);
+    // The map is full: the next addresses are served, out of one shared budget, ten times one address's.
+    expect(OPENS_OVERFLOW_PER_WINDOW).toBe(600);
+    for (let i = 0; i < OPENS_OVERFLOW_PER_WINDOW; i++)
+      expect(brake.check(`203.0.113.${i}`)).toBeNull();
+    expect(brake.check("203.0.113.200")).toBe(600); // refused: seconds until the shared budget frees up
     expect(brake.keys).toBe(10);
     // An address it already tracks keeps its own budget.
     for (let i = 0; i < OPENS_PER_WINDOW - 1; i++) expect(brake.check("198.51.100.0")).toBeNull();

@@ -3,8 +3,13 @@ import { GET as serveWrapper } from "@/app/a/[id]/route";
 import { GET as serveApp } from "@/app/a/[id]/app/route";
 import { GET as serveManifest } from "@/app/a/[id]/manifest.webmanifest/route";
 import { SHARED_APP_CONTENT_SECURITY_POLICY } from "@/lib/securityHeaders";
-import { OPENS_PER_WINDOW, OPENS_WINDOW_MS, OpenBrake } from "@/lib/server/openBrake";
-import { RedisShareStore } from "@/lib/server/shareStore";
+import {
+  OPENS_OVERFLOW_PER_WINDOW,
+  OPENS_PER_WINDOW,
+  OPENS_WINDOW_MS,
+  OpenBrake,
+} from "@/lib/server/openBrake";
+import { MemoryShareStore, RedisShareStore } from "@/lib/server/shareStore";
 import { resetServerState, serverState } from "@/lib/server/state";
 import { fakeUpstash } from "./fixtures/fakeUpstash";
 
@@ -175,5 +180,36 @@ describe("the hosted-link opens limit", () => {
       expect((await openApp(`2001:db8:1:2::${(i + 1).toString(16)}`, SAVED)).status).toBe(200);
     expect((await openApp("2001:db8:1:2:aaaa:bbbb:cccc:dddd", SAVED)).status).toBe(429);
     expect((await openApp("2001:db8:1:3::1", SAVED)).status).toBe(200);
+  });
+
+  it("an address already held keeps its own budget while the overflow bucket is used up", async () => {
+    serverState().openBrake = new OpenBrake(() => t, { maxKeys: 1 });
+    expect((await openApp("203.0.113.9", SAVED)).status).toBe(200); // held: the map is now full
+    for (let i = 0; i < OPENS_OVERFLOW_PER_WINDOW; i++)
+      expect((await openApp(`198.51.100.${i % 250}`, SAVED)).status).toBe(200);
+    // A wide flood has used the shared bucket up: a new visitor is refused, with no database call.
+    const calls = fake.calls.length;
+    expect((await openApp("192.0.2.1", SAVED)).status).toBe(429);
+    expect(fake.calls).toHaveLength(calls);
+    for (let i = 1; i < OPENS_PER_WINDOW; i++)
+      expect((await openApp("203.0.113.9", SAVED)).status).toBe(200);
+    expect((await openApp("203.0.113.9", SAVED)).status).toBe(429);
+  });
+
+  it("without a database there is nothing to protect, so opens are not limited (local development)", async () => {
+    const state = serverState();
+    const local = new MemoryShareStore();
+    await local.put(SAVED, APP);
+    state.shares = local;
+    for (let i = 0; i < OPENS_PER_WINDOW * 3; i++) {
+      expect((await openApp("127.0.0.1", SAVED)).status).toBe(200);
+      expect((await openManifest("127.0.0.1", SAVED)).status).toBe(200);
+    }
+    // With the database back, the same address starts from a full budget: nothing was counted meanwhile.
+    state.shares = new RedisShareStore(fake.config);
+    await state.shares.put(SAVED, APP);
+    for (let i = 0; i < OPENS_PER_WINDOW; i++)
+      expect((await openApp("127.0.0.1", SAVED)).status).toBe(200);
+    expect((await openApp("127.0.0.1", SAVED)).status).toBe(429);
   });
 });
