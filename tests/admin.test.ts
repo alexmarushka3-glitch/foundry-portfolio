@@ -178,7 +178,7 @@ describe("POST /api/admin/actions", () => {
     const body = await reset.json();
     expect(body.server.limits.countsUnreadable).toBe(true);
     // The admin is told nothing was reset, instead of a silent success.
-    expect(body.actionFailed).toMatch(/^The visitor limits were not reset/);
+    expect(body.actionFailed).toMatch(/^The visitor limits may not have been reset/);
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/live brake: reset failed/));
     // No check has failed on this instance yet, so the overview does not claim runs are being refused.
     expect(body.server.limits.lastCheckFailedAt).toBeUndefined();

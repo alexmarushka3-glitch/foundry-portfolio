@@ -83,7 +83,7 @@ describe("ControlPanel live-run count", () => {
       REFUSING + "3 of 12 live runs used today. 2 per browser and 6 per network per hour.",
     );
     expect(status(container)?.textContent?.trim()).toBe(
-      "Refusing live runs: this server's last counter check failed",
+      "Last live-run check on this server failed; the next run checks again",
     );
     expect(status(container)?.textContent).not.toMatch(/\bOn\b/);
     expect(status(container)?.className).toBe("live-status warn");

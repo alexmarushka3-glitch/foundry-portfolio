@@ -21,7 +21,7 @@ export function useAdminData(autoRefresh: boolean, intervalMs = 10_000): AdminDa
   const [data, setData] = useState<AdminOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   // An action the server answered but did not carry out (see `actionFailed`). Kept apart from `error` so a timed
-  // refresh that works does not wipe it; the next action replaces it.
+  // refresh that works does not wipe it. The next action clears it, and a newer error is shown instead of it.
   const [actionFailed, setActionFailed] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState<AdminAction | null>(null);
@@ -59,6 +59,7 @@ export function useAdminData(autoRefresh: boolean, intervalMs = 10_000): AdminDa
   const act = useCallback(
     async (action: AdminAction) => {
       setPending(action);
+      setActionFailed(null);
       try {
         const next = await request("/api/admin/actions", {
           method: "POST",
@@ -99,5 +100,5 @@ export function useAdminData(autoRefresh: boolean, intervalMs = 10_000): AdminDa
     return () => clearInterval(id);
   }, [autoRefresh, intervalMs, refresh]);
 
-  return { data, error: actionFailed ?? error, loading, pending, refresh, act, signOut };
+  return { data, error: error ?? actionFailed, loading, pending, refresh, act, signOut };
 }

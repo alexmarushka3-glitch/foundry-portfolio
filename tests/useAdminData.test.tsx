@@ -8,7 +8,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const NOT_RESET = "The visitor limits were not reset: the live-run counter can't be reached.";
+const NOT_RESET =
+  "The visitor limits may not have been reset: the live-run counter could not be reached.";
 const overview = { generatedAt: 1, runs: [] };
 
 /** Answers the stats request with the overview and an action with whatever `action` returns. */
@@ -46,5 +47,36 @@ describe("useAdminData", () => {
     failed = false;
     await act(() => result.current.act("reset-limits"));
     expect(result.current.error).toBeNull();
+  });
+
+  it("shows a newer error instead of the old message, and drops the message when the next action throws", async () => {
+    let mode: "not-reset" | "refresh-fails" | "action-fails" = "not-reset";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url === "/api/admin/actions")
+          return mode === "action-fails"
+            ? Response.json({ error: "Server error" }, { status: 500 })
+            : Response.json({ ...overview, actionFailed: NOT_RESET });
+        return mode === "refresh-fails"
+          ? Response.json({ error: "Stats are unavailable" }, { status: 503 })
+          : Response.json(overview);
+      }),
+    );
+    const { result } = renderHook(() => useAdminData(false));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(() => result.current.act("reset-limits"));
+    expect(result.current.error).toBe(NOT_RESET);
+
+    mode = "refresh-fails";
+    await act(() => result.current.refresh());
+    expect(result.current.error).toBe("Stats are unavailable");
+
+    mode = "action-fails";
+    await act(() => result.current.act("reset-limits"));
+    expect(result.current.error).toBe("Server error");
+    mode = "not-reset";
+    await act(() => result.current.refresh());
+    expect(result.current.error).toBeNull(); // the old "not reset" message did not come back
   });
 });

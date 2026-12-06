@@ -31,7 +31,7 @@ export type AdminActionResult = AdminOverview & { actionFailed?: string };
 
 /** Shown when "Reset visitor limits" could not reach the database that holds the counts. */
 export const LIMITS_NOT_RESET =
-  "The visitor limits were not reset: the live-run counter can't be reached right now. Try again later.";
+  "The visitor limits may not have been reset: the live-run counter could not be reached. Try again later.";
 
 export async function buildOverview(now: number = Date.now()): Promise<AdminOverview> {
   const state = serverState();

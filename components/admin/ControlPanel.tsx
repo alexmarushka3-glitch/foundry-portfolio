@@ -74,7 +74,10 @@ export default function ControlPanel({
     : server.livePaused
       ? { text: "Paused from this dashboard", tone: "warn" }
       : refusing
-        ? { text: "Refusing live runs: this server's last counter check failed", tone: "warn" }
+        ? {
+            text: "Last live-run check on this server failed; the next run checks again",
+            tone: "warn",
+          }
         : { text: "On", tone: "on" };
 
   return (
