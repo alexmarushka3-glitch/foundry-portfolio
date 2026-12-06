@@ -57,6 +57,9 @@ export const browserUsedUp = (l: LiveLimits) =>
 export const networkUsedUp = (l: LiveLimits) =>
   `Your network (for example a shared Wi-Fi) has used its ${networkLimit(l)} live runs this hour, so this one is a simulation.`;
 export const dayUsedUp = "Today's live runs are used up, so this one is a simulation.";
+/** The database that counts live runs did not answer, so the run is refused instead of going uncounted. */
+export const counterUnreachable =
+  "The live-run counter can't be reached right now, so this one is a simulation.";
 
 /** The key a browser is counted under: its cookie id, or its address when it sent none. */
 export const browserKey = (visitor: string, browser?: string) =>

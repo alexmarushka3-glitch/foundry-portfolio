@@ -1,12 +1,15 @@
 import { ADMIN_ACTIONS } from "@/lib/admin/actions";
-import { buildOverview } from "@/lib/admin/overview";
+import { LIMITS_NOT_RESET, buildOverview, type AdminActionResult } from "@/lib/admin/overview";
 import { requireAdmin } from "@/lib/server/adminAuth";
 import { readJsonBody } from "@/lib/server/runApi";
 import { serverState } from "@/lib/server/state";
 
 export const runtime = "nodejs";
 
-/** The dashboard's key actions. Each returns the fresh overview so the page can update in one round trip. */
+/**
+ * The dashboard's key actions. Each returns the fresh overview so the page can update in one round trip, with
+ * `actionFailed` added when the action did not happen (a limits reset while the counter can't be reached).
+ */
 export async function POST(req: Request) {
   const denied = requireAdmin(req);
   if (denied) return denied;
@@ -19,6 +22,7 @@ export async function POST(req: Request) {
   if (!action) return Response.json({ error: "Unknown action." }, { status: 400 });
 
   const state = serverState();
+  let actionFailed: string | undefined;
   switch (action) {
     case "pause-live":
       state.admin.livePaused = true;
@@ -27,11 +31,15 @@ export async function POST(req: Request) {
       state.admin.livePaused = false;
       break;
     case "reset-limits":
-      await state.liveLimiter.reset();
+      if (!(await state.liveLimiter.reset())) actionFailed = LIMITS_NOT_RESET;
       break;
     case "clear-log":
       await state.runLog.clear();
       break;
   }
-  return Response.json(await buildOverview(), { headers: { "Cache-Control": "no-store" } });
+  const result: AdminActionResult = {
+    ...(await buildOverview()),
+    ...(actionFailed && { actionFailed }),
+  };
+  return Response.json(result, { headers: { "Cache-Control": "no-store" } });
 }
