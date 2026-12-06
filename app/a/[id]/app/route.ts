@@ -1,7 +1,8 @@
 import { hostedAppPage } from "@/lib/previewShim";
 import { checkSharedApp } from "@/lib/server/shareCheck";
 import { shareEnabled } from "@/lib/server/env";
-import { appHeaders, gone, off, unavailable } from "@/lib/server/sharePage";
+import { visitorAddress } from "@/lib/server/runApi";
+import { appHeaders, gone, off, tooManyOpens, unavailable } from "@/lib/server/sharePage";
 import { SHARE_ID } from "@/lib/server/shareStore";
 import { serverState } from "@/lib/server/state";
 
@@ -26,6 +27,10 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     });
   }
   const state = serverState();
+  // Everything above asked the database nothing. From here on an open costs one database request, so the address
+  // is counted first (120 opens per 10 minutes, shared with the manifest) and refused before the database is asked.
+  const retryAfter = state.openBrake.check(visitorAddress(req.headers));
+  if (retryAfter !== null) return tooManyOpens(retryAfter);
   let html: string | null;
   try {
     html = await state.shares.get(id);

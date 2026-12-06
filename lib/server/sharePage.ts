@@ -56,4 +56,19 @@ export const wrapper = (id: string) =>
 /** For a path that could never be a link. It has no frame, so it needs no frame permission. */
 export const wrapperGone = () => page(sharedWrapperHeaders(), NOTICE_STYLE, GONE_BODY, 404);
 
+/**
+ * The answer to an address that has opened hosted links too often (lib/server/openBrake.ts): a 429 that says when
+ * to come back, as a line of plain text with the app page's sealed headers. It is sent before the database is
+ * asked anything and never holds an app. Used by the app page and by the manifest.
+ */
+export const tooManyOpens = (retryAfterSeconds: number) =>
+  new Response("Too many opens from your network. Try again in a few minutes.", {
+    status: 429,
+    headers: {
+      ...appHeaders(),
+      "Content-Type": "text/plain; charset=utf-8",
+      "Retry-After": String(retryAfterSeconds),
+    },
+  });
+
 export const appHeaders = () => Object.fromEntries(sharedAppHeaders().map((h) => [h.key, h.value]));

@@ -2,6 +2,7 @@ import { resetAdminTokenWarning } from "./adminAuth";
 import { envInt } from "./env";
 import { createLiveBrake, type LiveBrake } from "./liveBrake";
 import { createLoginBrake, type LoginBrake } from "./loginBrake";
+import { OpenBrake } from "./openBrake";
 import { createShareBrake, type ShareBrake } from "./shareBrake";
 import { createShareSigner, type ShareSigner } from "./shareSigner";
 import { createShareStore, type ShareStore } from "./shareStore";
@@ -19,6 +20,8 @@ type ServerState = {
   /** Hosted app links: where the apps are kept and how often links may be made. */
   shares: ShareStore;
   shareBrake: ShareBrake;
+  /** Opens of hosted links per address, in this instance's memory on purpose (see lib/server/openBrake.ts). */
+  openBrake: OpenBrake;
   shareSigner: ShareSigner;
   /**
    * The admin kill switch when there is no database: this instance's memory, read and written through
@@ -54,6 +57,7 @@ export function serverState(): ServerState {
     ),
     loginLimiter: createLoginBrake(),
     shares: createShareStore(),
+    openBrake: new OpenBrake(),
     shareSigner: createShareSigner(),
     // Links last up to SHARE_MAX_SECONDS, so the day total (not a separate cap) is what bounds how many exist at once.
     shareBrake: createShareBrake({
