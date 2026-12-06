@@ -53,7 +53,9 @@ const PREFIX = "foundry:live:";
 /**
  * Counts in Redis. Each browser and each network get a count per hour, the whole site gets a count per UTC day
  * (fixed windows, so a visitor can get a few more runs across an hour boundary; it is still a brake, not a hard cap).
- * The address and browser id are hashed before they are stored. A refused run is not counted.
+ * The address and browser id are hashed before they are stored. A refused run is not counted
+ * (its counts are taken back; if the database fails between counting and taking back, they stay, which only ever
+ * uses the day's budget up sooner).
  */
 export class RedisLiveBrake implements LiveBrake {
   constructor(
@@ -79,6 +81,10 @@ export class RedisLiveBrake implements LiveBrake {
       ["EXPIRE", net, 3600, "NX"],
       ["EXPIRE", day, 172_800, "NX"],
     ]);
+    // A reply without three whole-number counts is no answer. Throwing here refuses the run (see FailClosedLiveBrake):
+    // a missing or odd count compared with a limit would otherwise read as "under it".
+    if (![b, n, d].every((count) => Number.isInteger(count)))
+      throw new Error("the live brake got a reply without usable counts");
     const reason =
       Number(d) > this.limits.perDay
         ? dayUsedUp
