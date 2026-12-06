@@ -23,15 +23,15 @@ colors:
 typography:
   display:
     fontFamily: "Schibsted Grotesk, system-ui, sans-serif"
-    fontSize: "clamp(3.4rem, 10vw, 7rem)"
-    fontWeight: 600
-    lineHeight: 0.95
-    letterSpacing: "-0.045em"
+    fontSize: "min(clamp(3rem, 7vw, 4.75rem), 15vw)"
+    fontWeight: 700
+    lineHeight: 1
+    letterSpacing: "-0.04em"
   headline:
     fontFamily: "Schibsted Grotesk, system-ui, sans-serif"
-    fontSize: "clamp(1.55rem, 3.4vw, 2.4rem)"
+    fontSize: "clamp(1.6rem, 3vw, 2.25rem)"
     fontWeight: 550
-    lineHeight: 1.12
+    lineHeight: 1.1
     letterSpacing: "-0.025em"
   title:
     fontFamily: "Schibsted Grotesk, system-ui, sans-serif"

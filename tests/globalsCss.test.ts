@@ -222,13 +222,37 @@ describe("app/globals.css and shadcn", () => {
   });
 
   it("splits the hero in two columns only from 901px, with the description behind a thin rule", () => {
-    const block = code.match(/@media \(min-width: 901px\) \{\s*\.hero \{[\s\S]*?\n\}/);
-    expect(block, "a min-width: 901px hero block").toBeTruthy();
-    expect(block![0]).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 27rem\)/);
+    // 56.3125em is 901px at the usual 16px text size. In em, so a visitor with larger browser text gets the
+    // two columns only on a screen wide enough for them.
+    const block = code.match(/@media \(min-width: 56\.3125em\) \{\s*\.hero \{[\s\S]*?\n\}/);
+    expect(block, "a min-width: 56.3125em hero block").toBeTruthy();
+    expect(code).not.toMatch(/@media \(min-width: 901px\)/);
+    // the right column is 27rem (432px) at the usual text size, and never takes so much that the name runs into it
+    expect(block![0]).toMatch(
+      /grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, min\(27rem, max\(432px, 42%\)\)\)/,
+    );
     expect(block![0]).toMatch(/\.hero-side \{[^}]*border-left:\s*1px solid var\(--line\)/);
     // outside that block the hero is one column
     const hero = code.match(/(?:^|\})\s*\.hero\s*\{([^}]*)\}/);
     expect(hero![1]).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\);/);
+  });
+
+  it("fades the right-hand column in with its rule, so the rule is not drawn alone before the text", () => {
+    const rule = [...code.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(
+      ([, sel, body]) =>
+        sel.split(",").some((s) => s.trim() === ".hero-side") && /animation:/.test(body),
+    );
+    expect(rule, "a rule that animates .hero-side").toBeTruthy();
+    expect(rule![2]).toMatch(/animation:\s*appear /);
+    expect(code).toMatch(/@keyframes appear \{\s*from \{\s*opacity: 0;\s*\}\s*\}/);
+    // and not for visitors who asked for reduced motion
+    const start = code.lastIndexOf("@media (prefers-reduced-motion: reduce) {");
+    const reduced = code.slice(start, code.indexOf("\n}", start));
+    const off = [...reduced.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(([, sel]) =>
+      sel.split(",").some((s) => s.trim() === ".hero-side"),
+    );
+    expect(off, "a reduced-motion rule naming .hero-side").toBeTruthy();
+    expect(off![2]).toMatch(/animation:\s*none/);
   });
 
   it("hides .brand with no rule other than the waiting-state one", () => {

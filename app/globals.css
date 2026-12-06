@@ -377,10 +377,13 @@ main,
 }
 /* From 901px the hero is two columns: the name and the title on the left, the description and the buttons on
    the right, behind a thin rule and ending level with the title's last line. The right column has a fixed
-   width, so the left one is wide enough for the title to stay on two lines on a wide screen. */
-@media (min-width: 901px) {
+   width, so the left one is wide enough for the title to stay on two lines on a wide screen.
+   The breakpoint is in em (56.3125em is 901px at the usual 16px text size) and the right column is capped at
+   42% once 27rem is more than 432px: with larger browser text the columns come later and the right one takes
+   less, so the name, which does not wrap, never runs into it. At 16px nothing changes. */
+@media (min-width: 56.3125em) {
   .hero {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 27rem);
+    grid-template-columns: minmax(0, 1fr) minmax(0, min(27rem, max(432px, 42%)));
     column-gap: clamp(28px, 3.5vw, 48px);
   }
   .lockup,
@@ -403,6 +406,8 @@ main,
     justify-content: flex-end;
     padding-left: clamp(28px, 3.5vw, 48px);
     border-left: 1px solid var(--line);
+    /* the rule fades in with the column's text, not alone before it */
+    animation: appear 520ms var(--ease-out) 140ms both;
   }
 }
 /* a soft warm and cool glow behind the top of the page, edge to edge, fading out downwards.
@@ -592,9 +597,6 @@ html[data-theme="dark"] .step-card {
   .hero {
     row-gap: 24px;
   }
-  .hero-tagline {
-    max-width: 100%;
-  }
 }
 @media (max-width: 760px) {
   html {
@@ -686,6 +688,11 @@ html[data-theme="dark"] .step-card {
   from {
     opacity: 0;
     transform: translateY(10px);
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
   }
 }
 
@@ -2031,6 +2038,7 @@ html[data-theme="dark"] .stage {
   .hero-tagline,
   .hero-lede,
   .hero-actions,
+  .hero-side,
   .summary,
   .node.done .node-mark path {
     animation: none;

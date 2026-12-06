@@ -110,7 +110,11 @@ describe("NavBrand", () => {
     // the last reduced-motion block is the page-wide one. Both states must be named in a rule there that drops
     // transitions: the hidden state's own rule is more specific than a bare .brand, so .brand alone would
     // still let it fade out.
-    const block = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: reduce) {"));
+    // Only that block, up to its closing brace: the phone blocks after it must not count.
+    const start = css.lastIndexOf("@media (prefers-reduced-motion: reduce) {");
+    const block = css.slice(start, css.indexOf("\n}", start));
+    expect(block).toContain("scroll-behavior: auto"); // it is the page-wide block
+    expect(block).not.toContain("@media (max-width");
     for (const state of [".brand", '.brand[data-shown="false"]']) {
       const rules = [...block.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selector]) =>
         selector.split(",").some((s) => s.trim() === state),
@@ -149,8 +153,15 @@ describe("NavBrand", () => {
 
   it("stops listening for resizes when it is removed", () => {
     const { made } = stubObserver();
+    const height = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue({ height: 64 } as DOMRect);
+    const remove = vi.spyOn(window, "removeEventListener");
     const { unmount } = render(<Page />);
     unmount();
+    expect(remove.mock.calls.filter(([type]) => type === "resize")).toHaveLength(1);
+    // a new height would make a listener that was left behind build a second observer
+    height.mockReturnValue({ height: 76 } as DOMRect);
     window.dispatchEvent(new Event("resize"));
     expect(made).toHaveLength(1);
   });

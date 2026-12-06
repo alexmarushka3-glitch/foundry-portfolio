@@ -137,7 +137,7 @@ test("the hero puts the logo and a large bold Foundry at the far left, the title
   expect(await decisions.evaluate((el) => getComputedStyle(el).fontSize)).toBe("24px");
 });
 
-test("on a phone the hero stacks: the logo above the title, nothing wider than the screen", async ({
+test("on a phone the hero stacks: the logo and name above the title, nothing wider than the screen", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -164,7 +164,7 @@ test("on a phone the hero stacks: the logo above the title, nothing wider than t
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
-for (const width of [320, 390, 641, 768, 900, 901, 1000, 1100, 1600]) {
+for (const width of [320, 390, 641, 700, 768, 900, 901, 1000, 1100, 1600]) {
   const columns = width > 900;
   test(`at ${width}px the hero shows Foundry beside the logo and ${columns ? "the description in a right-hand column" : "everything else stacked under them"}, with no sideways scroll`, async ({
     page,
@@ -277,6 +277,42 @@ for (const width of [320, 390]) {
     expect(word.right).toBeLessThanOrEqual(width - 16); // inside the page's side padding
     expect(word.size).toBeGreaterThanOrEqual(48);
   });
+}
+
+// The browser's own text-size setting (Chrome's "Very large" is 24px, Firefox goes higher). It also moves the
+// em breakpoint, which a font-size on html does not, so it is set through the browser.
+for (const rootPx of [20, 24, 32]) {
+  for (const width of [901, 1000, 1400, 1810]) {
+    test(`at ${width}px with the browser's text size at ${rootPx}px, the name stays out of the right-hand column`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize({ width, height: 900 });
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Page.setFontSizes", {
+        fontSizes: { standard: rootPx, fixed: Math.round(rootPx * 0.8125) },
+      });
+      await page.goto("/");
+      await page.evaluate(() => document.fonts.ready);
+      const m = await page.evaluate(() => {
+        const range = document.createRange();
+        range.selectNodeContents(document.querySelector(".hero h1")!);
+        const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+        const [side, title, content] = [box(".hero-side"), box(".hero-tagline"), box(".facts")];
+        return {
+          root: parseFloat(getComputedStyle(document.documentElement).fontSize),
+          wordRight: range.getBoundingClientRect().right,
+          columns: side.x > title.x + 10,
+          sideLeft: side.x,
+          contentRight: content.right,
+          scrollWidth: document.documentElement.scrollWidth,
+        };
+      });
+      expect(m.root, "the text-size setting took effect").toBe(rootPx);
+      expect(m.wordRight).toBeLessThanOrEqual(m.columns ? m.sideLeft : m.contentRight);
+      expect(m.scrollWidth).toBeLessThanOrEqual(width);
+    });
+  }
 }
 
 // The nav's small logo and name would repeat the hero's while those are on screen, so they wait (NavBrand).
