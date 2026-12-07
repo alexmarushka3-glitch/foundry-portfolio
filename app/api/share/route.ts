@@ -10,7 +10,9 @@ import {
 import { blockCrossSite } from "@/lib/server/adminAuth";
 import { shareEnabled } from "@/lib/server/env";
 import { isShippedApp } from "@/lib/server/liveRecordings";
+import { tooManyLinkRequests } from "@/lib/server/requestBrake";
 import { readJsonBody, visitorAddress } from "@/lib/server/runApi";
+import { linksBusy } from "@/lib/server/shareBrake";
 import { checkSharedApp, refusedMessage } from "@/lib/server/shareCheck";
 import { prepareWithin } from "@/lib/server/shareSigner";
 import { newShareId } from "@/lib/server/shareStore";
@@ -67,6 +69,15 @@ export async function POST(req: Request) {
     return json({ error: "That doesn't look like a finished web app." }, 400);
   }
 
+  // Everything below can ask the database (the signing key, then the share brake, two commands a request even when
+  // it refuses), so a well-formed request is counted in memory first (lib/server/requestBrake.ts) and refused here
+  // without asking it. Counting before the signature check matters: a loop of requests with a wrong signature
+  // would otherwise cost a database read each and never be counted.
+  const address = visitorAddress(req.headers);
+  const early = state.shareRequests.check(address);
+  if (early !== "ok")
+    return json({ error: early === "over" ? tooManyLinkRequests : linksBusy }, 429);
+
   // Only apps that came from a real run: a recording the site ships, or files the server signed when the run ended.
   if (!isShippedApp(files)) {
     if (!(await prepareWithin(state.shareSigner, 3000)))
@@ -95,7 +106,6 @@ export async function POST(req: Request) {
   const checked = checkSharedApp(html);
   if (!checked.ok) return json({ error: refusedMessage(checked.reason) }, 422);
 
-  const address = visitorAddress(req.headers);
   let counted = false;
   try {
     const refused = await state.shareBrake.check(address);
