@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { JSDOM, VirtualConsole } from "jsdom";
 import { describe, expect, it } from "vitest";
 import { themedApp } from "@/lib/kitSheet";
-import { BASE_CSS, COLOR_TOKENS, KIT_THEMES } from "@/lib/starterBase";
+import { BASE_CSS, COLOR_TOKENS, DEFAULT_THEME, KIT_THEMES } from "@/lib/starterBase";
 
 // Extra checks for the one-look ("night") design base, written by qa on Dec 6, 2026. They cover what the three
 // kit test files leave open: the switch against the tick-box rules (cascade, worked out by hand because jsdom
@@ -726,6 +726,23 @@ describe("the tip fixture's bill", () => {
     expect(text(doc, "each")).not.toMatch(/Infinity|NaN/);
   });
 
+  // A bill that is itself finite can still overflow in the sums (307 nines times 18 is past the largest number),
+  // and from 22 digits on a number is written as "1e+21". No bill is that large: past a million million it is 0.
+  it("never shows Infinity or an exponent for a bill of 22, 307 or 308 digits", () => {
+    const { doc, dom } = open("tip");
+    for (const digits of [22, 307, 308]) {
+      (doc.getElementById("bill") as HTMLInputElement).value = "9".repeat(digits);
+      doc.getElementById("bill")!.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+      for (const id of ["bill-line", "tip", "total", "each"]) {
+        expect(text(doc, id), `${id}, ${digits} digits`).toMatch(/^\$\d+\.\d\d$/);
+      }
+    }
+    // a large but real amount is still read
+    (doc.getElementById("bill") as HTMLInputElement).value = "999999999";
+    doc.getElementById("bill")!.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    expect(text(doc, "bill-line")).toBe("$999999999.00");
+  });
+
   // Digits alone can overflow too: 310 of them pass the digits-only check and parseFloat gives Infinity.
   it("never shows Infinity for a bill of 310 digits", () => {
     const { doc, dom } = open("tip");
@@ -733,6 +750,57 @@ describe("the tip fixture's bill", () => {
     doc.getElementById("bill")!.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
     for (const id of ["bill-line", "tip", "total", "each"]) {
       expect(text(doc, id), id).not.toMatch(/Infinity|NaN/);
+    }
+  });
+});
+
+describe("the tip fixture's bill: more edge cases", () => {
+  const each = (value: string) => {
+    const { doc, dom } = open("tip");
+    (doc.getElementById("bill") as HTMLInputElement).value = value;
+    doc.getElementById("bill")!.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    return ["bill-line", "tip", "total", "each"].map((id) => text(doc, id));
+  };
+  it("a 400-digit decimal part is a small number, not Infinity or NaN", () => {
+    const out = each("1." + "5".repeat(400));
+    expect(out.join(" ")).not.toMatch(/Infinity|NaN/);
+    expect(out[0]).toBe("$1.56");
+  });
+  it("a decimal comma is a decimal point", () => {
+    expect(each("48,60")[0]).toBe("$48.60");
+  });
+  it("a thousands comma is dropped", () => {
+    expect(each("1,250.00")[0]).toBe("$1250.00");
+  });
+  it("a huge but finite bill (300 digits) stays finite", () => {
+    expect(each("9".repeat(300)).join(" ")).not.toMatch(/Infinity|NaN/);
+  });
+});
+
+describe("themedApp and the default theme", () => {
+  const page = {
+    "index.html":
+      '<html lang="en"><head><link rel="stylesheet" href="base.css"></head><body></body></html>',
+  };
+  it("writes no data-theme for the default look and one for every other look", () => {
+    const [first, ...others] = KIT_THEMES.map((t) => t.name);
+    expect(first).toBe(DEFAULT_THEME);
+    expect(themedApp(page, DEFAULT_THEME)).toMatch(/<html lang="en">/);
+    for (const name of others)
+      expect(themedApp(page, name)).toMatch(new RegExp(`<html[^>]*data-theme="${name}"`));
+  });
+});
+
+describe("the gauge variable name", () => {
+  it("no kit CSS rule or fixture uses a bare --value, and each gauge fixture sets --ring-value", () => {
+    expect(code).not.toMatch(/--value/);
+    for (const name of NAMES) {
+      for (const [f, src] of Object.entries(files(name)))
+        expect(src.replace(/\/\*[\s\S]*?\*\//g, ""), `${name}/${f}`).not.toMatch(/--value/);
+    }
+    for (const name of ["habits", "cards"] as const) {
+      const f = files(name);
+      expect(f["index.html"] + f["ui.js"], name).toContain("--ring-value");
     }
   });
 });

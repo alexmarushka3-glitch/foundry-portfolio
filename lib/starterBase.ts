@@ -1120,6 +1120,7 @@ input.switch:checked::before {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
+    outline-color: CanvasText;
   }
   .ring {
     filter: none;

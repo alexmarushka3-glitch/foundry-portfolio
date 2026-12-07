@@ -568,7 +568,7 @@ describe("the starter kit's design base", () => {
     );
     // a done day, a picked chip or segment and the open tab are told apart by their fill alone: same there
     expect(forced).toMatch(
-      /\.week > li\.done::before,\s*\.chip:where\(\[aria-pressed="true"\]\),\s*\.segmented > button:where\(\[aria-pressed="true"\]\),\s*\.tabs > button:where\(\[aria-selected="true"\]\) \{[^}]*forced-color-adjust: none;\s*background: Highlight;\s*color: HighlightText;/,
+      /\.week > li\.done::before,\s*\.chip:where\(\[aria-pressed="true"\]\),\s*\.segmented > button:where\(\[aria-pressed="true"\]\),\s*\.tabs > button:where\(\[aria-selected="true"\]\) \{[^}]*forced-color-adjust: none;\s*background: Highlight;\s*color: HighlightText;\s*outline-color: CanvasText;/,
     );
     // the glow would be drawn as a pale box behind the gauge's number
     expect(forced).toMatch(/\.ring \{\s*filter: none;/);

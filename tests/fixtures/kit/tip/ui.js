@@ -11,7 +11,8 @@ function readBill() {
   const plain = decimalComma ? text.replace(",", ".") : text.replace(/,/g, "");
   // digits with at most one dot, and nothing else: "1e999" is not an amount, though parseFloat would take it
   const amount = /^\d*\.?\d*$/.test(plain) ? parseFloat(plain) || 0 : 0;
-  return Number.isFinite(amount) ? amount : 0; // hundreds of digits are no amount either
+  // hundreds of digits are no amount either: they would overflow in the sums, or be written as "1e+21"
+  return amount < 1e12 ? amount : 0;
 }
 /** How many people share the bill: a whole number, never less than one. */
 const readPeople = () => Math.max(1, parseInt($("people").value, 10) || 1);
