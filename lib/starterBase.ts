@@ -9,7 +9,7 @@
 // which no agent is told about.
 // Fonts are the visitor's own system fonts: the preview's security policy blocks every web font. Checked by
 // tests/starterBase.test.ts (every colour, with readable contrast). Browser and server safe.
-// Size: about 26 KB. The kit's 16,000-byte limit is for files the agents write (lib/pipeline/workspace.ts), and
+// Size: about 28 KB (a test holds it under 28,000 bytes). The kit's 16,000-byte limit is for files the agents write (lib/pipeline/workspace.ts), and
 // this file is not one of them; the whole bundled app must stay under the share limit (lib/share.ts, 128 KB).
 
 /** The look every app gets: what a page has with no data-theme attribute. */
@@ -260,7 +260,7 @@ p {
   padding: var(--s2) 0 var(--s5);
   text-align: center;
 }
-.hero > .week {
+:where(.hero) > .week {
   width: 100%;
   max-width: 320px;
 }
@@ -272,8 +272,6 @@ p {
   box-shadow: var(--shadow);
   padding: var(--pad);
   margin: var(--s3) 0;
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
 }
 .card > :where(:first-child) {
   margin-top: 0;
@@ -589,10 +587,10 @@ button:where(.choice):disabled {
 .stat.accent > :where(strong, b, output) {
   color: var(--accent-ink);
 }
-.hero .stat {
+:where(.hero) .stat {
   align-items: center;
 }
-.hero .stat > :where(strong, b, output) {
+:where(.hero) .stat > :where(strong, b, output) {
   font-size: clamp(3.2rem, 17vw, 4.4rem);
 }
 /* a big display for a timer or a counter: <p class="display">24:59</p> */
@@ -623,6 +621,7 @@ button:where(.choice):disabled {
 .line > :last-child {
   order: 2;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .line.total {
   margin-top: var(--s3);
@@ -871,6 +870,7 @@ input.switch:checked::before {
   position: absolute;
   inset: 6px;
   border-radius: 50%;
+  pointer-events: none;
 }
 /* the bar, fading along its length, with a round start */
 .ring::before {
@@ -880,7 +880,7 @@ input.switch:checked::before {
       var(--accent-ink) 96%,
       transparent
     ),
-    conic-gradient(var(--accent-ink), var(--accent) calc(var(--value) * 1%), transparent 0);
+    conic-gradient(var(--accent-ink), var(--accent) calc(min(max(var(--value), 0), 100) * 1%), transparent 0);
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--ring-w) - 1px), black calc(100% - var(--ring-w)));
   mask: radial-gradient(farthest-side, transparent calc(100% - var(--ring-w) - 1px), black calc(100% - var(--ring-w)));
 }
@@ -905,47 +905,50 @@ input.switch:checked::before {
   color: var(--muted);
   font-size: 0.8rem;
 }
-.hero .ring:where(:not(.half)) {
+:where(.hero) .ring:where(:not(.half)) {
   width: 228px;
 }
-.hero .ring > :where(strong, b, output) {
+:where(.hero) .ring > :where(strong, b, output) {
   font-size: 3rem;
 }
 /* in a half gauge the number sits between the arc's two ends: a little smaller, so it clears them */
-.hero .ring.half > :where(strong, b, output) {
+:where(.hero) .ring:where(.half) > :where(strong, b, output) {
   font-size: 2.4rem;
 }
-.ring.half {
+.ring:where(.half) {
   --ring-w: 14px;
+  /* a fixed size: the arc is a circle 240px across, and the box is as tall as half of it plus the round ends */
+  flex: none;
   width: 240px;
-  height: 127px;
+  max-width: none;
+  height: calc(120px + var(--ring-w) / 2);
   aspect-ratio: auto;
   place-content: end center;
   padding-bottom: 2px;
   border: 0;
   border-radius: 0;
   background: radial-gradient(
-    farthest-side at 50% calc(100% - 7px),
+    circle farthest-side at 50% calc(100% - var(--ring-w) / 2),
     transparent calc(100% - var(--ring-w) - 1px),
     var(--sunken) calc(100% - var(--ring-w)) calc(100% - 1px),
     transparent
   );
 }
-.ring.half::before,
-.ring.half::after {
+.ring:where(.half)::before,
+.ring:where(.half)::after {
   inset: 0;
   border-radius: 0;
 }
-.ring.half::before {
+.ring:where(.half)::before {
   background:
-    radial-gradient(circle calc(min(var(--value), 1) * 7px) at 7px calc(100% - 7px), var(--accent-ink) 96%, transparent),
-    conic-gradient(from 270deg at 50% calc(100% - 7px), var(--accent-ink), var(--accent) calc(var(--value) * 0.5%), transparent 0);
-  -webkit-mask: radial-gradient(farthest-side at 50% calc(100% - 7px), transparent calc(100% - var(--ring-w) - 1px), black calc(100% - var(--ring-w)) calc(100% - 1px), transparent);
-  mask: radial-gradient(farthest-side at 50% calc(100% - 7px), transparent calc(100% - var(--ring-w) - 1px), black calc(100% - var(--ring-w)) calc(100% - 1px), transparent);
+    radial-gradient(circle calc(min(var(--value), 1) * var(--ring-w) / 2) at calc(var(--ring-w) / 2) calc(100% - var(--ring-w) / 2), var(--accent-ink) 96%, transparent),
+    conic-gradient(from 270deg at 50% calc(100% - var(--ring-w) / 2), var(--accent-ink), var(--accent) calc(min(max(var(--value), 0), 100) * 0.5%), transparent 0);
+  -webkit-mask: radial-gradient(circle farthest-side at 50% calc(100% - var(--ring-w) / 2), transparent calc(100% - var(--ring-w) - 1px), black calc(100% - var(--ring-w)) calc(100% - 1px), transparent);
+  mask: radial-gradient(circle farthest-side at 50% calc(100% - var(--ring-w) / 2), transparent calc(100% - var(--ring-w) - 1px), black calc(100% - var(--ring-w)) calc(100% - 1px), transparent);
 }
-.ring.half::after {
-  background: radial-gradient(circle calc(min(var(--value), 1) * 7px) at 7px calc(100% - 7px), var(--accent) 96%, transparent);
-  transform-origin: 50% calc(100% - 7px);
+.ring:where(.half)::after {
+  background: radial-gradient(circle calc(min(var(--value), 1) * var(--ring-w) / 2) at calc(var(--ring-w) / 2) calc(100% - var(--ring-w) / 2), var(--accent) 96%, transparent);
+  transform-origin: 50% calc(100% - var(--ring-w) / 2);
   transform: rotate(calc(min(var(--value), 100) * 1.8deg));
 }
 
@@ -1018,8 +1021,6 @@ input.switch:checked::before {
 /* a see-through card would show the other face through itself */
 .flip-faces > .card {
   background: var(--surface);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 .flip-faces > :last-child {
   transform: rotateY(180deg);
@@ -1084,6 +1085,28 @@ input.switch:checked::before {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+/* high-contrast mode replaces background colours: draw what is on and off with the system's own colours */
+@media (forced-colors: active) {
+  input:where([type="checkbox"], [type="radio"]):checked {
+    background: Highlight;
+  }
+  input:where([type="radio"])::before {
+    background: HighlightText;
+  }
+  input.switch {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+  input.switch::before {
+    background: CanvasText;
+  }
+  input.switch:checked {
+    background: Highlight;
+  }
+  input.switch:checked::before {
+    background: HighlightText;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   *,

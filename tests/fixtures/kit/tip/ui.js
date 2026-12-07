@@ -9,7 +9,8 @@ function readBill() {
   const text = $("bill").value.trim();
   const decimalComma = !text.includes(".") && /,\d{1,2}$/.test(text);
   const plain = decimalComma ? text.replace(",", ".") : text.replace(/,/g, "");
-  return parseFloat(plain) || 0;
+  // digits with at most one dot, and nothing else: "1e999" is not an amount, though parseFloat would take it
+  return /^\d*\.?\d*$/.test(plain) ? parseFloat(plain) || 0 : 0;
 }
 /** How many people share the bill: a whole number, never less than one. */
 const readPeople = () => Math.max(1, parseInt($("people").value, 10) || 1);

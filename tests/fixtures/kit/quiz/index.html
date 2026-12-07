@@ -13,20 +13,20 @@
       <p class="hint">Pick an answer. Each right one is a point.</p>
 
       <div class="hero">
-        <p class="display" id="score" role="status" aria-label="1 point">1</p>
-        <span class="muted">points</span>
-        <div class="row pills" id="marks" aria-label="Questions so far">
+        <p class="display" id="score">1</p>
+        <span class="muted" id="score-word">point</span>
+        <div class="row pills" role="group" aria-label="The five questions">
           <span class="pill face good">1 Right</span>
-          <span class="pill face info">2 Now</span>
-          <span class="pill face new">3 To come</span>
-          <span class="pill face quiet">4 Skipped</span>
-          <span class="pill face bad">5 Wrong</span>
+          <span class="pill face bad">2 Wrong</span>
+          <span class="pill face info" id="mark">3 Now</span>
+          <span class="pill face new">4 Next</span>
+          <span class="pill face quiet">5 Later</span>
         </div>
       </div>
 
       <div class="card">
         <h2 id="question">Which planet has the most moons?</h2>
-        <div id="answers">
+        <div id="answers" role="group" aria-labelledby="question">
           <button type="button" class="choice" data-right="false">Jupiter</button>
           <button type="button" class="choice" data-right="true">Saturn</button>
           <button type="button" class="choice" data-right="false">Neptune</button>

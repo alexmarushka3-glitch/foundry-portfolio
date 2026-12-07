@@ -21,7 +21,7 @@ import { KIT_THEMES } from "../lib/starterBase";
 const FIXTURES = join("tests", "fixtures", "kit");
 const OUT_DIR = join(".shots", "kit");
 const SCHEMES = ["light", "dark"] as const;
-// tip calculator, habit tracker, flashcards: the order of the site's three examples
+// tip calculator, habit tracker, flashcards (the order of the site's three examples), then the quiz
 const ORDER = ["tip", "habits", "cards", "quiz"];
 const NAMES: Record<string, string> = {
   tip: "Tip calculator",

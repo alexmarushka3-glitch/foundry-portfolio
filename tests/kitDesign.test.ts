@@ -395,7 +395,7 @@ describe("the fixtures' scripts run", () => {
     expect(doc.activeElement).toBe(jupiter);
     saturn.click(); // right
     expect(text(doc, "score")).toBe("2");
-    expect(doc.getElementById("score")!.getAttribute("aria-label")).toBe("2 points");
+    expect(doc.getElementById("score-word")!.textContent).toBe("points");
     expect(text(doc, "right")).toBe("2");
     expect(doc.getElementById("message")!.className).toBe("message good");
     (doc.getElementById("again") as HTMLElement).click();

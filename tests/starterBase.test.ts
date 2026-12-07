@@ -226,7 +226,9 @@ describe("the starter kit's design base", () => {
       /\nbody \{[^}]*background: var\(--page-art\) no-repeat, var\(--page\);/,
     );
     expect(components).toMatch(
-      /\n\.card \{[^}]*background: var\(--card\);[^}]*backdrop-filter: blur\(14px\);/,
+      // No blur behind the cards: the sky is a smooth gradient, so a blur would show nothing, and it would make
+      // each card a box of its own for fixed children and cost speed on phones (see the check below).
+      /\n\.card \{[^}]*background: var\(--card\);/,
     );
     // the page is at least as tall as the window, so the sky never ends in a step on a short page
     expect(components).toMatch(/\nhtml \{\s*min-height: 100%;\s*\}/);
@@ -299,7 +301,7 @@ describe("the starter kit's design base", () => {
       "input.switch",
       "input.switch:checked",
       ".ring",
-      ".ring.half",
+      ".ring:where(.half)",
       ".week",
       ".week > li.done::before",
       ".flip",
@@ -382,7 +384,7 @@ describe("the starter kit's design base", () => {
     expect(code).toContain("\n.stat > :where(strong, b, output) {");
     expect(code).not.toMatch(/\.stat > :(first|last)-child/);
     expect(code).toMatch(
-      /\n\.hero \.stat > :where\(strong, b, output\) \{\s*font-size: clamp\(3\.2rem,/,
+      /\n:where\(\.hero\) \.stat > :where\(strong, b, output\) \{\s*font-size: clamp\(3\.2rem,/,
     );
   });
 
@@ -435,7 +437,7 @@ describe("the starter kit's design base", () => {
     const bar = /\n\.ring::before \{([\s\S]*?)\n\}/.exec(code)![1];
     // the bar fades along its length and stops at the value
     expect(bar).toMatch(
-      /conic-gradient\(var\(--accent-ink\), var\(--accent\) calc\(var\(--value\) \* 1%\), transparent 0\)/,
+      /conic-gradient\(var\(--accent-ink\), var\(--accent\) calc\(min\(max\(var\(--value\), 0\), 100\) \* 1%\), transparent 0\)/,
     );
     // (not the rule the two share, which is written ".ring::before,\n.ring::after {")
     const end = /[^,]\n\.ring::after \{([\s\S]*?)\n\}/.exec(code)![1];
@@ -445,17 +447,17 @@ describe("the starter kit's design base", () => {
       expect(part).toMatch(/circle calc\(min\(var\(--value\), 1\) \* var\(--ring-w\) \/ 2\)/);
     }
     // the half gauge sweeps half a turn for the same 0 to 100
-    const half = /\n\.ring\.half::before \{([\s\S]*?)\n\}/.exec(code)![1];
+    const half = /\n\.ring:where\(\.half\)::before \{([\s\S]*?)\n\}/.exec(code)![1];
     expect(half).toMatch(
-      /conic-gradient\(from 270deg at [^,]+, var\(--accent-ink\), var\(--accent\) calc\(var\(--value\) \* 0\.5%\), transparent 0\)/,
+      /conic-gradient\(from 270deg at [^,]+, var\(--accent-ink\), var\(--accent\) calc\(min\(max\(var\(--value\), 0\), 100\) \* 0\.5%\), transparent 0\)/,
     );
     expect(code).toMatch(
-      /\n\.ring\.half::after \{[\s\S]*?transform: rotate\(calc\(min\(var\(--value\), 100\) \* 1\.8deg\)\);/,
+      /\n\.ring:where\(\.half\)::after \{[\s\S]*?transform: rotate\(calc\(min\(var\(--value\), 100\) \* 1\.8deg\)\);/,
     );
     // large in the hero, and the half gauge's number a little smaller so it clears the arc's ends
-    expect(code).toMatch(/\n\.hero \.ring:where\(:not\(\.half\)\) \{\s*width: 228px;/);
+    expect(code).toMatch(/\n:where\(\.hero\) \.ring:where\(:not\(\.half\)\) \{\s*width: 228px;/);
     expect(code).toMatch(
-      /\n\.hero \.ring\.half > :where\(strong, b, output\) \{\s*font-size: 2\.4rem;/,
+      /\n:where\(\.hero\) \.ring:where\(\.half\) > :where\(strong, b, output\) \{\s*font-size: 2\.4rem;/,
     );
     // only night glows
     expect(resolved("night", "light")["--ring-glow"]).toContain("var(--accent)");
@@ -466,7 +468,7 @@ describe("the starter kit's design base", () => {
   // because its mask stayed black beyond the arc and a half gauge has no round box to clip it; and answered
   // quiz buttons, which are switched off, faded like any disabled button until they were hard to read.
   it("cuts the half gauge's bar to its arc, and keeps answered quiz buttons at full strength", () => {
-    const half = /\n\.ring\.half::before \{([\s\S]*?)\n\}/.exec(code)![1];
+    const half = /\n\.ring:where\(\.half\)::before \{([\s\S]*?)\n\}/.exec(code)![1];
     const masks = [...half.matchAll(/mask: (radial-gradient\([^;]*\));/g)].map(
       ([, value]) => value,
     );
@@ -479,7 +481,7 @@ describe("the starter kit's design base", () => {
     }
     // the track is cut the same way
     expect(code).toMatch(
-      /\n\.ring\.half \{[\s\S]*?var\(--sunken\) calc\(100% - var\(--ring-w\)\) calc\(100% - 1px\),\s*transparent\s*\);/,
+      /\n\.ring:where\(\.half\) \{[\s\S]*?var\(--sunken\) calc\(100% - var\(--ring-w\)\) calc\(100% - 1px\),\s*transparent\s*\);/,
     );
     expect(code).toMatch(/\nbutton:where\(\.choice\):disabled \{\s*opacity: 1;/);
     // it comes after the rule that dims disabled buttons, or it would lose to it
@@ -489,6 +491,72 @@ describe("the starter kit's design base", () => {
     expect(code).toMatch(
       /\n\.choice:disabled:where\(:not\(\.good, \.bad\)\) \{\s*color: var\(--muted\);/,
     );
+  });
+
+  it("draws the half gauge as true circles at any width, with every measure following its thickness", () => {
+    const from = code.indexOf("\n.ring:where(.half) {");
+    const half = code.slice(from, code.indexOf("\n.week {", from));
+    // "circle": without it a radial gradient is an ellipse as wide as the box, and the arc warps
+    expect(half.match(/radial-gradient\(\s*circle farthest-side at/g)).toHaveLength(3); // track and two masks
+    expect(half).not.toMatch(/radial-gradient\(\s*farthest-side/);
+    // nothing is a bare number of pixels that would stop matching if --ring-w changed
+    expect(half).not.toMatch(/\b7px\b/);
+    expect(half).toMatch(/height: calc\(120px \+ var\(--ring-w\) \/ 2\);/);
+    expect(half).toMatch(/transform-origin: 50% calc\(100% - var\(--ring-w\) \/ 2\);/);
+    // a fixed size, so a narrow column cannot squeeze the box away from the circle drawn in it
+    expect(half).toMatch(/width: 240px;\s*max-width: none;/);
+    expect(half).toMatch(/flex: none;/);
+  });
+
+  it("lets a click reach whatever an app puts inside a gauge, and keeps an amount on one line", () => {
+    expect(code).toMatch(/\n\.ring::before,\s*\.ring::after \{[^}]*pointer-events: none;/);
+    expect(code).toMatch(/\n\.line > :last-child \{[^}]*white-space: nowrap;/);
+  });
+
+  it("keeps hero and half-gauge rules as light as one class, so an app's own class changes them", () => {
+    expect(code).not.toMatch(/\n\.hero [.>]/);
+    expect(code).not.toMatch(/\.ring\.half/);
+    for (const selector of [
+      ":where(.hero) > .week {",
+      ":where(.hero) .stat {",
+      ":where(.hero) .ring:where(:not(.half)) {",
+      ".ring:where(.half) {",
+    ]) {
+      expect(code, selector).toContain(`\n${selector}`);
+    }
+  });
+
+  it("says on and off with the system's own colours in high-contrast mode", () => {
+    const start = code.indexOf("@media (forced-colors: active) {");
+    expect(start, "a forced-colors block").toBeGreaterThan(0);
+    const forced = code.slice(start, code.indexOf("\n}", start));
+    // a ticked box, a picked radio button and a switch that is on must not look like their off states once
+    // the browser has replaced every background colour
+    expect(forced).toMatch(
+      /input:where\(\[type="checkbox"\], \[type="radio"\]\):checked \{\s*background: Highlight;/,
+    );
+    expect(forced).toMatch(/input\.switch \{\s*border: 1px solid CanvasText;/);
+    expect(forced).toMatch(/input\.switch::before \{\s*background: CanvasText;/);
+    expect(forced).toMatch(/input\.switch:checked \{\s*background: Highlight;/);
+    expect(forced).toMatch(/input\.switch:checked::before \{\s*background: HighlightText;/);
+  });
+
+  it("keeps raw colours out of the tokens, except in shadows and in night's sky", () => {
+    const tokens = code.slice(0, code.indexOf("*,", darkEnd));
+    const colours = new Set<string>(COLOR_TOKENS);
+    const raw = [
+      ...tokens.matchAll(/(--[\w-]+)\s*:\s*([^;]*(?:rgb\(|hsl\(|#[0-9a-f]{3,8})[^;]*);/gi),
+    ];
+    expect(raw.length).toBeGreaterThan(COLOR_TOKENS.length);
+    for (const [, token, value] of raw) {
+      if (colours.has(token) || token === "--page-art") continue;
+      expect(token, `${token}: ${value}`).toMatch(/shadow/);
+      // a shadow is a dark tint, never a light colour that would glare in night
+      for (const [, channels] of value.matchAll(/rgb\(([^)]*)\)/g)) {
+        const [r, g, b] = channels.split("/")[0].trim().split(/\s+/).map(Number);
+        expect(Math.max(r, g, b), `${token} ${value}`).toBeLessThan(90);
+      }
+    }
   });
 
   it("shows a flip card's new face at once and takes the old one away when the turn is over", () => {
@@ -504,9 +572,7 @@ describe("the starter kit's design base", () => {
     expect(hidden![1]).toMatch(/transition: visibility 0s linear 450ms;/);
     expect(code).toMatch(/\n\.flip-faces \{[^}]*transition: transform 450ms/);
     // a see-through card would show the other face through itself
-    expect(code).toMatch(
-      /\n\.flip-faces > \.card \{\s*background: var\(--surface\);\s*-webkit-backdrop-filter: none;\s*backdrop-filter: none;/,
-    );
+    expect(code).toMatch(/\n\.flip-faces > \.card \{\s*background: var\(--surface\);/);
   });
 
   it("styles the slider the same in every browser", () => {
