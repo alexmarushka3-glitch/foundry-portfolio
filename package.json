@@ -13,6 +13,7 @@
     "format": "prettier --write .",
     "test:ui": "playwright test --project=chrome",
     "test:ui:browsers": "playwright test --project=firefox --project=webkit",
+    "check:smoke": "vite-node scripts/check-smoke.ts",
     "shots": "vite-node scripts/shots.ts --",
     "shots:kit": "vite-node scripts/kit-shots.ts",
     "format:check": "prettier --check ."

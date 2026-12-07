@@ -73,13 +73,10 @@ test("the app loads with a heading and no errors", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("h1").first()).toBeVisible();
   expect(errors).toEqual([]);
-});
-test.describe("phone", () => {
-test.use({ screenshot: "off" });
-test("the app fits a phone screen 390px wide", async ({ page }) => {
+  // The same page at a phone's width. One test, so the run still takes one picture of it, at the usual size.
+  // (Not a second test with its picture switched off: Playwright refuses that setting inside a group.)
+  const usual = page.viewportSize();
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
-  await expect(page.locator("h1").first()).toBeVisible();
   const found = await page.evaluate(() => {
     const wide = document.documentElement.scrollWidth - window.innerWidth;
     let worst = null;
@@ -94,9 +91,9 @@ test("the app fits a phone screen 390px wide", async ({ page }) => {
       base: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() !== "",
     };
   });
+  if (usual) await page.setViewportSize(usual);
   expect(found.base, "index.html must keep the base.css stylesheet link before style.css").toBe(true);
   expect(found.wide, "the page is " + found.wide + "px wider than a 390px phone screen; the element sticking out furthest is " + found.widest).toBeLessThanOrEqual(0);
-});
 });
 `;
 
@@ -116,11 +113,14 @@ export default defineConfig({
 
 /** What our own phone-width check said, pulled out: a long failure of the agent's test must not push it out of the tail. */
 export function kitFailures(out: string): string {
-  const found =
-    out.match(
-      /index\.html must keep the base\.css[^\n]*|the page is \d+px wider than a 390px[^\n]*/g,
-    ) ?? [];
-  return [...new Set(found.map((line) => line.trim()))].join("\n");
+  // Only the "Error: ..." lines: Playwright also prints the lines of the test file around a failure, and those
+  // hold the other check's message as source text.
+  const found = [
+    ...out.matchAll(
+      /Error: (index\.html must keep the base\.css[^\n]*|the page is \d+px wider than a 390px[^\n]*)/g,
+    ),
+  ].map(([, message]) => message.trim());
+  return [...new Set(found)].join("\n");
 }
 
 const tail = (s: string) => (s.length > OUTPUT_TAIL ? `…${s.slice(-OUTPUT_TAIL)}` : s).trim();

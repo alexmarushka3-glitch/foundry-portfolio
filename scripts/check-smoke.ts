@@ -1,0 +1,104 @@
+// Runs the fixed checks every live run's app must pass (SMOKE_SOURCE and RUN_CONFIG_SOURCE in
+// lib/pipeline/sandbox.ts) in a real browser on this machine, the way the sandbox runs them: as files, with
+// Playwright's own runner. Free, and takes a few seconds. Run it after changing either, and before any paid run:
+//
+//   npm run check:smoke
+//
+// Why it exists: the unit tests only read those two strings, and CI has no browser. On Dec 7, 2026 a setting
+// Playwright refuses was in the smoke file, and four paid runs failed on it before any app was looked at.
+// It checks three pages: the empty kit (must pass), a page wider than a phone (must fail, and say which element),
+// and a page without the base.css link (must fail, and say so). Files go to .shots/smoke-check/ (gitignored).
+import { spawnSync } from "node:child_process";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { appFiles, bundleApp } from "../lib/bundle";
+import {
+  kitFailures,
+  RUN_CONFIG_SOURCE,
+  SERVE_SOURCE,
+  SMOKE_SOURCE,
+} from "../lib/pipeline/sandbox";
+
+const DIR = join(".shots", "smoke-check");
+const PORT = "3917"; // not 3000: a dev server may be running
+const CLI = resolve("node_modules", "@playwright", "test", "cli.js");
+const kit = appFiles({})["index.html"];
+const PAGES: { name: string; html: string; pass: boolean; says?: RegExp }[] = [
+  { name: "the empty kit", html: kit, pass: true },
+  {
+    name: "a page wider than a phone",
+    html: kit.replace(
+      "</main>",
+      '<div id="big" class="card" style="width: 500px">too wide</div></main>',
+    ),
+    pass: false,
+    says: /the page is \d+px wider than a 390px phone screen; the element sticking out furthest is div#big\.card/,
+  },
+  {
+    name: "a page without the base.css link",
+    html: kit.replace(/\s*<link rel="stylesheet" href="base\.css" \/>/, ""),
+    pass: false,
+    says: /index\.html must keep the base\.css stylesheet link before style\.css/,
+  },
+];
+// the agent's own spec in a real run: here a plain one, so the run has two files like the real thing
+const FEATURE = `import { test, expect } from "@playwright/test";
+test("feature: the page has a main part", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("main")).toBeVisible();
+});
+`;
+
+// The same files the sandbox gets, with only what this machine needs changed: the port, the browser that is
+// installed here, and where the pictures go. They are saved as .js here, not .mjs as in the sandbox: on this
+// machine (Windows, Node 24, Playwright 1.52) the runner hangs while loading .mjs files and prints nothing. The
+// text in them is the same.
+const config = RUN_CONFIG_SOURCE.replaceAll("127.0.0.1:3000", `127.0.0.1:${PORT}`)
+  .replace('outputDir: "/tmp/pw-out"', 'outputDir: "pw-out"')
+  .replace("use: {", 'use: { channel: "chrome",');
+const serve = SERVE_SOURCE.replace(".listen(3000,", `.listen(${PORT},`);
+if (config === RUN_CONFIG_SOURCE || serve === SERVE_SOURCE)
+  throw new Error(
+    "could not point the run at this machine: the config or the server changed shape",
+  );
+
+// Clear the last run's files if nothing holds them (Windows refuses while a program still has the folder open).
+try {
+  rmSync(DIR, { recursive: true, force: true });
+} catch {
+  // left as it is: this run writes into folders of its own
+}
+const stamp = Date.now();
+let failed = 0;
+for (const [i, page] of PAGES.entries()) {
+  // a folder each: nothing left open by one run is in the next one's way
+  const dir = join(DIR, `${stamp}-${i + 1}`);
+  mkdirSync(join(dir, "site"), { recursive: true });
+  mkdirSync(join(dir, "e2e"), { recursive: true });
+  writeFileSync(join(dir, "site", "index.html"), bundleApp({ "index.html": page.html }));
+  writeFileSync(join(dir, "serve.cjs"), serve);
+  writeFileSync(join(dir, "e2e", "smoke.spec.js"), SMOKE_SOURCE);
+  writeFileSync(join(dir, "e2e", "zz-feature.spec.js"), FEATURE);
+  writeFileSync(join(dir, "playwright.run.config.js"), config);
+  const run = spawnSync(process.execPath, [CLI, "test", "-c", "playwright.run.config.js"], {
+    cwd: dir,
+    encoding: "utf8",
+    timeout: 90_000,
+  });
+  const out = (run.stdout ?? "") + (run.stderr ?? "");
+  const passed = run.status === 0 && /\d+ passed/.test(out);
+  const said = kitFailures(out);
+  const ok = !run.error && passed === page.pass && (!page.says || page.says.test(said));
+  console.log(
+    `${ok ? "ok  " : "FAIL"} ${page.name}: ${run.error ? `did not finish (${run.error.message})` : passed ? "passed" : "failed"}${said ? ` ("${said}")` : ""}`,
+  );
+  if (!ok) {
+    failed++;
+    console.log(out.slice(-1500));
+  }
+}
+if (failed) {
+  console.error(`\n${failed} of ${PAGES.length} pages did not behave as expected.`);
+  process.exit(1);
+}
+console.log("\nThe fixed browser checks run, pass what they should and catch what they should.");

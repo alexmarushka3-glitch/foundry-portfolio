@@ -136,10 +136,13 @@ describe("the fixed browser checks", () => {
     expect(SMOKE_SOURCE).toMatch(/width: 390/);
     expect(SMOKE_SOURCE).toMatch(/scrollWidth/);
     expect(SMOKE_SOURCE).toMatch(/base\.css/);
-    expect(SMOKE_SOURCE.match(/\ntest\(/g)).toHaveLength(2);
-    // the phone-width test takes no picture: the page shows the same number of pictures as before
+    // One test, so one picture as before, taken at the usual size: the phone width is set and put back inside
+    // it. Not test.use({ screenshot }) in a group: Playwright refuses that, and on Dec 7, 2026 it failed every
+    // paid run before the app was looked at. `npm run check:smoke` runs this file in a real browser.
+    expect(SMOKE_SOURCE.match(/\ntest\(/g)).toHaveLength(1);
+    expect(SMOKE_SOURCE).not.toMatch(/test\.use|test\.describe/);
     expect(SMOKE_SOURCE).toMatch(
-      /test\.describe\("phone", \(\) => \{\ntest\.use\(\{ screenshot: "off" \}\);\ntest\(/,
+      /const usual = page\.viewportSize\(\);[\s\S]*if \(usual\) await page\.setViewportSize\(usual\);\n  expect\(found\.base/,
     );
     expect(RUN_CONFIG_SOURCE).toMatch(/contextOptions: \{ reducedMotion: "reduce" \}/);
   });
@@ -154,6 +157,15 @@ describe("the fixed browser checks", () => {
         "index.html must keep the base.css stylesheet link before style.css",
     );
     expect(kitFailures("3 passed (4.1s)")).toBe("");
+    // Playwright prints the test file's lines around a failure. The other check's message is in them as source
+    // text, and must not be reported as if that check had failed too.
+    const frame =
+      `    ${wide}\n\n` +
+      '      30 |   expect(found.base, "index.html must keep the base.css stylesheet link before style.css").toBe(true);\n' +
+      '    > 31 |   expect(found.wide, "the page is " + found.wide + "px wider than a 390px phone screen; ...").toBeLessThanOrEqual(0);\n';
+    expect(kitFailures(frame)).toBe(
+      "the page is 110px wider than a 390px phone screen; the element sticking out furthest is div#big.card",
+    );
   });
 });
 
