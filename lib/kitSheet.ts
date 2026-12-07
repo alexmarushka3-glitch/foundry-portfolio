@@ -22,8 +22,8 @@ export function themedApp(given: Record<string, string>, theme: KitTheme): strin
   if (/<html(?=[\s>])[^>]*\bdata-theme=/i.test(index)) {
     throw new Error("the fixture sets its own data-theme; leave that to the script");
   }
-  // The kit's page will link base.css itself once the design base joins the kit (it does not yet), and a
-  // fixture is written the way that page will be. Without the link nothing would be written in and the picture
+  // The kit's page links base.css itself (lib/starter.ts), and a fixture is written the way an agent's page is.
+  // Without the link nothing would be written in and the picture
   // would show an unstyled page that looks like a broken theme.
   // Only a stylesheet link that is really in the page counts: bundleApp writes in nothing else.
   const links = index.replace(/<!--[\s\S]*?-->/g, "").match(/<link\b[^>]*>/gi) ?? [];

@@ -285,9 +285,17 @@ describe("the tools with the bigger kit", () => {
     for (const c of comments) expect(c).not.toMatch(/data-theme|switch.{0,10}look/i);
   });
 
-  it("grep caps at 40 lines of at most 160 characters for a pattern that fills the stylesheet", () => {
+  it("grep caps at 40 lines of at most 160 characters, and leaves the design base out", () => {
     const hits = createWorkspace().grep("[{};:]");
     expect(hits).toHaveLength(40);
+    // base.css sorts first and has 1,200 lines: searched, it took every hit for a word such as "button"
+    for (const pattern of ["[{};:]", "button", "input", "var\\(--"]) {
+      for (const hit of createWorkspace().grep(pattern)) expect(hit).not.toMatch(/^base\.css:/);
+    }
+    // an app's own file is found, whatever the base holds
+    const written = createWorkspace();
+    written.write("ui.js", 'document.getElementById("add").addEventListener("click", addButton);');
+    expect(written.grep("button").some((hit) => hit.startsWith("ui.js:"))).toBe(true);
     for (const hit of hits) {
       const body = hit.replace(/^[\w./-]+:\d+: /, "");
       expect(body.length).toBeLessThanOrEqual(160);

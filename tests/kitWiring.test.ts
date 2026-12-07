@@ -4,7 +4,12 @@ import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
 import { bundleApp, appFiles } from "@/lib/bundle";
 import { AGENT_SPECS } from "@/lib/pipeline/prompts";
-import { kitFailures, RUN_CONFIG_SOURCE, SMOKE_SOURCE } from "@/lib/pipeline/sandbox";
+import {
+  BROWSER_COMMAND,
+  kitFailures,
+  RUN_CONFIG_SOURCE,
+  SMOKE_SOURCE,
+} from "@/lib/pipeline/sandbox";
 import { MAX_TOOL_RESULT } from "@/lib/pipeline/tools";
 import { createWorkspace, STARTER_SOURCE } from "@/lib/pipeline/workspace";
 import { MAX_SHARE_BYTES } from "@/lib/share";
@@ -142,8 +147,38 @@ describe("the fixed browser checks", () => {
     expect(SMOKE_SOURCE.match(/\ntest\(/g)).toHaveLength(1);
     expect(SMOKE_SOURCE).not.toMatch(/test\.use|test\.describe/);
     expect(SMOKE_SOURCE).toMatch(
-      /const usual = page\.viewportSize\(\);[\s\S]*if \(usual\) await page\.setViewportSize\(usual\);\n  expect\(found\.base/,
+      /const usual = page\.viewportSize\(\);\n  await page\.setViewportSize\(\{ width: 390, height: 844 \}\);\n  await page\.goto\("\/"\);[\s\S]*if \(usual\) \{\n    await page\.setViewportSize\(usual\);\n    await page\.goto\("\/"\);\n  \}\n  expect\(found\.base/,
     );
+    // the look is told by a token an app has no reason to define itself
+    expect(SMOKE_SOURCE).toMatch(
+      /base: getComputedStyle\([^)]*\)\.getPropertyValue\("--page-art"\)/,
+    );
+    expect(css).toMatch(/\n\s*--page-art:/);
+  });
+
+  it("prints its own messages from the whole output before cutting it, and ends with Playwright's code", () => {
+    expect(BROWSER_COMMAND).toMatch(/> \/tmp\/pw-run\.log 2>&1; code=\$\?; /);
+    expect(BROWSER_COMMAND).toMatch(
+      /grep -a -E 'Error: \(index\\\.html must keep[^']*' \/tmp\/pw-run\.log \| head -4; /,
+    );
+    expect(BROWSER_COMMAND).toMatch(/tail -c 6000 \/tmp\/pw-run\.log; exit \$code$/);
+    // the grep's pattern and kitFailures' pattern find the same two messages
+    const pattern = /grep -a -E '([^']*)'/.exec(BROWSER_COMMAND)![1];
+    const grep = new RegExp(pattern.replace(/\\\./g, "\\."));
+    for (const line of [
+      "    Error: index.html must keep the base.css stylesheet link before style.css",
+      "    Error: the page is 110px wider than a 390px phone screen; the element sticking out furthest is div#big",
+    ]) {
+      expect(grep.test(line), line).toBe(true);
+      expect(kitFailures(line)).not.toBe("");
+    }
+    // colour codes between "Error:" and the message do not hide it
+    const esc = String.fromCharCode(27);
+    expect(
+      kitFailures(
+        `${esc}[31mError: ${esc}[39mthe page is 12px wider than a 390px phone screen; x${esc}[39m`,
+      ),
+    ).toBe("the page is 12px wider than a 390px phone screen; x");
     expect(RUN_CONFIG_SOURCE).toMatch(/contextOptions: \{ reducedMotion: "reduce" \}/);
   });
 

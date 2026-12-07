@@ -57,10 +57,18 @@ const config = RUN_CONFIG_SOURCE.replaceAll("127.0.0.1:3000", `127.0.0.1:${PORT}
   .replace('outputDir: "/tmp/pw-out"', 'outputDir: "pw-out"')
   .replace("use: {", 'use: { channel: "chrome",');
 const serve = SERVE_SOURCE.replace(".listen(3000,", `.listen(${PORT},`);
-if (config === RUN_CONFIG_SOURCE || serve === SERVE_SOURCE)
-  throw new Error(
-    "could not point the run at this machine: the config or the server changed shape",
-  );
+// every one of the changes must have been made: a run on the wrong port or browser would prove nothing
+for (const [text, wanted] of [
+  [config, `127.0.0.1:${PORT}`],
+  [config, 'outputDir: "pw-out"'],
+  [config, 'channel: "chrome"'],
+  [serve, `.listen(${PORT},`],
+]) {
+  if (!text.includes(wanted) || text.includes("127.0.0.1:3000") || text.includes(".listen(3000,"))
+    throw new Error(
+      `could not point the run at this machine (${wanted}): the config or the server changed shape`,
+    );
+}
 
 // Clear the last run's files if nothing holds them (Windows refuses while a program still has the folder open).
 try {

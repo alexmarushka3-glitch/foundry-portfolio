@@ -65,6 +65,9 @@ export function createWorkspace(): Workspace {
       }
       const hits: string[] = [];
       for (const [path, body] of Object.entries(all()).sort(([a], [b]) => a.localeCompare(b))) {
+        // Not the design base: its 1,200 lines sort first and would fill all 40 hits for a word such as
+        // "button", leaving none for the app's own files. The README lists its parts.
+        if (path === "base.css") continue;
         body.split("\n").forEach((line, i) => {
           if (re.test(line)) hits.push(`${path}:${i + 1}: ${line.trim().slice(0, 160)}`);
         });

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { EVAL_REQUESTS, MAX_EVAL_RUNS, UPPER_COST_PER_RUN_USD, planBatch } from "@/lib/eval/plan";
+import { readFileSync } from "node:fs";
+import {
+  EVAL_REQUESTS,
+  EXAMPLE_REQUESTS,
+  MAX_EVAL_RUNS,
+  UPPER_COST_PER_RUN_USD,
+  planBatch,
+} from "@/lib/eval/plan";
 import { findServerRecording } from "@/lib/server/liveRecordings";
 import { validateIdea } from "@/lib/spec";
 
@@ -34,5 +41,17 @@ describe("planBatch", () => {
     expect(
       findServerRecording("A tip calculator that splits the bill between friends"),
     ).toBeDefined();
+  });
+
+  it("keeps the examples' ideas in a list of their own, which the recorder uses", () => {
+    expect(EXAMPLE_REQUESTS).toHaveLength(3);
+    for (const r of EXAMPLE_REQUESTS) {
+      expect(findServerRecording(r), r).toBeDefined();
+      expect(EVAL_REQUESTS).not.toContain(r);
+      expect(validateIdea(r)).toEqual({ ok: true, idea: r });
+    }
+    expect(planBatch(3, EXAMPLE_REQUESTS).requests).toEqual(EXAMPLE_REQUESTS);
+    const recorder = readFileSync("scripts/record-live-runs.ts", "utf8");
+    expect(recorder).toMatch(/planBatch\(Number\(countArg\), EXAMPLE_REQUESTS\)/);
   });
 });

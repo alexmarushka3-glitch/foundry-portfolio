@@ -6,7 +6,7 @@
 // Reads ANTHROPIC_API_KEY from .env.local and the sandbox login from .env.sandbox.local. Put
 // FOUNDRY_SANDBOX_SNAPSHOT in .env.eval.local. All three are gitignored. It never prints a key.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { parseEnv } from "node:util";
 import { bundleApp } from "../lib/bundle";
 import { collectRun } from "../lib/eval/collect";
@@ -30,6 +30,15 @@ const runsArg = args[args.indexOf("--runs") + 1];
 // --save-apps <folder>: also save each run's finished app as one .html file, to look at (never to publish).
 const RESULTS = value("--out") ?? "lib/eval/results.json";
 const APPS_DIR = value("--save-apps");
+// A flag with nothing after it (or with the next flag after it) is refused before anything is spent: --out
+// would quietly fall back to the recorded results, and --save-apps would save nothing.
+for (const name of ["--out", "--save-apps"]) {
+  const given = value(name);
+  if (flag(name) && (!given || given.startsWith("--"))) {
+    console.error(`${name} needs a path after it. Nothing was run.`);
+    process.exit(1);
+  }
+}
 
 function fail(message: string): never {
   console.error(message);
@@ -69,7 +78,10 @@ type Stored = {
 const stored: { runs: Stored[] } = existsSync(RESULTS)
   ? JSON.parse(readFileSync(RESULTS, "utf8"))
   : { runs: [] };
+mkdirSync(dirname(RESULTS), { recursive: true }); // before any run: a result must have somewhere to go
 if (APPS_DIR) mkdirSync(APPS_DIR, { recursive: true });
+// in front of every saved file's name, so a second batch into the same folder does not write over the first
+const batch = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
 
 let skipped = 0;
 let errors = 0;
@@ -85,7 +97,7 @@ for (const [i, request] of plan.requests.entries()) {
     continue;
   }
   if (APPS_DIR) {
-    const stem = `${String(i + 1).padStart(2, "0")}-${request.slice(0, 40).replace(/[^a-z0-9]+/gi, "-")}`;
+    const stem = `${batch}-${String(i + 1).padStart(2, "0")}-${request.slice(0, 40).replace(/[^a-z0-9]+/gi, "-")}`;
     // the finished app (a run sends its files only when it was approved)
     const built = events.findLast((e) => e.type === "files");
     if (built?.type === "files")

@@ -1,13 +1,15 @@
 // Records real live runs (events with timings) into recordings-src/live/<slug>.json.
 // Costs real money (about $0.18 to $0.31 a run), so it needs --confirm. No GitHub env is read, so no pull request is opened.
 //
-//   npx.cmd vite-node scripts/record-live-runs.ts -- --requests 4 --confirm
+//   npx.cmd vite-node scripts/record-live-runs.ts -- --requests 3 --confirm
+//
+// It records the first N ideas of EXAMPLE_REQUESTS (lib/eval/plan.ts) and skips any that already has a file.
 //
 // Reads ANTHROPIC_API_KEY from .env.local and the sandbox login from .env.sandbox.local. Put
 // FOUNDRY_SANDBOX_SNAPSHOT in .env.eval.local. All three are gitignored. It never prints a key.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { parseEnv } from "node:util";
-import { planBatch, UPPER_COST_PER_RUN_USD } from "../lib/eval/plan";
+import { EXAMPLE_REQUESTS, planBatch, UPPER_COST_PER_RUN_USD } from "../lib/eval/plan";
 import { runPipeline } from "../lib/pipeline";
 import { assertRecordingSize, captureRun } from "../lib/recorder/capture";
 
@@ -38,7 +40,13 @@ if (!process.env.FOUNDRY_SANDBOX_SNAPSHOT) {
 
 const plan = (() => {
   try {
-    return planBatch(Number(countArg));
+    // The examples' own ideas, never the eval's (lib/eval/plan.ts). No more than there are: the list would
+    // start again and the same idea would be paid for twice under a new file name.
+    if (Number(countArg) > EXAMPLE_REQUESTS.length)
+      throw new Error(
+        `There are ${EXAMPLE_REQUESTS.length} example ideas (EXAMPLE_REQUESTS in lib/eval/plan.ts). Add one there first.`,
+      );
+    return planBatch(Number(countArg), EXAMPLE_REQUESTS);
   } catch (err) {
     return fail(`${(err as Error).message} Use --requests <number>. Nothing was run.`);
   }
