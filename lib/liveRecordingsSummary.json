@@ -3,33 +3,33 @@
     "request": "A tip calculator that splits the bill between friends",
     "rounds": 1,
     "approved": true,
-    "totalMs": 60036,
+    "totalMs": 77939,
     "models": [
       "claude-haiku-5-5",
       "claude-sonnet-5-5"
     ],
-    "costUsd": 0.1650762
+    "costUsd": 0.19515570000000002
   },
   {
     "request": "A habit tracker where I check off habits each day and see my streak",
     "rounds": 1,
     "approved": true,
-    "totalMs": 54388,
+    "totalMs": 53645,
     "models": [
       "claude-haiku-5-5",
       "claude-sonnet-5-5"
     ],
-    "costUsd": 0.15615389999999998
+    "costUsd": 0.16950429999999997
   },
   {
     "request": "Flashcards for studying: add cards, flip them, and shuffle",
     "rounds": 1,
     "approved": true,
-    "totalMs": 58075,
+    "totalMs": 53686,
     "models": [
       "claude-haiku-5-5",
       "claude-sonnet-5-5"
     ],
-    "costUsd": 0.15299669999999999
+    "costUsd": 0.18017260000000002
   }
 ]
