@@ -75,8 +75,9 @@ function mix(a: string, b: string, share: number): string {
 describe("the starter kit's design base", () => {
   it("stays small next to the 128 KB a shared app may weigh, and loads nothing from outside", () => {
     // The 16,000-byte limit in lib/pipeline/workspace.ts is for files the agents write; this is not one of them.
-    // 28,000 leaves the app itself 100 KB of the 128 KB (lib/share.ts).
-    expect(new TextEncoder().encode(BASE_CSS).length).toBeLessThan(28_000);
+    // 32,000 leaves the app itself 96 KB of the 128 KB (lib/share.ts). (28,000 until Dec 6, 2026: raised with
+    // Alex's OK, for the fixes a review asked for.)
+    expect(new TextEncoder().encode(BASE_CSS).length).toBeLessThan(32_000);
     expect(BASE_CSS).not.toMatch(/@import|@font-face|url\(|https?:|<\/style/i);
   });
 
@@ -208,6 +209,9 @@ describe("the starter kit's design base", () => {
     for (const colour of sky) {
       expect(contrast(night["--text"], colour), `text on ${colour}`).toBeGreaterThanOrEqual(7);
       expect(contrast(night["--muted"], colour), `muted on ${colour}`).toBeGreaterThanOrEqual(4.5);
+      // a text box, a chip or an error message can sit straight on the sky (the hero is there by design)
+      expect(contrast(night["--edge"], colour), `edge on ${colour}`).toBeGreaterThanOrEqual(3);
+      expect(contrast(night["--bad"], colour), `bad on ${colour}`).toBeGreaterThanOrEqual(4.5);
       const card = mix(night["--surface"], colour, 0.64);
       expect(
         contrast(night["--text"], card),
@@ -255,11 +259,11 @@ describe("the starter kit's design base", () => {
     expect(components.length).toBeGreaterThan(5000);
     expect(components).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|hsl\(/i);
     const defined = new Set(Object.keys(block(light, ":root")));
-    // --value is registered with @property instead, so that the gauge can sweep to a new value
+    // --ring-value is registered with @property instead, so that the gauge can sweep to a new value
     expect(code).toMatch(
-      /@property --value \{\s*syntax: "<number>";\s*inherits: true;\s*initial-value: 0;\s*\}/,
+      /@property --ring-value \{\s*syntax: "<number>";\s*inherits: true;\s*initial-value: 0;\s*\}/,
     );
-    defined.add("--value");
+    defined.add("--ring-value");
     const used = new Set([...code.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]));
     expect(used.size).toBeGreaterThan(25);
     expect([...used].filter((token) => !defined.has(token))).toEqual([]);
@@ -431,28 +435,28 @@ describe("the starter kit's design base", () => {
     // no svg parts are styled any more: an agent writes a div, a number and a label
     expect(components).not.toMatch(/\bcircle \+|\bpath \+|\bstop\b|> svg/);
     const ring = /\n\.ring \{([^}]*\([^)]*\)[^}]*)\}/.exec(code)![1];
-    expect(ring).toMatch(/transition: --value 700ms var\(--ease\);/); // needs the @property above
+    expect(ring).toMatch(/transition: --ring-value 700ms var\(--ease\);/); // needs the @property above
     expect(ring).toMatch(/filter: drop-shadow\(var\(--ring-glow\)\);/);
     expect(ring).toMatch(/var\(--sunken\)/); // the track
     const bar = /\n\.ring::before \{([\s\S]*?)\n\}/.exec(code)![1];
     // the bar fades along its length and stops at the value
     expect(bar).toMatch(
-      /conic-gradient\(var\(--accent-ink\), var\(--accent\) calc\(min\(max\(var\(--value\), 0\), 100\) \* 1%\), transparent 0\)/,
+      /conic-gradient\(var\(--accent-ink\), var\(--accent\) calc\(min\(max\(var\(--ring-value\), 0\), 100\) \* 1%\), transparent 0\)/,
     );
     // (not the rule the two share, which is written ".ring::before,\n.ring::after {")
     const end = /[^,]\n\.ring::after \{([\s\S]*?)\n\}/.exec(code)![1];
-    expect(end).toMatch(/transform: rotate\(calc\(min\(var\(--value\), 100\) \* 3\.6deg\)\);/);
+    expect(end).toMatch(/transform: rotate\(calc\(min\(var\(--ring-value\), 100\) \* 3\.6deg\)\);/);
     // both round ends have no size at 0, so an empty gauge shows only its track
     for (const part of [bar, end]) {
-      expect(part).toMatch(/circle calc\(min\(var\(--value\), 1\) \* var\(--ring-w\) \/ 2\)/);
+      expect(part).toMatch(/circle calc\(min\(var\(--ring-value\), 1\) \* var\(--ring-w\) \/ 2\)/);
     }
     // the half gauge sweeps half a turn for the same 0 to 100
     const half = /\n\.ring:where\(\.half\)::before \{([\s\S]*?)\n\}/.exec(code)![1];
     expect(half).toMatch(
-      /conic-gradient\(from 270deg at [^,]+, var\(--accent-ink\), var\(--accent\) calc\(min\(max\(var\(--value\), 0\), 100\) \* 0\.5%\), transparent 0\)/,
+      /conic-gradient\(from 270deg at [^,]+, var\(--accent-ink\), var\(--accent\) calc\(min\(max\(var\(--ring-value\), 0\), 100\) \* 0\.5%\), transparent 0\)/,
     );
     expect(code).toMatch(
-      /\n\.ring:where\(\.half\)::after \{[\s\S]*?transform: rotate\(calc\(min\(var\(--value\), 100\) \* 1\.8deg\)\);/,
+      /\n\.ring:where\(\.half\)::after \{[\s\S]*?transform: rotate\(calc\(min\(var\(--ring-value\), 100\) \* 1\.8deg\)\);/,
     );
     // large in the hero, and the half gauge's number a little smaller so it clears the arc's ends
     expect(code).toMatch(/\n:where\(\.hero\) \.ring:where\(:not\(\.half\)\) \{\s*width: 228px;/);
@@ -481,7 +485,7 @@ describe("the starter kit's design base", () => {
     }
     // the track is cut the same way
     expect(code).toMatch(
-      /\n\.ring:where\(\.half\) \{[\s\S]*?var\(--sunken\) calc\(100% - var\(--ring-w\)\) calc\(100% - 1px\),\s*transparent\s*\);/,
+      /\n\.ring:where\(\.half\) \{[\s\S]*?var\(--sunken\) calc\(100% - var\(--ring-w\)\) calc\(100% - 1px\),\s*transparent\s*\)/,
     );
     expect(code).toMatch(/\nbutton:where\(\.choice\):disabled \{\s*opacity: 1;/);
     // it comes after the rule that dims disabled buttons, or it would lose to it
@@ -501,11 +505,34 @@ describe("the starter kit's design base", () => {
     expect(half).not.toMatch(/radial-gradient\(\s*farthest-side/);
     // nothing is a bare number of pixels that would stop matching if --ring-w changed
     expect(half).not.toMatch(/\b7px\b/);
-    expect(half).toMatch(/height: calc\(120px \+ var\(--ring-w\) \/ 2\);/);
     expect(half).toMatch(/transform-origin: 50% calc\(100% - var\(--ring-w\) \/ 2\);/);
-    // a fixed size, so a narrow column cannot squeeze the box away from the circle drawn in it
-    expect(half).toMatch(/width: 240px;\s*max-width: none;/);
-    expect(half).toMatch(/flex: none;/);
+    // The box is half a circle as wide as itself, plus half the bar's width below for the round ends, and it
+    // keeps that shape as it shrinks: a fixed 240px (what it was) stuck out of a narrow column on a phone.
+    expect(half).toMatch(
+      /box-sizing: content-box;\s*width: min\(240px, 100%\);\s*aspect-ratio: 2;/,
+    );
+    expect(half).toMatch(/padding-bottom: calc\(var\(--ring-w\) \/ 2\);/);
+    expect(half).not.toMatch(/max-width: none|flex: none|\bheight:/);
+    // a row that stretches its children must not pull the box out of that shape
+    expect(half).toMatch(/align-self: center;/);
+    // the track ends in a round dot at each side, like the bar that runs over it
+    expect(
+      half.match(
+        /radial-gradient\(circle calc\(var\(--ring-w\) \/ 2\) at [^,]+, var\(--sunken\) 96%, transparent\)/g,
+      ),
+    ).toHaveLength(2);
+  });
+
+  // Found by a review on Dec 6, 2026.
+  it("wraps a long value in the display, marks quiz answers with a sign as well as a colour, and gives × a full-size target", () => {
+    expect(code).toMatch(/\n\.display \{[^}]*overflow-wrap: anywhere;/);
+    // not by colour alone: high-contrast mode replaces the colours, and some people cannot tell red from green
+    expect(code).toMatch(/\n\.choice:where\(\.good, \.bad\)::after \{[^}]*content: "✓";/);
+    expect(code).toMatch(/\n\.choice\.bad::after \{\s*content: "✕";/);
+    expect(code).toMatch(/\nbutton:where\(\.icon\) \{\s*width: 44px;\s*min-height: 44px;/);
+    // a ticked box keeps its own border under the pointer
+    expect(code).toMatch(/\n  input:where\(:not\(:checked\)\):hover,/);
+    expect(code).not.toMatch(/\n  input:hover,/);
   });
 
   it("lets a click reach whatever an app puts inside a gauge, and keeps an amount on one line", () => {
@@ -535,6 +562,16 @@ describe("the starter kit's design base", () => {
     expect(forced).toMatch(
       /input:where\(\[type="checkbox"\], \[type="radio"\]\):checked \{\s*background: Highlight;/,
     );
+    // the tick is drawn with borders, which the browser recolours too: name the colour that shows on Highlight
+    expect(forced).toMatch(
+      /input:where\(\[type="checkbox"\]\)::before \{\s*border-color: HighlightText;/,
+    );
+    // a done day, a picked chip or segment and the open tab are told apart by their fill alone: same there
+    expect(forced).toMatch(
+      /\.week > li\.done::before,\s*\.chip:where\(\[aria-pressed="true"\]\),\s*\.segmented > button:where\(\[aria-pressed="true"\]\),\s*\.tabs > button:where\(\[aria-selected="true"\]\) \{[^}]*forced-color-adjust: none;\s*background: Highlight;\s*color: HighlightText;/,
+    );
+    // the glow would be drawn as a pale box behind the gauge's number
+    expect(forced).toMatch(/\.ring \{\s*filter: none;/);
     expect(forced).toMatch(/input\.switch \{\s*border: 1px solid CanvasText;/);
     expect(forced).toMatch(/input\.switch::before \{\s*background: CanvasText;/);
     expect(forced).toMatch(/input\.switch:checked \{\s*background: Highlight;/);
@@ -589,7 +626,7 @@ describe("the starter kit's design base", () => {
       "style.css": ".mine { color: var(--accent-ink); }",
     });
     expect(html).not.toMatch(/<link/);
-    const base = html.indexOf("@property --value {");
+    const base = html.indexOf("@property --ring-value {");
     const own = html.indexOf(".mine {");
     expect(base).toBeGreaterThan(0);
     expect(own).toBeGreaterThan(base);

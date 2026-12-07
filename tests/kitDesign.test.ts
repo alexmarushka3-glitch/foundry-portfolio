@@ -177,7 +177,7 @@ describe("the fixtures' scripts run", () => {
   it("habits: starts at 3 of 5, and checking, adding and removing keep the count and ring in step", () => {
     const { doc } = open("habits", "night");
     const ring = doc.getElementById("ring") as HTMLElement;
-    const filled = () => ring.style.getPropertyValue("--value");
+    const filled = () => ring.style.getPropertyValue("--ring-value");
     expect(text(doc, "count")).toBe("3 of 5");
     expect(filled()).toBe("60");
     expect(ring.getAttribute("aria-label")).toBe("3 of 5 habits done today");
@@ -306,9 +306,9 @@ describe("the fixtures' scripts run", () => {
     const { doc } = open("cards", "night");
     const click = (id: string) => (doc.getElementById(id) as HTMLElement).click();
     const gauge = doc.getElementById("gauge")!;
-    expect(gauge.style.getPropertyValue("--value")).toBe("0");
+    expect(gauge.style.getPropertyValue("--ring-value")).toBe("0");
     click("got");
-    expect(gauge.style.getPropertyValue("--value")).toBe("33");
+    expect(gauge.style.getPropertyValue("--ring-value")).toBe("33");
     expect(gauge.getAttribute("aria-label")).toBe("1 of 3 cards known");
     click("shuffle"); // the first card goes to the end; what is known stays known
     expect(text(doc, "prompt")).toBe("Capital of Australia");
@@ -327,7 +327,7 @@ describe("the fixtures' scripts run", () => {
     expect(text(doc, "message")).toBe("Added. 4 cards in the deck.");
     expect(text(doc, "position")).toBe("Card 1 of 4");
     expect(text(doc, "known")).toBe("1 of 4");
-    expect(gauge.style.getPropertyValue("--value")).toBe("25");
+    expect(gauge.style.getPropertyValue("--ring-value")).toBe("25");
   });
 
   it("tip: reads thousands commas as thousands, and says how many people the sums really used", () => {

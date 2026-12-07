@@ -9,7 +9,7 @@
 // which no agent is told about.
 // Fonts are the visitor's own system fonts: the preview's security policy blocks every web font. Checked by
 // tests/starterBase.test.ts (every colour, with readable contrast). Browser and server safe.
-// Size: about 28 KB (a test holds it under 28,000 bytes). The kit's 16,000-byte limit is for files the agents write (lib/pipeline/workspace.ts), and
+// Size: about 28 KB (a test holds it under 32,000 bytes). The kit's 16,000-byte limit is for files the agents write (lib/pipeline/workspace.ts), and
 // this file is not one of them; the whole bundled app must stay under the share limit (lib/share.ts, 128 KB).
 
 /** The look every app gets: what a page has with no data-theme attribute. */
@@ -55,7 +55,7 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
    marks, white controls, a glow on the gauge. It is dark whatever the device says.
    Use the tokens (var(--accent), var(--s3), ...) instead of raw colours and sizes.
    (A second look, the Foundry site's own, is kept as a spare: data-theme="foundry" on the html tag.) */
-@property --value {
+@property --ring-value {
   syntax: "<number>";
   inherits: true;
   initial-value: 0;
@@ -67,14 +67,14 @@ export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; p
   --text: #ffffff;
   --muted: #a6b3c8;
   --line: #24324d;
-  --edge: #6f7f9c;
+  --edge: #8291ad;
   --accent: #6cc4ff;
   --btn-bg: #f4f7fb;
   --on-accent: #0a1222;
   --accent-ink: #8fd3ff;
   --accent-soft: #14304f;
   --good: #5fd6a0;
-  --bad: #ff8a80;
+  --bad: #ff948b;
   --info: #8ab8ff;
   --new: #c0a8ff;
   --focus: #ffd27a;
@@ -468,8 +468,8 @@ button:where(.wide) {
   width: 100%;
 }
 button:where(.icon) {
-  width: 40px;
-  min-height: 40px;
+  width: 44px;
+  min-height: 44px;
   padding: 0;
   border-color: transparent;
   border-radius: 50%;
@@ -498,7 +498,7 @@ button:disabled {
   button:where(.icon):where(:not(:disabled)):hover {
     color: var(--text);
   }
-  input:hover,
+  input:where(:not(:checked)):hover,
   select:hover,
   textarea:hover {
     border-color: var(--text);
@@ -509,7 +509,8 @@ button:disabled {
   outline-offset: 2px;
 }
 
-/* answer buttons for a quiz: <button class="choice">; add .good or .bad once it is answered */
+/* answer buttons for a quiz: <button class="choice">; add .good or .bad once it is answered (each gets a sign
+   at its end as well as its colour) */
 button:where(.choice) {
   justify-content: flex-start;
   width: 100%;
@@ -530,6 +531,13 @@ button:where(.choice) {
   border-color: var(--bad);
   background: color-mix(in srgb, var(--bad) 12%, var(--surface));
   color: var(--bad);
+}
+.choice:where(.good, .bad)::after {
+  content: "✓";
+  margin-left: auto;
+}
+.choice.bad::after {
+  content: "✕";
 }
 /* once answered the buttons are switched off, but the right and the wrong one must stay easy to read */
 button:where(.choice):disabled {
@@ -603,6 +611,7 @@ button:where(.choice):disabled {
   letter-spacing: -0.03em;
   line-height: 1;
   text-align: center;
+  overflow-wrap: anywhere;
 }
 /* a line of a bill or a budget: <div class="line"><span>Rent</span><span>$900</span></div>; .total for the sum */
 .line {
@@ -838,11 +847,12 @@ input.switch:checked::before {
 }
 
 /* gauge. One element, no drawing to write:
-   <div class="ring" role="img" aria-label="78% complete" style="--value: 78">
+   <div class="ring" role="img" aria-label="78% complete" style="--ring-value: 78">
      <strong>78</strong><span>complete</span>
    </div>
-   --value goes from 0 to 100, a plain number. Change it from the script with style.setProperty("--value", n)
-   and the bar sweeps to it. class="ring half" gives a thick half arc with the number sitting in it; keep its
+   --ring-value goes from 0 to 100, a plain number. Change it from the script with style.setProperty("--ring-value", n)
+   and the bar sweeps to it (the name is the kit's own, so an app is free to use --value for anything).
+   class="ring half" gives a thick half arc with the number sitting in it; keep its
    words short (about seven characters). */
 .ring {
   position: relative;
@@ -862,7 +872,7 @@ input.switch:checked::before {
   );
   text-align: center;
   filter: drop-shadow(var(--ring-glow));
-  transition: --value 700ms var(--ease);
+  transition: --ring-value 700ms var(--ease);
 }
 .ring::before,
 .ring::after {
@@ -876,22 +886,22 @@ input.switch:checked::before {
 .ring::before {
   background:
     radial-gradient(
-      circle calc(min(var(--value), 1) * var(--ring-w) / 2) at 50% calc(var(--ring-w) / 2),
+      circle calc(min(var(--ring-value), 1) * var(--ring-w) / 2) at 50% calc(var(--ring-w) / 2),
       var(--accent-ink) 96%,
       transparent
     ),
-    conic-gradient(var(--accent-ink), var(--accent) calc(min(max(var(--value), 0), 100) * 1%), transparent 0);
+    conic-gradient(var(--accent-ink), var(--accent) calc(min(max(var(--ring-value), 0), 100) * 1%), transparent 0);
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--ring-w) - 1px), black calc(100% - var(--ring-w)));
   mask: radial-gradient(farthest-side, transparent calc(100% - var(--ring-w) - 1px), black calc(100% - var(--ring-w)));
 }
 /* its round end, carried round with the value */
 .ring::after {
   background: radial-gradient(
-    circle calc(min(var(--value), 1) * var(--ring-w) / 2) at 50% calc(var(--ring-w) / 2),
+    circle calc(min(var(--ring-value), 1) * var(--ring-w) / 2) at 50% calc(var(--ring-w) / 2),
     var(--accent) 96%,
     transparent
   );
-  transform: rotate(calc(min(var(--value), 100) * 3.6deg));
+  transform: rotate(calc(min(var(--ring-value), 100) * 3.6deg));
 }
 .ring > :where(strong, b, output) {
   font-family: var(--font-num);
@@ -917,22 +927,27 @@ input.switch:checked::before {
 }
 .ring:where(.half) {
   --ring-w: 14px;
-  /* a fixed size: the arc is a circle 240px across, and the box is as tall as half of it plus the round ends */
-  flex: none;
-  width: 240px;
-  max-width: none;
-  height: calc(120px + var(--ring-w) / 2);
-  aspect-ratio: auto;
+  /* half a circle as wide as the box, with half the bar's width below it for the round ends. The box keeps
+     that shape as it shrinks to fit, so the arc is a true circle at any width. */
+  box-sizing: content-box;
+  width: min(240px, 100%);
+  aspect-ratio: 2;
+  align-self: center;
   place-content: end center;
-  padding-bottom: 2px;
+  padding-bottom: calc(var(--ring-w) / 2);
   border: 0;
   border-radius: 0;
-  background: radial-gradient(
-    circle farthest-side at 50% calc(100% - var(--ring-w) / 2),
-    transparent calc(100% - var(--ring-w) - 1px),
-    var(--sunken) calc(100% - var(--ring-w)) calc(100% - 1px),
-    transparent
-  );
+  /* the track: a round dot at each end, and the arc between them */
+  background:
+    radial-gradient(circle calc(var(--ring-w) / 2) at calc(var(--ring-w) / 2) calc(100% - var(--ring-w) / 2), var(--sunken) 96%, transparent),
+    radial-gradient(circle calc(var(--ring-w) / 2) at calc(100% - var(--ring-w) / 2) calc(100% - var(--ring-w) / 2), var(--sunken) 96%, transparent),
+    radial-gradient(
+        circle farthest-side at 50% 100%,
+        transparent calc(100% - var(--ring-w) - 1px),
+        var(--sunken) calc(100% - var(--ring-w)) calc(100% - 1px),
+        transparent
+      )
+      top / 100% calc(100% - var(--ring-w) / 2) no-repeat;
 }
 .ring:where(.half)::before,
 .ring:where(.half)::after {
@@ -941,15 +956,15 @@ input.switch:checked::before {
 }
 .ring:where(.half)::before {
   background:
-    radial-gradient(circle calc(min(var(--value), 1) * var(--ring-w) / 2) at calc(var(--ring-w) / 2) calc(100% - var(--ring-w) / 2), var(--accent-ink) 96%, transparent),
-    conic-gradient(from 270deg at 50% calc(100% - var(--ring-w) / 2), var(--accent-ink), var(--accent) calc(min(max(var(--value), 0), 100) * 0.5%), transparent 0);
+    radial-gradient(circle calc(min(var(--ring-value), 1) * var(--ring-w) / 2) at calc(var(--ring-w) / 2) calc(100% - var(--ring-w) / 2), var(--accent-ink) 96%, transparent),
+    conic-gradient(from 270deg at 50% calc(100% - var(--ring-w) / 2), var(--accent-ink), var(--accent) calc(min(max(var(--ring-value), 0), 100) * 0.5%), transparent 0);
   -webkit-mask: radial-gradient(circle farthest-side at 50% calc(100% - var(--ring-w) / 2), transparent calc(100% - var(--ring-w) - 1px), black calc(100% - var(--ring-w)) calc(100% - 1px), transparent);
   mask: radial-gradient(circle farthest-side at 50% calc(100% - var(--ring-w) / 2), transparent calc(100% - var(--ring-w) - 1px), black calc(100% - var(--ring-w)) calc(100% - 1px), transparent);
 }
 .ring:where(.half)::after {
-  background: radial-gradient(circle calc(min(var(--value), 1) * var(--ring-w) / 2) at calc(var(--ring-w) / 2) calc(100% - var(--ring-w) / 2), var(--accent) 96%, transparent);
+  background: radial-gradient(circle calc(min(var(--ring-value), 1) * var(--ring-w) / 2) at calc(var(--ring-w) / 2) calc(100% - var(--ring-w) / 2), var(--accent) 96%, transparent);
   transform-origin: 50% calc(100% - var(--ring-w) / 2);
-  transform: rotate(calc(min(var(--value), 100) * 1.8deg));
+  transform: rotate(calc(min(var(--ring-value), 100) * 1.8deg));
 }
 
 /* week dots: <ol class="week"> with seven <li><span>M</span><small>05</small></li>; .done fills a day's dot,
@@ -1091,8 +1106,23 @@ input.switch:checked::before {
   input:where([type="checkbox"], [type="radio"]):checked {
     background: Highlight;
   }
+  input:where([type="checkbox"])::before {
+    border-color: HighlightText;
+  }
   input:where([type="radio"])::before {
     background: HighlightText;
+  }
+  .week > li.done::before,
+  .chip:where([aria-pressed="true"]),
+  .segmented > button:where([aria-pressed="true"]),
+  .tabs > button:where([aria-selected="true"]) {
+    /* (without this the browser lays a plain box behind the words) */
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .ring {
+    filter: none;
   }
   input.switch {
     border: 1px solid CanvasText;

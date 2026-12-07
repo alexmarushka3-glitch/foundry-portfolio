@@ -50,8 +50,8 @@ describe("the kit's design fixtures", () => {
       // in an attribute), so an id such as #add or #face is not taken for a colour.
       expect(css, name).not.toMatch(/:[^;{}]*(#[0-9a-f]{3,8}\b|rgb\(|hsl\()/i);
       expect(html, name).not.toMatch(/=["'][^"']*(#[0-9a-f]{6}\b|rgb\(|hsl\()/i);
-      // a page has one fade for its gauges at most: two with the same id would both use the first one's colours
-      expect((html.match(/id="ring-fade"/g) ?? []).length, name).toBeLessThanOrEqual(1);
+      // no drawing written by hand: the gauge is one element now, and the kit has no other use for an svg
+      expect(html, name).not.toMatch(/<svg\b/i);
     }
   });
 

@@ -3,7 +3,7 @@
 // Kept apart from the script so they can be tested without a browser (tests/kitSheet.test.ts).
 
 import { bundleApp } from "./bundle";
-import { BASE_CSS, KIT_THEMES } from "./starterBase";
+import { BASE_CSS, DEFAULT_THEME, KIT_THEMES } from "./starterBase";
 
 export type KitTheme = (typeof KIT_THEMES)[number]["name"];
 
@@ -36,7 +36,9 @@ export function themedApp(given: Record<string, string>, theme: KitTheme): strin
     );
   }
   const themed =
-    theme === "night" ? index : index.replace(/<html(?=[\s>])/i, `<html data-theme="${theme}"`);
+    theme === DEFAULT_THEME
+      ? index
+      : index.replace(/<html(?=[\s>])/i, `<html data-theme="${theme}"`);
   const bundled = bundleApp({ ...files, "index.html": themed, "base.css": BASE_CSS });
   // bundleApp signs every file as built by the agents. These are not: say what they are instead.
   const signed = bundled.replace(

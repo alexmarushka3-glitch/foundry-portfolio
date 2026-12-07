@@ -7,7 +7,7 @@ import { BASE_CSS, COLOR_TOKENS, KIT_THEMES } from "@/lib/starterBase";
 
 // Extra checks for the one-look ("night") design base, written by qa on Dec 6, 2026. They cover what the three
 // kit test files leave open: the switch against the tick-box rules (cascade, worked out by hand because jsdom
-// does not cascade pseudo-elements or :where), the spare look's tokens, the gauge's --value arithmetic, the
+// does not cascade pseudo-elements or :where), the spare look's tokens, the gauge's --ring-value arithmetic, the
 // fixtures' first paint and edge cases, and the classes and ids the fixtures use.
 
 // ---- a small CSS reader: rules, selectors, specificity and source order ----------------------------------------
@@ -342,13 +342,13 @@ describe("the spare look (data-theme=foundry) against night", () => {
   });
 });
 
-// ---- 3. --value ------------------------------------------------------------------------------------------------
+// ---- 3. --ring-value ------------------------------------------------------------------------------------------------
 
-describe("the gauge's --value arithmetic", () => {
-  /** Works a CSS length / number expression out with --value and --ring-w filled in (px, deg and % dropped). */
+describe("the gauge's --ring-value arithmetic", () => {
+  /** Works a CSS length / number expression out with --ring-value and --ring-w filled in (px, deg and % dropped). */
   function calc(expr: string, value: number, ringW = 12): number {
     const text = expr
-      .replace(/var\(--value\)/g, `(${value})`)
+      .replace(/var\(--ring-value\)/g, `(${value})`)
       .replace(/var\(--ring-w\)/g, String(ringW))
       .replace(/(\d(?:\.\d+)?)(px|deg|%)/g, "$1")
       .replace(/\bmin\(/g, "Math.min(")
@@ -376,26 +376,26 @@ describe("the gauge's --value arithmetic", () => {
   // (Updated by Claude on Dec 6, 2026, after the defect below was fixed and the half gauge stopped using a bare
   // 7px: the stops are clamped now, the half gauge is ".ring:where(.half)", and its measures come from --ring-w.)
   const fullStop = grab(
-    /conic-gradient\(var\(--accent-ink\), var\(--accent\) (calc\(min\(max\(var\(--value\), 0\), 100\) \* 1%\)), transparent 0\)/,
+    /conic-gradient\(var\(--accent-ink\), var\(--accent\) (calc\(min\(max\(var\(--ring-value\), 0\), 100\) \* 1%\)), transparent 0\)/,
   );
   const halfStop = grab(
-    /conic-gradient\(from 270deg[^,]+, var\(--accent-ink\), var\(--accent\) (calc\(min\(max\(var\(--value\), 0\), 100\) \* 0\.5%\)), transparent 0\)/,
+    /conic-gradient\(from 270deg[^,]+, var\(--accent-ink\), var\(--accent\) (calc\(min\(max\(var\(--ring-value\), 0\), 100\) \* 0\.5%\)), transparent 0\)/,
   );
   const halfRotate = grab(
     /\.ring:where\(\.half\)::after \{[\s\S]*?transform: rotate\((calc\([^;]*\))\);/,
   );
   const halfCap = grab(
-    /\.ring:where\(\.half\)::before \{[\s\S]*?radial-gradient\(\s*circle (calc\(min\(var\(--value\), 1\) \* var\(--ring-w\) \/ 2\))\s+at/,
+    /\.ring:where\(\.half\)::before \{[\s\S]*?radial-gradient\(\s*circle (calc\(min\(var\(--ring-value\), 1\) \* var\(--ring-w\) \/ 2\))\s+at/,
   );
   const HALF_W = 14; // the half gauge's own --ring-w
 
   it("reads the expressions it checks from the stylesheet", () => {
-    expect(cap).toBe("calc(min(var(--value), 1) * var(--ring-w) / 2)");
-    expect(rotate).toBe("calc(min(var(--value), 100) * 3.6deg)");
-    expect(fullStop).toBe("calc(min(max(var(--value), 0), 100) * 1%)");
-    expect(halfStop).toBe("calc(min(max(var(--value), 0), 100) * 0.5%)");
-    expect(halfRotate).toBe("calc(min(var(--value), 100) * 1.8deg)");
-    expect(halfCap).toBe("calc(min(var(--value), 1) * var(--ring-w) / 2)");
+    expect(cap).toBe("calc(min(var(--ring-value), 1) * var(--ring-w) / 2)");
+    expect(rotate).toBe("calc(min(var(--ring-value), 100) * 3.6deg)");
+    expect(fullStop).toBe("calc(min(max(var(--ring-value), 0), 100) * 1%)");
+    expect(halfStop).toBe("calc(min(max(var(--ring-value), 0), 100) * 0.5%)");
+    expect(halfRotate).toBe("calc(min(var(--ring-value), 100) * 1.8deg)");
+    expect(halfCap).toBe("calc(min(var(--ring-value), 1) * var(--ring-w) / 2)");
     expect(decl(".ring:where(.half)", "--ring-w")).toBe(`${HALF_W}px`);
   });
 
@@ -431,12 +431,12 @@ describe("the gauge's --value arithmetic", () => {
   });
 
   // Found by qa as a defect and fixed the same day (the stops are clamped now), so this test is a plain one.
-  // What it was: the conic stop was the raw --value. At 150 it is 150%, so the bar's colour fade is stretched
+  // What it was: the conic stop was the raw --ring-value. At 150 it is 150%, so the bar's colour fade is stretched
   // to 150% of the circle and ends two thirds of the way from --accent-ink to --accent, while the end cap
   // (clamped to 100) is drawn in full --accent: a seam at the top. A negative value gives a stop below 0.
   // The rotation and the cap are clamped with min(..., 100); the stops should be too, for example
-  // calc(min(max(var(--value), 0), 100) * 1%).
-  it("keeps the bar's colour stop inside 0 to 100% for any --value (it is not clamped)", () => {
+  // calc(min(max(var(--ring-value), 0), 100) * 1%).
+  it("keeps the bar's colour stop inside 0 to 100% for any --ring-value (it is not clamped)", () => {
     for (const v of [-10, 150]) {
       expect(calc(fullStop, v)).toBeGreaterThanOrEqual(0);
       expect(calc(fullStop, v)).toBeLessThanOrEqual(100);
@@ -485,8 +485,8 @@ describe("the fixtures: first paint", () => {
           {
             text: (el.textContent ?? "").replace(/\s+/g, " ").trim(),
             ...Object.fromEntries(WATCH.map((a) => [a, el.getAttribute(a)])),
-            // what the gauge shows: no --value at all is the registered start value, 0
-            value: (el as HTMLElement).style?.getPropertyValue("--value") || "0",
+            // what the gauge shows: no --ring-value at all is the registered start value, 0
+            value: (el as HTMLElement).style?.getPropertyValue("--ring-value") || "0",
           },
         ]),
     );
@@ -507,11 +507,11 @@ describe("the fixtures: first paint", () => {
 
   it("habits: the ring is already at 60 in the html, the same as the script works out for 3 of 5", () => {
     const raw = open("habits", "night", false).doc;
-    expect((raw.getElementById("ring") as HTMLElement).style.getPropertyValue("--value")).toBe(
+    expect((raw.getElementById("ring") as HTMLElement).style.getPropertyValue("--ring-value")).toBe(
       "60",
     );
     const run = open("habits").doc;
-    expect((run.getElementById("ring") as HTMLElement).style.getPropertyValue("--value")).toBe(
+    expect((run.getElementById("ring") as HTMLElement).style.getPropertyValue("--ring-value")).toBe(
       "60",
     );
   });
@@ -541,7 +541,7 @@ describe("the fixtures: edge cases", () => {
     }
     expect(doc.querySelectorAll("#habits li")).toHaveLength(0);
     expect(text(doc, "count")).toBe("0 of 0");
-    expect(ring.style.getPropertyValue("--value")).toBe("0");
+    expect(ring.style.getPropertyValue("--ring-value")).toBe("0");
     expect(ring.getAttribute("aria-label")).toBe("0 of 0 habits done today");
     expect(doc.getElementById("app")!.textContent).not.toMatch(/NaN|undefined|Infinity/);
     expect(ring.getAttribute("style")).not.toMatch(/NaN|Infinity/);
@@ -552,7 +552,7 @@ describe("the fixtures: edge cases", () => {
     click(doc, "add");
     expect(text(doc, "count")).toBe("0 of 1");
     (doc.getElementById("habit-0") as HTMLInputElement).click();
-    expect(ring.style.getPropertyValue("--value")).toBe("100");
+    expect(ring.style.getPropertyValue("--ring-value")).toBe("100");
     expect(errors).toEqual([]);
   });
 
@@ -560,10 +560,10 @@ describe("the fixtures: edge cases", () => {
     const { doc } = open("habits");
     const ring = doc.getElementById("ring") as HTMLElement;
     for (const i of [3, 4]) (doc.getElementById(`habit-${i}`) as HTMLInputElement).click();
-    expect(ring.style.getPropertyValue("--value")).toBe("100");
+    expect(ring.style.getPropertyValue("--ring-value")).toBe("100");
     expect(text(doc, "count")).toBe("5 of 5");
     for (let i = 0; i < 5; i++) (doc.getElementById(`habit-${i}`) as HTMLInputElement).click();
-    expect(ring.style.getPropertyValue("--value")).toBe("0");
+    expect(ring.style.getPropertyValue("--ring-value")).toBe("0");
     expect(ring.getAttribute("aria-label")).toBe("0 of 5 habits done today");
   });
 
@@ -580,11 +580,11 @@ describe("the fixtures: edge cases", () => {
     const gauge = doc.getElementById("gauge")!;
     expect(gauge.classList.contains("ring") && gauge.classList.contains("half")).toBe(true);
     for (let i = 0; i < 3; i++) click(doc, "got");
-    expect(gauge.style.getPropertyValue("--value")).toBe("100");
+    expect(gauge.style.getPropertyValue("--ring-value")).toBe("100");
     expect(text(doc, "known")).toBe("3 of 3");
     click(doc, "flip");
     click(doc, "clear");
-    expect(gauge.style.getPropertyValue("--value")).toBe("0");
+    expect(gauge.style.getPropertyValue("--ring-value")).toBe("0");
     expect(gauge.getAttribute("aria-label")).toBe("0 of 3 cards known");
     expect(text(doc, "known")).toBe("0 of 3");
     expect(text(doc, "position")).toBe("Card 1 of 3");
@@ -724,6 +724,16 @@ describe("the tip fixture's bill", () => {
     (doc.getElementById("bill") as HTMLInputElement).value = "1e999";
     doc.getElementById("bill")!.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
     expect(text(doc, "each")).not.toMatch(/Infinity|NaN/);
+  });
+
+  // Digits alone can overflow too: 310 of them pass the digits-only check and parseFloat gives Infinity.
+  it("never shows Infinity for a bill of 310 digits", () => {
+    const { doc, dom } = open("tip");
+    (doc.getElementById("bill") as HTMLInputElement).value = "9".repeat(310);
+    doc.getElementById("bill")!.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    for (const id of ["bill-line", "tip", "total", "each"]) {
+      expect(text(doc, id), id).not.toMatch(/Infinity|NaN/);
+    }
   });
 });
 

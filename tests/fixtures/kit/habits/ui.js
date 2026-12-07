@@ -59,7 +59,7 @@ function show() {
   const ring = document.getElementById("ring");
   document.getElementById("count").textContent = done + " of " + habits.length;
   ring.style.setProperty(
-    "--value",
+    "--ring-value",
     String(habits.length ? Math.round((done / habits.length) * 100) : 0),
   );
   ring.setAttribute("aria-label", `${done} of ${habits.length} habits done today`);
