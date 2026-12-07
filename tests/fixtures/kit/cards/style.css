@@ -1,9 +1,5 @@
-.ring.half {
-  margin: 0 auto;
-}
 .place {
-  margin: var(--s2) 0 var(--s4);
-  text-align: center;
+  margin: 0;
 }
 .flip {
   margin-bottom: var(--s4);

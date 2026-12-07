@@ -1,12 +1,12 @@
-// Pictures of the starter kit's design base (lib/starterBase.ts), for a manual look at the themes:
-// each hand-written design fixture (tests/fixtures/kit/) in each theme, in light and in dark.
+// Pictures of the starter kit's design base (lib/starterBase.ts), for a manual look:
+// each hand-written design fixture (tests/fixtures/kit/) in the night look and in the spare one, in light and in dark.
 //
 //   npm run shots:kit
 //
 // It writes, into .shots/kit/ (gitignored):
-//   <theme>-<light or dark>.png   the three sample apps side by side at phone width, one picture per theme and scheme
+//   <theme>-<light or dark>.png   the sample apps side by side at phone width, one picture per look and colour scheme
 //   html/<app>-<theme>.html       each sample app as one file, to open and click through in a browser
-//   sheets/<theme>.html           the page each picture was taken of (three frames side by side)
+//   sheets/<theme>.html           the page each picture was taken of (the frames side by side)
 //
 // No server and no network: the pages are built here and handed straight to the browser. It uses the Chrome
 // installed on this machine, like `npm run shots`. Not a test and not part of CI. The fixtures are design
@@ -22,11 +22,12 @@ const FIXTURES = join("tests", "fixtures", "kit");
 const OUT_DIR = join(".shots", "kit");
 const SCHEMES = ["light", "dark"] as const;
 // tip calculator, habit tracker, flashcards: the order of the site's three examples
-const ORDER = ["tip", "habits", "cards"];
+const ORDER = ["tip", "habits", "cards", "quiz"];
 const NAMES: Record<string, string> = {
   tip: "Tip calculator",
   habits: "Habit tracker",
   cards: "Flashcards",
+  quiz: "Quiz",
 };
 
 function filesOf(name: string): Record<string, string> {

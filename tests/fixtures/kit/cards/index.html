@@ -34,21 +34,13 @@
       </div>
 
       <div id="panel-study" role="tabpanel" aria-labelledby="tab-study">
-        <div class="ring half" id="gauge" role="img" aria-label="0 of 3 cards known">
-          <svg viewBox="0 0 100 56">
-            <defs>
-              <linearGradient id="ring-fade">
-                <stop offset="0" />
-                <stop offset="1" />
-              </linearGradient>
-            </defs>
-            <path d="M 8 50 A 42 42 0 0 1 92 50" />
-            <path d="M 8 50 A 42 42 0 0 1 92 50" pathLength="100" />
-          </svg>
-          <strong id="known">0 of 3</strong>
-          <span>known</span>
+        <div class="hero">
+          <div class="ring half" id="gauge" role="img" aria-label="0 of 3 cards known">
+            <strong id="known">0 of 3</strong>
+            <span>known</span>
+          </div>
+          <p class="muted place" id="position" role="status">Card 1 of 3</p>
         </div>
-        <p class="muted place" id="position" role="status">Card 1 of 3</p>
 
         <div class="flip" id="flip-card">
           <div class="flip-faces">
@@ -65,7 +57,7 @@
         <div class="row">
           <button type="button" class="quiet" id="flip">Show answer</button>
           <button type="button" class="quiet" id="again">Again</button>
-          <button type="button" class="grow face" id="got">Got it</button>
+          <button type="button" class="grow" id="got">Got it</button>
         </div>
         <div class="row more">
           <button type="button" class="quiet small" id="shuffle">Shuffle</button>

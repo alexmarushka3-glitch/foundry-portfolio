@@ -2,11 +2,3 @@
   align-items: flex-end;
   gap: var(--s4);
 }
-.totals {
-  margin-top: var(--s4);
-  padding-top: var(--s4);
-  border-top: var(--rule);
-}
-.totals .stat > strong {
-  font-size: 1.35rem;
-}

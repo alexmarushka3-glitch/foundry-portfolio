@@ -1,16 +1,3 @@
-.summary {
-  gap: var(--s4);
-}
-.summary h2 {
-  margin: var(--s3) 0 var(--s2);
-  font-size: 0.9rem;
-}
-.ring > strong {
-  font-size: 1.5rem;
-}
-.week > li > .sr-only {
-  order: 4;
-}
 .remind {
   margin-top: var(--s4);
   padding-top: var(--s3);

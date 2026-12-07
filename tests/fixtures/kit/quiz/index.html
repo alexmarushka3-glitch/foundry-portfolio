@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Space quiz</title>
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main id="app">
+      <h1>Space quiz</h1>
+      <p class="hint">Pick an answer. Each right one is a point.</p>
+
+      <div class="hero">
+        <p class="display" id="score" role="status" aria-label="1 point">1</p>
+        <span class="muted">points</span>
+        <div class="row pills" id="marks" aria-label="Questions so far">
+          <span class="pill face good">1 Right</span>
+          <span class="pill face info">2 Now</span>
+          <span class="pill face new">3 To come</span>
+          <span class="pill face quiet">4 Skipped</span>
+          <span class="pill face bad">5 Wrong</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 id="question">Which planet has the most moons?</h2>
+        <div id="answers">
+          <button type="button" class="choice" data-right="false">Jupiter</button>
+          <button type="button" class="choice" data-right="true">Saturn</button>
+          <button type="button" class="choice" data-right="false">Neptune</button>
+        </div>
+        <p class="message" id="message" role="status"></p>
+      </div>
+
+      <div class="card">
+        <div class="line"><span>Right</span><span id="right">1</span></div>
+        <div class="line"><span>Wrong</span><span id="wrong">1</span></div>
+        <div class="line total"><span>Answered</span><span id="answered">2 of 5</span></div>
+      </div>
+
+      <div class="row">
+        <button type="button" class="grow" id="again">Try this one again</button>
+      </div>
+    </main>
+    <script src="app.js"></script>
+    <script src="ui.js"></script>
+  </body>
+</html>

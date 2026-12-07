@@ -18,6 +18,7 @@ function show() {
   const bill = readBill();
   const tip = (bill * tipPercent) / 100;
   const each = (bill + tip) / readPeople();
+  $("bill-line").textContent = money(bill);
   $("tip").textContent = money(tip);
   $("total").textContent = money(bill + tip);
   $("each").textContent = money(roundUp ? Math.ceil(each) : each);

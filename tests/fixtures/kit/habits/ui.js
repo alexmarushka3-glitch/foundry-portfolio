@@ -42,8 +42,8 @@ function show() {
     label.textContent = habit.name;
     const remove = document.createElement("button");
     remove.type = "button";
-    remove.className = "quiet small";
-    remove.textContent = "Remove";
+    remove.className = "icon";
+    remove.textContent = "×";
     remove.setAttribute("aria-label", "Remove " + habit.name);
     remove.addEventListener("click", () => {
       habits.splice(i, 1);

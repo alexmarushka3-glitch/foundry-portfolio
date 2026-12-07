@@ -7,7 +7,7 @@ import { BASE_CSS, KIT_THEMES } from "./starterBase";
 
 export type KitTheme = (typeof KIT_THEMES)[number]["name"];
 
-/** One fixture as a single .html file in the given theme. "foundry", the default, means no data-theme attribute at all. */
+/** One fixture as a single .html file in the given theme. "night", the default, means no data-theme attribute at all. */
 export function themedApp(given: Record<string, string>, theme: KitTheme): string {
   // Unix line ends throughout. Git on Windows may hand the fixture files over with CRLF, and bundleApp only
   // puts its mark on a line of its own after a plain "\n".
@@ -36,7 +36,7 @@ export function themedApp(given: Record<string, string>, theme: KitTheme): strin
     );
   }
   const themed =
-    theme === "foundry" ? index : index.replace(/<html(?=[\s>])/i, `<html data-theme="${theme}"`);
+    theme === "night" ? index : index.replace(/<html(?=[\s>])/i, `<html data-theme="${theme}"`);
   const bundled = bundleApp({ ...files, "index.html": themed, "base.css": BASE_CSS });
   // bundleApp signs every file as built by the agents. These are not: say what they are instead.
   const signed = bundled.replace(

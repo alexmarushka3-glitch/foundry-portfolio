@@ -51,7 +51,7 @@ npm run build
 npm run test:ui      # Playwright in Chrome (e2e/), starts the dev server; BASE_URL=<site> tests the live site; recorded examples only
 npm run test:ui:browsers   # @lock tests in Firefox and WebKit; once: npx.cmd playwright install firefox webkit
 npm run shots        # screenshots of a page into .shots/ (1280 and 390 px, light and dark); needs the dev server running
-npm run shots:kit    # pictures of the starter kit's design themes into .shots/kit/ (hand-written sample apps, not agent output); no server needed
+npm run shots:kit    # pictures of the starter kit's design base into .shots/kit/ (hand-written sample apps, not agent output); no server needed
 npm run recordings:live    # rebuild the generated recording files from recordings-src/live/
 npx.cmd vite-node scripts/record-live-runs.ts -- --requests 3 --confirm   # records live runs, costs money
 npx.cmd vite-node scripts/run-eval.ts -- --runs 8 --confirm   # real live runs, costs money
