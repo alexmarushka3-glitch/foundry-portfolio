@@ -551,6 +551,15 @@ describe("the starter kit's design base", () => {
     // not by colour alone: high-contrast mode replaces the colours, and some people cannot tell red from green
     expect(code).toMatch(/\n\.choice:where\(\.good, \.bad\)::after \{[^}]*content: "✓";/);
     expect(code).toMatch(/\n\.choice\.bad::after \{\s*content: "✕";/);
+    // each sign has a spoken name, written after a plain line for browsers that do not know the form
+    expect(code).toMatch(/content: "✓";\s*content: "✓" \/ "right";/);
+    expect(code).toMatch(/content: "✕";\s*content: "✕" \/ "wrong";/);
+    // the hero lays out a display and a row of pills itself: a sample needs no rules of its own for them
+    expect(code).toMatch(/\n:where\(\.hero\) > \.row \{\s*justify-content: center;/);
+    expect(code).toMatch(/\n:where\(\.hero\) > \.display \{\s*margin: 0;/);
+    expect(code.indexOf("\n:where(.hero) > .display {")).toBeGreaterThan(
+      code.indexOf("\n.display {"),
+    );
     expect(code).toMatch(/\nbutton:where\(\.icon\) \{[^}]*width: 44px;\s*min-height: 44px;/);
     // a ticked box keeps its own border under the pointer
     expect(code).toMatch(/\n  input:where\(:not\(:checked\)\):hover,/);

@@ -6,7 +6,8 @@ let roundUp = false;
 
 /** The bill as a number. "48,60" is 48.60 (a decimal comma); "1,250.00" and "1,250" are 1250 (thousands). */
 function readBill() {
-  const text = $("bill").value.trim();
+  // a currency sign or word before or after the amount is dropped: "$48.60", "48.60 €", "48.60 USD"
+  const text = $("bill").value.replace(/^[^\d.,]+|[^\d.,]+$/g, "");
   const decimalComma = !text.includes(".") && /,\d{1,2}$/.test(text);
   const plain = decimalComma ? text.replace(",", ".") : text.replace(/,/g, "");
   // digits with at most one dot, and nothing else: "1e999" is not an amount, though parseFloat would take it

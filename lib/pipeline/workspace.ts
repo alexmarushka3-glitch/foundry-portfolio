@@ -8,7 +8,7 @@ export const MAX_FILE_BYTES = 16_000;
 export const MAX_WRITES = 10;
 /** Where engineers may write. Everything else, including package.json and the README, is off limits. */
 export const WRITABLE = [LOGIC_FILES, INTERFACE_FILES];
-export const STARTER_SOURCE = { repo: "foundry starter kit", commit: "v1" };
+export const STARTER_SOURCE = { repo: "foundry starter kit", commit: "v2" };
 
 export interface Workspace {
   /** Repository name and commit the copy was taken from. */

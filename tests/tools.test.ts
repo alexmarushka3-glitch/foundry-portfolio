@@ -20,7 +20,7 @@ describe("workspace", () => {
     expect(ws.read("app.js")).toContain("function saveData");
     expect(ws.read("./app.js")).toBe(ws.read("app.js"));
     expect(ws.grep("STORAGE_KEY").some((l) => l.startsWith("app.js:"))).toBe(true);
-    expect(ws.source).toEqual({ repo: "foundry starter kit", commit: "v1" });
+    expect(ws.source).toEqual({ repo: "foundry starter kit", commit: "v2" });
   });
 
   it("refuses paths that escape the app and files that do not exist", () => {

@@ -1,0 +1,216 @@
+// The starter kit's design base in a real browser (@kit: Chrome, and Firefox and WebKit with test:ui:browsers).
+// The unit tests only read the stylesheet's text; these check what it draws. The pages are the hand-written
+// design samples in tests/fixtures/kit (not agent output) and the empty kit, set straight into the page: no
+// request to the site is made.
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import { appFiles, bundleApp } from "../lib/bundle";
+import { themedApp } from "../lib/kitSheet";
+import { SMOKE_SOURCE } from "../lib/pipeline/sandbox";
+
+const ROOT = join(process.cwd(), "tests", "fixtures", "kit");
+const sample = (name: string) =>
+  themedApp(
+    Object.fromEntries(
+      readdirSync(join(ROOT, name)).map((file) => [
+        file,
+        readFileSync(join(ROOT, name, file), "utf8"),
+      ]),
+    ),
+    "night",
+  );
+const tooWide = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+test.use({ contextOptions: { reducedMotion: "reduce" } });
+
+for (const width of [320, 390]) {
+  test(`@kit no sample scrolls sideways at ${width}px, at any gauge value`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    for (const name of ["tip", "habits", "cards", "quiz"]) {
+      await page.setContent(sample(name));
+      expect(await tooWide(page), name).toBeLessThanOrEqual(0);
+      if (!(await page.locator(".ring").count())) continue;
+      const worst = await page.evaluate(() => {
+        const ring = document.querySelector<HTMLElement>(".ring")!;
+        let most = 0;
+        for (let value = 0; value <= 100; value += 1) {
+          ring.style.setProperty("--ring-value", String(value));
+          most = Math.max(most, document.documentElement.scrollWidth - window.innerWidth);
+        }
+        return most;
+      });
+      expect(worst, `${name}: the gauge at some value`).toBeLessThanOrEqual(0);
+    }
+  });
+}
+
+test("@kit the half gauge keeps its shape and width in every kind of parent", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.setContent(sample("cards"));
+  const ring = await page.evaluate(() =>
+    document.querySelector(".ring.half")!.outerHTML.replace(/id="[^"]*"/g, ""),
+  );
+  const cases: [string, string, number][] = [
+    [
+      "a plain wrapper in the hero",
+      `<div class="hero"><div>${ring}<p>Card 1 of 3</p></div></div>`,
+      240,
+    ],
+    [
+      "a wrapper in a row",
+      `<div class="row"><div><span class="label">Progress</span>${ring}</div></div>`,
+      240,
+    ],
+    ["an inline-block", `<div style="display:inline-block">${ring}</div>`, 240],
+    ["a 150px column", `<div style="width:150px">${ring}</div>`, 150],
+    [
+      "a stretching flex row",
+      `<div style="display:flex;align-items:stretch;width:180px;height:200px">${ring}</div>`,
+      180,
+    ],
+  ];
+  for (const [label, html, wide] of cases) {
+    const box = await page.evaluate((markup) => {
+      document.getElementById("probe")?.remove();
+      const probe = document.createElement("div");
+      probe.id = "probe";
+      probe.innerHTML = markup;
+      document.querySelector("main")!.prepend(probe);
+      const rect = probe.querySelector(".ring")!.getBoundingClientRect();
+      return { w: rect.width, h: rect.height };
+    }, html);
+    expect(box.w, label).toBeCloseTo(wide, 0);
+    // half a circle as wide as the box, plus half the bar's width (7px) for the round ends
+    expect(Math.abs(box.h - (box.w / 2 + 7)), `${label}: ${box.w} by ${box.h}`).toBeLessThan(1);
+    expect(await tooWide(page), label).toBeLessThanOrEqual(0);
+  }
+});
+
+test("@kit the gauge's round end sits on the end of its bar", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.setContent(sample("habits"));
+  for (const value of [25, 50, 75]) {
+    const off = await page.evaluate((v) => {
+      const ring = document.querySelector<HTMLElement>(".ring")!;
+      ring.style.setProperty("--ring-value", String(v));
+      const box = ring.getBoundingClientRect();
+      const hand = getComputedStyle(ring, "::after");
+      // the hand is a thin box from the rim to the centre, turned about the centre by the value
+      const matrix = new DOMMatrixReadOnly(hand.transform);
+      const angle = (Math.atan2(matrix.b, matrix.a) * 180) / Math.PI;
+      return { angle: (angle + 360) % 360, centre: box.width / 2, height: parseFloat(hand.height) };
+    }, value);
+    expect(off.angle, `value ${value}`).toBeCloseTo(value * 3.6, 0);
+    // from 6px inside the rim (plus the 2px dotted border) down to the centre
+    expect(off.height, `value ${value}`).toBeCloseTo(off.centre - 8, 0);
+  }
+});
+
+test("@kit a tick box, a radio button and a switch stay in the line of their words", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.setContent(sample("habits"));
+  const rows = await page.evaluate(() => {
+    const box = document.createElement("div");
+    box.className = "card";
+    box.innerHTML =
+      '<label id="l1"><input type="checkbox" checked /> <span>Remember me</span></label>' +
+      '<p id="l2"><input type="radio" checked aria-label="r" /> <span>Pick this</span></p>' +
+      '<label id="l3"><input type="checkbox" class="switch" role="switch" checked /> <span>Remind me</span></label>';
+    document.querySelector("main")!.prepend(box);
+    return ["l1", "l2", "l3"].map((id) => {
+      const el = document.getElementById(id)!;
+      const control = el.querySelector("input")!.getBoundingClientRect();
+      const words = el.querySelector("span")!.getBoundingClientRect();
+      return (
+        words.left > control.right - 1 && words.top < control.bottom && words.bottom > control.top
+      );
+    });
+  });
+  expect(rows).toEqual([true, true, true]);
+});
+
+test("@kit × keeps its full width beside a long name", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.setContent(sample("habits"));
+  await page
+    .getByLabel("New habit")
+    .fill("A habit with a very long name that goes on and on past the edge");
+  await page.getByRole("button", { name: "Add habit" }).click();
+  const widths = await page.evaluate(() =>
+    [...document.querySelectorAll("button.icon")].map((b) => b.getBoundingClientRect().width),
+  );
+  expect(widths.length).toBeGreaterThan(3);
+  for (const w of widths) expect(w).toBeGreaterThanOrEqual(44);
+  expect(await tooWide(page)).toBeLessThanOrEqual(0);
+});
+
+test("@kit the empty kit opens in the night look with no errors, and countTo ends on its number", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setContent(bundleApp(appFiles({})));
+  await expect(page.locator("h1")).toBeVisible();
+  const look = await page.evaluate(() => ({
+    scheme: getComputedStyle(document.documentElement).colorScheme,
+    accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
+  }));
+  expect(look.scheme).toBe("dark");
+  expect(look.accent).not.toBe("");
+  await page.evaluate(() => {
+    const hint = document.querySelector(".hint")!;
+    (
+      window as unknown as { countTo: (el: Element, n: number, f: (n: number) => string) => void }
+    ).countTo(hint, 57.35, (n) => "$" + n.toFixed(2));
+  });
+  await expect(page.locator(".hint")).toHaveText("$57.35");
+  await expect(page.locator(".hint")).not.toHaveAttribute("aria-busy", "true");
+  expect(errors).toEqual([]);
+});
+
+// The fixed checks every live run's app must pass (lib/pipeline/sandbox.ts) are plain Playwright code. The part
+// that looks at the page is run here against pages that should pass and pages that should not.
+test("@kit the live run's phone-width check passes the samples and catches a page that is too wide", async ({
+  page,
+}) => {
+  const body = /const found = await page\.evaluate\(\(\) => \{([\s\S]*?)\n  \}\);/.exec(
+    SMOKE_SOURCE,
+  );
+  expect(body, "the check's page code").not.toBeNull();
+  const check = new Function(body![1]) as () => { wide: number; widest: string; base: boolean };
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const name of ["tip", "habits", "cards", "quiz"]) {
+    await page.setContent(sample(name));
+    expect(await page.evaluate(check), name).toMatchObject({ wide: 0, base: true });
+  }
+  await page.setContent(
+    bundleApp(
+      appFiles({
+        "index.html": appFiles({})["index.html"].replace(
+          "</main>",
+          '<div id="big" class="card" style="width: 500px">too wide</div></main>',
+        ),
+      }),
+    ),
+  );
+  const found = await page.evaluate(check);
+  expect(found.wide).toBeGreaterThan(50);
+  expect(found.widest).toBe("div#big.card");
+  // without the base.css link the look is gone, and the check says so
+  await page.setContent(
+    bundleApp(
+      appFiles({
+        "index.html": appFiles({})["index.html"].replace(
+          /\s*<link rel="stylesheet" href="base\.css" \/>/,
+          "",
+        ),
+      }),
+    ),
+  );
+  expect((await page.evaluate(check)).base).toBe(false);
+});

@@ -74,6 +74,27 @@ test("the app loads with a heading and no errors", async ({ page }) => {
   await expect(page.locator("h1").first()).toBeVisible();
   expect(errors).toEqual([]);
 });
+test("the app fits a phone 390px wide and uses the kit's look", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.locator("h1").first()).toBeVisible();
+  const found = await page.evaluate(() => {
+    const wide = document.documentElement.scrollWidth - window.innerWidth;
+    let worst = null;
+    for (const el of document.querySelectorAll("body *")) {
+      const right = el.getBoundingClientRect().right;
+      if (right > window.innerWidth + 1 && (!worst || right > worst.right)) worst = { el, right };
+    }
+    const name = (el) => el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (el.classList.length ? "." + [...el.classList].join(".") : "");
+    return {
+      wide,
+      widest: worst ? name(worst.el) : "",
+      base: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() !== "",
+    };
+  });
+  expect(found.base, "index.html must keep the base.css stylesheet link before style.css").toBe(true);
+  expect(found.wide, "the page is " + found.wide + "px wider than a 390px phone screen; the element sticking out furthest is " + found.widest).toBeLessThanOrEqual(0);
+});
 `;
 
 // Not agent-controlled: where Playwright looks, how it starts the app, and that it takes a picture of each test.
@@ -85,7 +106,7 @@ export default defineConfig({
   retries: 0,
   workers: 1,
   reporter: "list",
-  use: { baseURL: "http://127.0.0.1:3000", screenshot: "on", viewport: { width: 640, height: 480 } },
+  use: { baseURL: "http://127.0.0.1:3000", screenshot: "on", viewport: { width: 640, height: 480 }, contextOptions: { reducedMotion: "reduce" } },
   webServer: { command: "node serve.cjs", url: "http://127.0.0.1:3000", reuseExistingServer: false, timeout: 15000 },
 });
 `;

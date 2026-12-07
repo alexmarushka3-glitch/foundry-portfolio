@@ -49,7 +49,7 @@ npm run typecheck
 npm test             # vitest, no network or key needed
 npm run build
 npm run test:ui      # Playwright in Chrome (e2e/), starts the dev server; BASE_URL=<site> tests the live site; recorded examples only
-npm run test:ui:browsers   # @lock tests in Firefox and WebKit; once: npx.cmd playwright install firefox webkit
+npm run test:ui:browsers   # @lock and @kit tests in Firefox and WebKit; once: npx.cmd playwright install firefox webkit
 npm run shots        # screenshots of a page into .shots/ (1280 and 390 px, light and dark); needs the dev server running
 npm run shots:kit    # pictures of the starter kit's design base into .shots/kit/ (hand-written sample apps, not agent output); no server needed
 npm run recordings:live    # rebuild the generated recording files from recordings-src/live/

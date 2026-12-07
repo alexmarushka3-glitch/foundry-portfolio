@@ -150,6 +150,9 @@ function notWonBySwitch(css: string): string[] {
       const winner = new Map<string, { spec: Spec; order: number; isSwitch: boolean }>();
       const declaredByBox = new Set<string>();
       for (const rule of rules) {
+        // a rule inside @media (the high-contrast block) does not apply on an ordinary screen: counting it let a
+        // border or background missing from the plain switch rule go unnoticed
+        if (rule.media) continue;
         const m = BOX.exec(rule.selector);
         if (!m) continue;
         if (Boolean(m[2]) !== (target === "::before")) continue;
@@ -770,6 +773,15 @@ describe("the tip fixture's bill", () => {
     expect(text(doc, "bill-line")).toBe("$999999999.00");
   });
 
+  it("reads a bill written with a currency sign or word", () => {
+    const { doc, dom } = open("tip");
+    for (const value of ["$48.60", "48.60 €", "48.60 USD", " 48.60 "]) {
+      (doc.getElementById("bill") as HTMLInputElement).value = value;
+      doc.getElementById("bill")!.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+      expect(text(doc, "bill-line"), value).toBe("$48.60");
+    }
+  });
+
   // Digits alone can overflow too: 310 of them pass the digits-only check and parseFloat gives Infinity.
   it("never shows Infinity for a bill of 310 digits", () => {
     const { doc, dom } = open("tip");
@@ -848,7 +860,8 @@ describe("the classes and ids the fixtures use", () => {
     const found: string[] = [];
     const literals = (s: string) =>
       [...s.matchAll(/"([^"]*)"|'([^']*)'|`([^`$]*)`/g)].map((m) => m[1] ?? m[2] ?? m[3]);
-    for (const line of js.split("\n")) {
+    // (\r?\n: git on Windows may hand the fixture over with CRLF, and "." stops at a \r)
+    for (const line of js.split(/\r?\n/)) {
       const assign = /\.className\s*=\s*(.*)$/.exec(line);
       if (assign) found.push(...literals(assign[1]).flatMap((s) => s.split(/\s+/)));
       for (const m of line.matchAll(/classList\.(add|remove|contains|toggle)\(([^)]*)\)/g)) {
