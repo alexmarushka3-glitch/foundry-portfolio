@@ -53,8 +53,7 @@ export const COLOR_TOKENS = [
 export const BASE_CSS = `/* Foundry starter kit: the design base. Do not edit; put the app's own rules in style.css.
    One look, "night": a watch face at dusk. Near black with a deep blue sky at the top of the page, sky-blue
    marks, white controls, a glow on the gauge. It is dark whatever the device says.
-   Use the tokens (var(--accent), var(--s3), ...) instead of raw colours and sizes.
-   (A second look, the Foundry site's own, is kept as a spare: data-theme="foundry" on the html tag.) */
+   Use the tokens (var(--accent), var(--s3), ...) instead of raw colours and sizes. */
 @property --ring-value {
   syntax: "<number>";
   inherits: true;
@@ -852,7 +851,7 @@ input.switch:checked::before {
    <div class="ring" role="img" aria-label="78% complete" style="--ring-value: 78">
      <strong>78</strong><span>complete</span>
    </div>
-   --ring-value goes from 0 to 100, a plain number. Change it from the script with style.setProperty("--ring-value", n)
+   --ring-value goes from 0 to 100, a whole number with no unit. Change it from the script with style.setProperty("--ring-value", n)
    and the bar sweeps to it (the name is the kit's own, so an app is free to use --value for anything).
    class="ring half" gives a thick half arc with the number sitting in it; keep its
    words short (about seven characters). */
@@ -873,8 +872,6 @@ input.switch:checked::before {
     transparent calc(100% - 5px)
   );
   text-align: center;
-  /* the round end is a box as big as the gauge, turned with the value: its corners must not widen the page */
-  overflow: clip;
   filter: drop-shadow(var(--ring-glow));
   transition: --ring-value 700ms var(--ease);
 }
@@ -898,13 +895,17 @@ input.switch:checked::before {
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--ring-w) - 1px), black calc(100% - var(--ring-w)));
   mask: radial-gradient(farthest-side, transparent calc(100% - var(--ring-w) - 1px), black calc(100% - var(--ring-w)));
 }
-/* its round end, carried round with the value */
+/* its round end, carried round with the value: a thin hand from the rim to the centre, turned about the centre,
+   so that it never reaches outside the gauge */
 .ring::after {
+  inset: 6px calc(50% - var(--ring-w) / 2) 50%;
+  border-radius: 0;
   background: radial-gradient(
     circle calc(min(var(--ring-value), 1) * var(--ring-w) / 2) at 50% calc(var(--ring-w) / 2),
     var(--accent) 96%,
     transparent
   );
+  transform-origin: 50% 100%;
   transform: rotate(calc(min(var(--ring-value), 100) * 3.6deg));
 }
 .ring > :where(strong, b, output) {
@@ -932,9 +933,9 @@ input.switch:checked::before {
 .ring:where(.half) {
   --ring-w: 14px;
   /* half a circle as wide as the box, with half the bar's width below it for the round ends. The box keeps
-     that shape as it shrinks to fit, so the arc is a true circle at any width. */
+     that shape as it shrinks to fit (max-width: 100%, above), so the arc is a true circle at any width. */
   box-sizing: content-box;
-  width: min(240px, 100%);
+  width: 240px;
   aspect-ratio: 2;
   align-self: center;
   place-content: end center;
@@ -966,8 +967,9 @@ input.switch:checked::before {
   mask: radial-gradient(circle farthest-side at 50% calc(100% - var(--ring-w) / 2), transparent calc(100% - var(--ring-w) - 1px), black calc(100% - var(--ring-w)) calc(100% - 1px), transparent);
 }
 .ring:where(.half)::after {
-  background: radial-gradient(circle calc(min(var(--ring-value), 1) * var(--ring-w) / 2) at calc(var(--ring-w) / 2) calc(100% - var(--ring-w) / 2), var(--accent) 96%, transparent);
-  transform-origin: 50% calc(100% - var(--ring-w) / 2);
+  inset: calc(100% - var(--ring-w)) 50% 0 0;
+  background: radial-gradient(circle calc(min(var(--ring-value), 1) * var(--ring-w) / 2) at calc(var(--ring-w) / 2) 50%, var(--accent) 96%, transparent);
+  transform-origin: 100% 50%;
   transform: rotate(calc(min(var(--ring-value), 100) * 1.8deg));
 }
 

@@ -505,12 +505,12 @@ describe("the starter kit's design base", () => {
     expect(half).not.toMatch(/radial-gradient\(\s*farthest-side/);
     // nothing is a bare number of pixels that would stop matching if --ring-w changed
     expect(half).not.toMatch(/\b7px\b/);
-    expect(half).toMatch(/transform-origin: 50% calc\(100% - var\(--ring-w\) \/ 2\);/);
     // The box is half a circle as wide as itself, plus half the bar's width below for the round ends, and it
-    // keeps that shape as it shrinks: a fixed 240px (what it was) stuck out of a narrow column on a phone.
-    expect(half).toMatch(
-      /box-sizing: content-box;\s*width: min\(240px, 100%\);\s*aspect-ratio: 2;/,
-    );
+    // keeps that shape as it shrinks: a fixed 240px that could not shrink (what it was) stuck out of a narrow
+    // column on a phone. 240px with the gauge's own max-width: 100%, not min(240px, 100%): inside a wrapper
+    // that is as wide as its content a percentage counts for nothing, and the gauge shrank to its number.
+    expect(half).toMatch(/box-sizing: content-box;\s*width: 240px;\s*aspect-ratio: 2;/);
+    expect(code).toMatch(/\n\.ring \{[^}]*max-width: 100%;/);
     expect(half).toMatch(/padding-bottom: calc\(var\(--ring-w\) \/ 2\);/);
     expect(half).not.toMatch(/max-width: none|flex: none|\bheight:/);
     // a row that stretches its children must not pull the box out of that shape
@@ -532,7 +532,15 @@ describe("the starter kit's design base", () => {
     expect(code).toMatch(/\ninput\.switch \{\s*display: inline-block;/);
     // the round end is a box as big as the gauge, turned with the value: its corners stuck out and made a
     // 320px page scroll sideways
-    expect(code).toMatch(/\n\.ring \{[^}]*overflow: clip;/);
+    // So the end is a thin hand from the rim to the centre, turned about the centre: it never leaves the gauge.
+    // (Not a clip on the gauge: WebKit then cuts the glow, which is a filter on the same element, to a square.)
+    expect(code).not.toMatch(/\n\.ring \{[^}]*overflow:/);
+    expect(code).toMatch(
+      /[^,]\n\.ring::after \{\s*inset: 6px calc\(50% - var\(--ring-w\) \/ 2\) 50%;\s*border-radius: 0;[\s\S]*?transform-origin: 50% 100%;/,
+    );
+    expect(code).toMatch(
+      /\n\.ring:where\(\.half\)::after \{\s*inset: calc\(100% - var\(--ring-w\)\) 50% 0 0;[\s\S]*?transform-origin: 100% 50%;/,
+    );
     // a long line of text beside it squeezed × into a narrow oval
     expect(code).toMatch(/\nbutton:where\(\.icon\) \{\s*flex: none;\s*width: 44px;/);
   });
