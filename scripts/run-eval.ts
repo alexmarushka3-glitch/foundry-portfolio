@@ -5,8 +5,10 @@
 //
 // Reads ANTHROPIC_API_KEY from .env.local and the sandbox login from .env.sandbox.local. Put
 // FOUNDRY_SANDBOX_SNAPSHOT in .env.eval.local. All three are gitignored. It never prints a key.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { parseEnv } from "node:util";
+import { bundleApp } from "../lib/bundle";
 import { collectRun } from "../lib/eval/collect";
 import { planBatch, UPPER_COST_PER_RUN_USD } from "../lib/eval/plan";
 import { summarizeRuns } from "../lib/eval/summarize";
@@ -20,10 +22,14 @@ for (const file of [".env.local", ".env.sandbox.local", ".env.eval.local"]) {
 }
 process.env.FOUNDRY_LIVE = "on";
 
-const RESULTS = "lib/eval/results.json";
 const args = process.argv.slice(2);
 const flag = (name: string) => args.includes(name);
+const value = (name: string) => (flag(name) ? args[args.indexOf(name) + 1] : undefined);
 const runsArg = args[args.indexOf("--runs") + 1];
+// --out <file>: record into another file, so a trial of a changed kit stays apart from the recorded results.
+// --save-apps <folder>: also save each run's finished app as one .html file, to look at (never to publish).
+const RESULTS = value("--out") ?? "lib/eval/results.json";
+const APPS_DIR = value("--save-apps");
 
 function fail(message: string): never {
   console.error(message);
@@ -60,7 +66,10 @@ type Stored = {
   costUsd: number;
   ms: number;
 };
-const stored: { runs: Stored[] } = JSON.parse(readFileSync(RESULTS, "utf8"));
+const stored: { runs: Stored[] } = existsSync(RESULTS)
+  ? JSON.parse(readFileSync(RESULTS, "utf8"))
+  : { runs: [] };
+if (APPS_DIR) mkdirSync(APPS_DIR, { recursive: true });
 
 let skipped = 0;
 let errors = 0;
@@ -74,6 +83,32 @@ for (const [i, request] of plan.requests.entries()) {
     console.error(`run ${i + 1}: failed (${e.name}: ${String(e.message).slice(0, 200)})`);
     if (errors >= 3) fail("Three runs failed, stopping to avoid wasted spend.");
     continue;
+  }
+  if (APPS_DIR) {
+    const stem = `${String(i + 1).padStart(2, "0")}-${request.slice(0, 40).replace(/[^a-z0-9]+/gi, "-")}`;
+    // the finished app (a run sends its files only when it was approved)
+    const built = events.findLast((e) => e.type === "files");
+    if (built?.type === "files")
+      writeFileSync(join(APPS_DIR, `${stem}.html`), bundleApp(built.files));
+    // the real browser's pictures, also of a run that was not approved
+    events.forEach((e, n) => {
+      if (e.type === "shot")
+        writeFileSync(
+          join(APPS_DIR, `${stem}-r${e.round}-${n}-${e.label.replace(/[^a-z0-9]+/gi, "-")}.png`),
+          Buffer.from(e.png, "base64"),
+        );
+    });
+    // what each agent said and did, in order
+    const log: string[] = [];
+    for (const e of events) {
+      if (e.type === "start") log.push(`\n\n=== ${e.agent}, round ${e.round} (${e.model})\n`);
+      else if (e.type === "token") log.push(e.text);
+      else if (e.type === "tool") log.push(`\n[tool ${e.ok ? "ok" : "FAILED"}] ${e.label}\n`);
+      else if (e.type === "verdict")
+        log.push(`\n[${e.gate}: ${e.approved ? "approved" : "sent back"}]\n`);
+      else if (e.type === "error") log.push(`\n[error] ${e.message}\n`);
+    }
+    writeFileSync(join(APPS_DIR, `${stem}.log`), log.join(""));
   }
   const run = collectRun(events);
   if (!run) {
