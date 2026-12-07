@@ -18,7 +18,7 @@ export const KIT_RECIPES = [
   {
     name: "tracker",
     parts:
-      "hero with a .ring (how much is done) and, for a week, .week dots; a .card with a .list of .item rows (tick box, label, a .pill, an .icon button to remove); a .card with the add form; an .empty box when there is nothing yet.",
+      "hero with a .ring (how much is done) and, for a week, .week dots; a .card with a .list of .item rows (tick box, label, a .pill, an .icon button to remove); a .card with the add form (a label, then under it a .row of input and button); an .empty box when there is nothing yet.",
   },
   {
     name: "timer",
@@ -33,7 +33,7 @@ export const KIT_RECIPES = [
   {
     name: "list",
     parts:
-      "hero with a .stat (how many, or the total) only if a number matters; a .card with the add form (.row of input and button); a .card with a .list of .item rows; an .empty box; .tabs or a .segmented to filter.",
+      "hero with a .stat (how many, or the total) only if a number matters; a .card with the add form (a label, then under it a .row of input and button); a .card with a .list of .item rows; an .empty box; .tabs or a .segmented to filter.",
   },
 ] as const;
 
@@ -49,7 +49,8 @@ together into one .html file that people open in their browser.
 - app.js: the logic and the data. No page (DOM) code. Plain functions. Save data with loadData and saveData.
   Keep the export line at the bottom, listing every function ui.js or the tests use.
 - kit.js: read-only. countTo(element, number, format) counts a shown number up to its new value, for example
-  countTo(total, 57.35, (n) => "$" + n.toFixed(2)). Use it for the hero's number.
+  countTo(total, 57.35, (n) => "$" + n.toFixed(2)). Use it for the hero's number, on an element that stays on
+  the page (do not re-create it on each update).
 - ui.js: connects the page to app.js: reads inputs, calls app.js functions, shows the results.
 - tests/app.test.js: unit tests for app.js, run with node --test.
 
@@ -140,7 +141,10 @@ ${KIT_RECIPES.map((r) => `- ${r.name}: ${r.parts}`).join("\n")}
   // format(n) makes the text, for example (n) => "$" + n.toFixed(2). Without it the number is rounded.
   globalThis.countTo = function (el, to, format) {
     var text = typeof format === "function" ? format : function (n) { return String(Math.round(n)); };
-    var target = Number.isFinite(to) ? to : 0;
+    var target = typeof to === "string" ? parseFloat(to) : to;
+    if (!Number.isFinite(target)) target = 0;
+    // format gets numbers as fine as the target and no finer: whole numbers on the way to a whole number
+    var grain = Math.pow(10, Math.min(6, (String(target).split(".")[1] || "").length));
     var state = shown.get(el) || { value: 0, frame: 0 };
     shown.set(el, state);
     if (state.frame) cancelAnimationFrame(state.frame);
@@ -158,7 +162,7 @@ ${KIT_RECIPES.map((r) => `- ${r.name}: ${r.parts}`).join("\n")}
     var step = function (now) {
       if (!start) start = now;
       var t = Math.min(1, (now - start) / 500);
-      state.value = from + (target - from) * (1 - Math.pow(1 - t, 3));
+      state.value = Math.round((from + (target - from) * (1 - Math.pow(1 - t, 3))) * grain) / grain;
       if (t >= 1) return finish();
       el.textContent = text(state.value);
       state.frame = requestAnimationFrame(step);

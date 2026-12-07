@@ -148,8 +148,8 @@ describe("countTo", () => {
     expect(n.hasAttribute("aria-busy")).toBe(false);
   });
 
-  it("treats Infinity, a string, null and undefined as 0 and never shows NaN or undefined", () => {
-    for (const bad of [Infinity, -Infinity, "12", null, undefined, {}, Number.NaN]) {
+  it("treats Infinity, null and undefined as 0 and never shows NaN or undefined", () => {
+    for (const bad of [Infinity, -Infinity, null, undefined, {}, Number.NaN]) {
       const { window } = page();
       const n = el(window, "a");
       window.countTo(n, 50);

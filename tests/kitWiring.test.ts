@@ -4,7 +4,7 @@ import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
 import { bundleApp, appFiles } from "@/lib/bundle";
 import { AGENT_SPECS } from "@/lib/pipeline/prompts";
-import { RUN_CONFIG_SOURCE, SMOKE_SOURCE } from "@/lib/pipeline/sandbox";
+import { kitFailures, RUN_CONFIG_SOURCE, SMOKE_SOURCE } from "@/lib/pipeline/sandbox";
 import { MAX_TOOL_RESULT } from "@/lib/pipeline/tools";
 import { createWorkspace, STARTER_SOURCE } from "@/lib/pipeline/workspace";
 import { MAX_SHARE_BYTES } from "@/lib/share";
@@ -137,7 +137,23 @@ describe("the fixed browser checks", () => {
     expect(SMOKE_SOURCE).toMatch(/scrollWidth/);
     expect(SMOKE_SOURCE).toMatch(/base\.css/);
     expect(SMOKE_SOURCE.match(/\ntest\(/g)).toHaveLength(2);
+    // the phone-width test takes no picture: the page shows the same number of pictures as before
+    expect(SMOKE_SOURCE).toMatch(
+      /test\.describe\("phone", \(\) => \{\ntest\.use\(\{ screenshot: "off" \}\);\ntest\(/,
+    );
     expect(RUN_CONFIG_SOURCE).toMatch(/contextOptions: \{ reducedMotion: "reduce" \}/);
+  });
+
+  it("keeps its own messages in front of the output, however long the rest is", () => {
+    const wide =
+      "Error: the page is 110px wider than a 390px phone screen; the element sticking out furthest is div#big.card";
+    const link = "Error: index.html must keep the base.css stylesheet link before style.css";
+    const out = `  1) smoke\n    ${wide}\n\n    expect(received)\n${"x".repeat(9_000)}\n  2) feature\n    ${link}\n    ${link}\n`;
+    expect(kitFailures(out)).toBe(
+      "the page is 110px wider than a 390px phone screen; the element sticking out furthest is div#big.card\n" +
+        "index.html must keep the base.css stylesheet link before style.css",
+    );
+    expect(kitFailures("3 passed (4.1s)")).toBe("");
   });
 });
 
@@ -175,6 +191,34 @@ describe("kit.js", () => {
     expect(el.hasAttribute("aria-busy")).toBe(false);
   });
 
+  it("hands the format whole numbers on the way to a whole number, and cents on the way to cents", async () => {
+    const window = page(false);
+    const seen: number[] = [];
+    countTo(window)(window.document.getElementById("n")!, 3, (n) => {
+      seen.push(n);
+      return n + " of 5";
+    });
+    const cents: number[] = [];
+    countTo(window)(window.document.getElementById("b")!, 57.35, (n) => {
+      cents.push(n);
+      return "$" + n.toFixed(2);
+    });
+    await new Promise((done) => setTimeout(done, 900));
+    expect(seen.length).toBeGreaterThan(2);
+    for (const n of seen) expect(Number.isInteger(n), String(n)).toBe(true);
+    for (const n of cents)
+      expect(Math.abs(n * 100 - Math.round(n * 100)), String(n)).toBeLessThan(1e-6);
+    expect(window.document.getElementById("n")!.textContent).toBe("3 of 5");
+    expect(window.document.getElementById("b")!.textContent).toBe("$57.35");
+  });
+
+  it("reads a number given as text", () => {
+    const window = page(true);
+    const el = window.document.getElementById("n")!;
+    countTo(window)(el, "12" as unknown as number);
+    expect(el.textContent).toBe("12");
+  });
+
   it("shows something sensible for a value that is not a number", () => {
     const window = page(false);
     const el = window.document.getElementById("n")!;
@@ -185,6 +229,6 @@ describe("kit.js", () => {
   it("is plain browser script with nothing from outside and no eval", () => {
     const source = STARTER_FILES["kit.js"];
     expect(source).not.toMatch(/https?:|import |require\(|eval\(|fetch\(|localStorage/);
-    expect(Buffer.byteLength(source)).toBeLessThan(2_500);
+    expect(Buffer.byteLength(source)).toBeLessThan(3_000);
   });
 });

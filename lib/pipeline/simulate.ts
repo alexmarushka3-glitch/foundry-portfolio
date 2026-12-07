@@ -12,9 +12,9 @@ export function simulate(agent: AgentName, round: number, request: string): stri
   switch (agent) {
     case "researcher":
       return lines(
-        "- index.html: a page with one h1; loads style.css, app.js and ui.js",
+        "- index.html: a page with one h1; loads base.css, style.css, app.js, kit.js and ui.js",
         "- app.js: loadData and saveData keep data in the browser's storage",
-        "- style.css: a clean base for inputs, buttons and cards",
+        "- base.css: the look, with ready-made parts; style.css for the app's own rules",
         "- tests/app.test.js: one unit test, run with node --test",
         `Needs: inputs, a results area and saved data for "${topic}".`,
       );

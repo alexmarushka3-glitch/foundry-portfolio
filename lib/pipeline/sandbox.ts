@@ -74,7 +74,9 @@ test("the app loads with a heading and no errors", async ({ page }) => {
   await expect(page.locator("h1").first()).toBeVisible();
   expect(errors).toEqual([]);
 });
-test("the app fits a phone 390px wide and uses the kit's look", async ({ page }) => {
+test.describe("phone", () => {
+test.use({ screenshot: "off" });
+test("the app fits a phone screen 390px wide", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.locator("h1").first()).toBeVisible();
@@ -95,6 +97,7 @@ test("the app fits a phone 390px wide and uses the kit's look", async ({ page })
   expect(found.base, "index.html must keep the base.css stylesheet link before style.css").toBe(true);
   expect(found.wide, "the page is " + found.wide + "px wider than a 390px phone screen; the element sticking out furthest is " + found.widest).toBeLessThanOrEqual(0);
 });
+});
 `;
 
 // Not agent-controlled: where Playwright looks, how it starts the app, and that it takes a picture of each test.
@@ -110,6 +113,15 @@ export default defineConfig({
   webServer: { command: "node serve.cjs", url: "http://127.0.0.1:3000", reuseExistingServer: false, timeout: 15000 },
 });
 `;
+
+/** What our own phone-width check said, pulled out: a long failure of the agent's test must not push it out of the tail. */
+export function kitFailures(out: string): string {
+  const found =
+    out.match(
+      /index\.html must keep the base\.css[^\n]*|the page is \d+px wider than a 390px[^\n]*/g,
+    ) ?? [];
+  return [...new Set(found.map((line) => line.trim()))].join("\n");
+}
 
 const tail = (s: string) => (s.length > OUTPUT_TAIL ? `…${s.slice(-OUTPUT_TAIL)}` : s).trim();
 
@@ -340,7 +352,7 @@ export function createSandboxBrowserRunner(): BrowserRunner {
           ran: true,
           ok,
           summary: summarizeBrowserOutput(out, ok ? 0 : 1),
-          output: tail(out),
+          output: [kitFailures(out), tail(out)].filter(Boolean).join("\n\n"),
           ms: elapsed(),
           shots,
         };
