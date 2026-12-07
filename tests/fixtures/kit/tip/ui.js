@@ -9,15 +9,19 @@ function readBill() {
   const text = $("bill").value.trim();
   const decimalComma = !text.includes(".") && /,\d{1,2}$/.test(text);
   const plain = decimalComma ? text.replace(",", ".") : text.replace(/,/g, "");
-  return parseFloat(plain) || 0;
+  // digits with at most one dot, and nothing else: "1e999" is not an amount, though parseFloat would take it
+  const amount = /^\d*\.?\d*$/.test(plain) ? parseFloat(plain) || 0 : 0;
+  // hundreds of digits are no amount either: they would overflow in the sums, or be written as "1e+21"
+  return amount < 1e12 ? amount : 0;
 }
-/** How many people share the bill: a whole number, never less than one. */
-const readPeople = () => Math.max(1, parseInt($("people").value, 10) || 1);
+/** How many people share the bill: a whole number from 1 to 999. */
+const readPeople = () => Math.min(999, Math.max(1, parseInt($("people").value, 10) || 1));
 
 function show() {
   const bill = readBill();
   const tip = (bill * tipPercent) / 100;
   const each = (bill + tip) / readPeople();
+  $("bill-line").textContent = money(bill);
   $("tip").textContent = money(tip);
   $("total").textContent = money(bill + tip);
   $("each").textContent = money(roundUp ? Math.ceil(each) : each);
@@ -38,7 +42,7 @@ document.querySelectorAll(".chip").forEach((chip) => {
 });
 $("custom").addEventListener("input", () => setTip(Number($("custom").value)));
 const step = (by) => {
-  $("people").value = Math.max(1, readPeople() + by);
+  $("people").value = Math.min(999, Math.max(1, readPeople() + by));
   show();
 };
 $("fewer").addEventListener("click", () => step(-1));

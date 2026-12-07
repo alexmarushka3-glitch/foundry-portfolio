@@ -42,8 +42,8 @@ function show() {
     label.textContent = habit.name;
     const remove = document.createElement("button");
     remove.type = "button";
-    remove.className = "quiet small";
-    remove.textContent = "Remove";
+    remove.className = "icon";
+    remove.textContent = "×";
     remove.setAttribute("aria-label", "Remove " + habit.name);
     remove.addEventListener("click", () => {
       habits.splice(i, 1);
@@ -59,7 +59,7 @@ function show() {
   const ring = document.getElementById("ring");
   document.getElementById("count").textContent = done + " of " + habits.length;
   ring.style.setProperty(
-    "--value",
+    "--ring-value",
     String(habits.length ? Math.round((done / habits.length) * 100) : 0),
   );
   ring.setAttribute("aria-label", `${done} of ${habits.length} habits done today`);

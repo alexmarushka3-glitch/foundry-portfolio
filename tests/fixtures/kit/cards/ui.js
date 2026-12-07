@@ -19,7 +19,10 @@ function show() {
   $("flip").textContent = flipped ? "Show question" : "Show answer";
   $("position").textContent = `Card ${at + 1} of ${cards.length}`;
   $("known").textContent = `${known.size} of ${cards.length}`;
-  $("gauge").style.setProperty("--value", String(Math.round((known.size / cards.length) * 100)));
+  $("gauge").style.setProperty(
+    "--ring-value",
+    String(Math.round((known.size / cards.length) * 100)),
+  );
   $("gauge").setAttribute("aria-label", `${known.size} of ${cards.length} cards known`);
   $("clear").disabled = !started;
 }

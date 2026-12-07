@@ -12,6 +12,13 @@
       <h1>Tip calculator</h1>
       <p class="hint">Enter the bill, pick a tip, and split it between friends.</p>
 
+      <div class="hero">
+        <div class="stat accent">
+          <span>Each person pays</span>
+          <strong id="each">$19.12</strong>
+        </div>
+      </div>
+
       <div class="card">
         <label for="bill">Bill amount</label>
         <input id="bill" inputmode="decimal" placeholder="48.60" value="48.60" />
@@ -46,18 +53,13 @@
       </div>
 
       <div class="card">
-        <div class="stat accent">
-          <span>Each person pays</span>
-          <strong id="each">$19.12</strong>
-        </div>
-        <div class="grid totals">
-          <div class="stat"><span>Tip</span><strong id="tip">$8.75</strong></div>
-          <div class="stat"><span>Total</span><strong id="total">$57.35</strong></div>
-        </div>
+        <div class="line"><span>Bill</span><span id="bill-line">$48.60</span></div>
+        <div class="line"><span>Tip</span><span id="tip">$8.75</span></div>
+        <div class="line total"><span>Total</span><span id="total">$57.35</span></div>
       </div>
 
       <div class="row">
-        <button type="button" class="grow face" id="copy">Sum it up</button>
+        <button type="button" class="grow" id="copy">Sum it up</button>
         <button type="button" class="quiet" id="reset">Reset</button>
       </div>
       <p class="message good" id="message" role="status"></p>

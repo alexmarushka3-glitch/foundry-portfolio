@@ -5,117 +5,9 @@ import { describe, expect, it } from "vitest";
 import { sheetHtml, themedApp } from "@/lib/kitSheet";
 import { BASE_CSS, COLOR_TOKENS, KIT_THEMES } from "@/lib/starterBase";
 
-// Extra checks on the design base and the kit sheet: the cascade between light, dark and themes, escaping, and the
-// fixtures' scripts actually running.
-
-const code = BASE_CSS.replace(/\/\*[\s\S]*?\*\//g, "");
-const DARK = "@media (prefers-color-scheme: dark) {";
-const darkStart = code.indexOf(DARK);
-const darkEnd = code.indexOf("\n}", darkStart);
-const light = code.slice(0, darkStart);
-const dark = code.slice(darkStart + DARK.length, darkEnd);
-
-function names(css: string, selector: string): string[] {
-  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const found = new RegExp(`(?:^|[}\\n])\\s*${escaped}\\s*\\{([^}]*)\\}`).exec(css);
-  return found ? [...found[1].matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]) : [];
-}
-const selectorOf = (theme: string) => (theme === "foundry" ? ":root" : `[data-theme="${theme}"]`);
-const colorSet = new Set<string>(COLOR_TOKENS);
-
-describe("the design base's cascade", () => {
-  it("only sets colours in the dark blocks, so no dark rule can override a theme's shapes or shadows", () => {
-    for (const { name } of KIT_THEMES) {
-      const inDark = names(dark, selectorOf(name));
-      expect(inDark.length, name).toBeGreaterThan(0);
-      for (const token of inDark) {
-        expect(colorSet.has(token), `${name} dark sets ${token}, which is not a colour token`).toBe(
-          true,
-        );
-      }
-    }
-  });
-
-  it("does not let a dark :root colour hide a theme: every theme's dark block repeats every colour the dark :root sets", () => {
-    const rootDark = names(dark, ":root");
-    for (const { name } of KIT_THEMES.filter((t) => t.name !== "foundry")) {
-      const own = new Set(names(dark, selectorOf(name)));
-      for (const token of rootDark) expect(own.has(token), `${name} dark ${token}`).toBe(true);
-    }
-  });
-
-  it("defines every custom property the rules use, in :root", () => {
-    const defined = new Set(names(light, ":root"));
-    const used = new Set([...code.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]));
-    expect(used.size).toBeGreaterThan(20);
-    const missing = [...used].filter((token) => !defined.has(token));
-    expect(missing).toEqual([]);
-  });
-
-  it("only sets properties in a theme that :root also defines, so a typo cannot make a dead token", () => {
-    const defined = new Set(names(light, ":root"));
-    for (const { name } of KIT_THEMES.filter((t) => t.name !== "foundry")) {
-      for (const token of names(light, selectorOf(name))) {
-        expect(defined.has(token), `${name} sets ${token}`).toBe(true);
-      }
-    }
-  });
-
-  it("keeps raw colours out of the tokens except shadows, and no shadow uses a light-only colour", () => {
-    const tokenText = code.slice(0, code.indexOf("*,", darkEnd));
-    const raw = [
-      ...tokenText.matchAll(/(--[\w-]+)\s*:\s*([^;]*(?:rgb|hsl|#[0-9a-f]{3,8})[^;]*);/gi),
-    ];
-    // Two tokens are pictures and may hold colours of their own: the night theme's sky behind the page (its
-    // contrast is checked in starterBase.test.ts) and the sweet theme's striped slider handle.
-    const pictures = new Set(["--page-art", "--thumb"]);
-    for (const [, token, value] of raw) {
-      if (colorSet.has(token)) continue; // hex colours: checked by starterBase.test.ts
-      if (pictures.has(token)) continue;
-      expect(token, `${token}: ${value}`).toMatch(/shadow/);
-      for (const [, channels] of value.matchAll(/rgb\(([^)]*)\)/g)) {
-        const [r, g, b] = channels.split("/")[0].trim().split(/\s+/).map(Number);
-        expect(Math.max(r, g, b), `${token} ${value}`).toBeLessThan(90); // dark tints only
-      }
-      expect(value).not.toMatch(/#[0-9a-f]{3,8}/i);
-    }
-  });
-
-  // (this was a check on the hard shadows of the old "bold" theme. No theme has hard shadows now; the night
-  // theme's glow is the one effect that must follow a colour token.)
-  it("gives the night theme's gauge a glow that follows its accent, and no other theme one", () => {
-    expect(names(light, '[data-theme="night"]')).toContain("--ring-glow");
-    expect(code).toMatch(/\[data-theme="night"\] \{[^}]*--ring-glow: 0 0 12px var\(--accent\);/);
-    expect(code).toMatch(/:root \{[^}]*--ring-glow: 0 0 0 transparent;/);
-    for (const theme of ["sweet", "receipt"]) {
-      expect(names(light, `[data-theme="${theme}"]`)).not.toContain("--ring-glow");
-    }
-    // only the sweet theme shows faces on buttons
-    expect(code).toMatch(/:root \{[^}]*--face: none;/);
-    expect(code).toMatch(/\[data-theme="sweet"\] \{[^}]*--face: block;/);
-  });
-
-  it("keeps the night theme dark in light mode too, native controls included", () => {
-    const nightLight = /\[data-theme="night"\] \{([^}]*)\}/.exec(light)![1];
-    const nightDark = /\[data-theme="night"\] \{([^}]*)\}/.exec(dark)![1];
-    expect(nightLight).toMatch(/color-scheme:\s*dark;/);
-    for (const token of COLOR_TOKENS) {
-      const value = new RegExp(`${token}:\\s*(#[0-9a-f]{6});`).exec(nightLight)![1];
-      expect(nightDark, token).toContain(`${token}: ${value};`);
-    }
-    expect(nightLight).toMatch(/--page:\s*#05070c;/);
-  });
-
-  it("keeps the receipt theme dark around its paper in light mode too", () => {
-    const receiptLight = /\[data-theme="receipt"\] \{([^}]*)\}/.exec(light)![1];
-    const receiptDark = /\[data-theme="receipt"\] \{([^}]*)\}/.exec(dark)![1];
-    expect(receiptLight).toMatch(/color-scheme:\s*dark;/);
-    for (const token of COLOR_TOKENS) {
-      const value = new RegExp(`${token}:\\s*(#[0-9a-f]{6});`).exec(receiptLight)![1];
-      expect(receiptDark, token).toContain(`${token}: ${value};`);
-    }
-  });
-});
+// Extra checks on the kit sheet: escaping, harder input, and the fixtures' scripts actually running.
+// (The checks on the stylesheet's cascade that were here are in tests/starterBase.test.ts since Dec 6, 2026,
+// when the design base went down to one look.)
 
 describe("themedApp, harder input", () => {
   const base = (html: string) => ({
@@ -126,24 +18,24 @@ describe("themedApp, harder input", () => {
     `<!doctype html>\n${open}<head><link rel="stylesheet" href="base.css" /><link rel="stylesheet" href="style.css" /></head><body></body></html>`;
 
   it("themes an upper-case <HTML> tag and keeps its other attributes", () => {
-    const out = themedApp(base(page('<HTML lang="en" class="x">')), "receipt");
-    expect(out).toMatch(/<html data-theme="receipt" lang="en" class="x">/i);
+    const out = themedApp(base(page('<HTML lang="en" class="x">')), "foundry");
+    expect(out).toMatch(/<html data-theme="foundry" lang="en" class="x">/i);
   });
 
   it("refuses a data-theme written with single quotes or after other attributes", () => {
-    expect(() => themedApp(base(page("<html lang='en' data-theme='night'>")), "sweet")).toThrow(
+    expect(() => themedApp(base(page("<html lang='en' data-theme='night'>")), "foundry")).toThrow(
       /data-theme/,
     );
-    expect(() => themedApp(base(page('<html lang="en" DATA-THEME="night">')), "sweet")).toThrow(
+    expect(() => themedApp(base(page('<html lang="en" DATA-THEME="night">')), "foundry")).toThrow(
       /data-theme/,
     );
   });
 
   it("does not take a data-theme-like attribute for a theme, or a tag that only starts with html", () => {
-    const out = themedApp(base(page('<html data-theme-note="x" lang="en">')), "sweet");
-    expect(out).toMatch(/<html data-theme="sweet" data-theme-note="x" lang="en">/);
+    const out = themedApp(base(page('<html data-theme-note="x" lang="en">')), "foundry");
+    expect(out).toMatch(/<html data-theme="foundry" data-theme-note="x" lang="en">/);
     // a tag that only starts with "html" is not the html tag
-    expect(() => themedApp(base(page("<html-box>")), "sweet")).toThrow(/no <html> tag/);
+    expect(() => themedApp(base(page("<html-box>")), "foundry")).toThrow(/no <html> tag/);
   });
 
   it("gives the same file whether the fixture was saved with Windows or Unix line ends", () => {
@@ -160,7 +52,7 @@ describe("themedApp, harder input", () => {
   it("ignores a base.css the fixture brings, and always writes in the real design base", () => {
     const out = themedApp(
       { ...base(page('<html lang="en">')), "base.css": "body{display:none}" },
-      "foundry",
+      "night",
     );
     expect(out).not.toContain("display:none");
     expect(out).toContain("--accent-soft");
@@ -172,7 +64,7 @@ describe("themedApp, harder input", () => {
     expect(() =>
       themedApp(
         base('<!doctype html>\n<html lang="en"><head></head><body></body></html>'),
-        "sweet",
+        "foundry",
       ),
     ).toThrow(/does not link base\.css/);
     // with the link, the design base and the theme are written in
@@ -180,9 +72,9 @@ describe("themedApp, harder input", () => {
       base(
         '<!doctype html>\n<html lang="en"><head><link rel="stylesheet" href="./base.css"></head><body></body></html>',
       ),
-      "sweet",
+      "foundry",
     );
-    expect(out).toContain('[data-theme="sweet"] {');
+    expect(out).toContain('[data-theme="foundry"] {');
   });
 });
 
@@ -248,14 +140,14 @@ describe("the fixtures' scripts run", () => {
   }
   const text = (doc: Document, id: string) => doc.getElementById(id)!.textContent;
 
-  it.each(["foundry", "night", "sweet", "receipt"] as const)(
+  it.each(["night", "foundry"] as const)(
     "load without an error in the %s theme, and carry the theme on <html>",
     (theme) => {
-      for (const name of ["tip", "habits", "cards"]) {
+      for (const name of ["tip", "habits", "cards", "quiz"]) {
         const { doc, errors } = open(name, theme);
         expect(errors, `${name} ${theme}`).toEqual([]);
         expect(doc.documentElement.getAttribute("data-theme")).toBe(
-          theme === "foundry" ? null : theme,
+          theme === "night" ? null : theme,
         );
         expect(doc.querySelectorAll("style")).toHaveLength(2);
       }
@@ -263,7 +155,7 @@ describe("the fixtures' scripts run", () => {
   );
 
   it("tip: starts at $19.12 each, and recomputes for another tip, more people and a reset", () => {
-    const { doc } = open("tip", "foundry");
+    const { doc } = open("tip", "night");
     expect(text(doc, "each")).toBe("$19.12"); // 48.60 + 18% = 57.348, over 3
     expect(text(doc, "tip")).toBe("$8.75");
     expect(text(doc, "total")).toBe("$57.35");
@@ -283,9 +175,9 @@ describe("the fixtures' scripts run", () => {
 
   // The fixture's progress bar became a ring gauge (Dec 6, 2026): the same checks, read from the ring.
   it("habits: starts at 3 of 5, and checking, adding and removing keep the count and ring in step", () => {
-    const { doc } = open("habits", "foundry");
+    const { doc } = open("habits", "night");
     const ring = doc.getElementById("ring") as HTMLElement;
-    const filled = () => ring.style.getPropertyValue("--value");
+    const filled = () => ring.style.getPropertyValue("--ring-value");
     expect(text(doc, "count")).toBe("3 of 5");
     expect(filled()).toBe("60");
     expect(ring.getAttribute("aria-label")).toBe("3 of 5 habits done today");
@@ -316,7 +208,7 @@ describe("the fixtures' scripts run", () => {
   });
 
   it("cards: starts on the first question, flips, and moves on", () => {
-    const { doc } = open("cards", "foundry");
+    const { doc } = open("cards", "night");
     // The fixture became a real flip card (Dec 6, 2026): the question and the answer are two faces, and
     // flipping turns the card instead of swapping one text.
     // The face that is turned away is hidden by the design base's own rule (visibility), so the fixture sets no
@@ -349,7 +241,7 @@ describe("the fixtures' scripts run", () => {
   });
 
   it("cards: the tabs show one panel at a time", () => {
-    const { doc, dom } = open("cards", "foundry");
+    const { doc, dom } = open("cards", "night");
     const study = doc.getElementById("panel-study")!;
     const add = doc.getElementById("panel-add")!;
     expect([study.hidden, add.hidden]).toEqual([false, true]);
@@ -376,7 +268,7 @@ describe("the fixtures' scripts run", () => {
   });
 
   it("tip: the segmented control rounds each share up, and back", () => {
-    const { doc } = open("tip", "foundry");
+    const { doc } = open("tip", "night");
     (doc.getElementById("round") as HTMLElement).click();
     expect(text(doc, "each")).toBe("$20.00");
     expect(doc.getElementById("round")!.getAttribute("aria-pressed")).toBe("true");
@@ -386,7 +278,7 @@ describe("the fixtures' scripts run", () => {
   });
 
   it("tip: reads a bill typed with a decimal comma, and sums the split up without claiming to copy it", () => {
-    const { doc, dom } = open("tip", "foundry");
+    const { doc, dom } = open("tip", "night");
     const bill = doc.getElementById("bill") as HTMLInputElement;
     bill.value = "48,60";
     bill.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
@@ -397,7 +289,7 @@ describe("the fixtures' scripts run", () => {
   });
 
   it("habits: the keyboard stays where it was when the list is drawn again", () => {
-    const { doc } = open("habits", "foundry");
+    const { doc } = open("habits", "night");
     const box = doc.getElementById("habit-3") as HTMLInputElement;
     box.focus();
     box.click();
@@ -411,12 +303,12 @@ describe("the fixtures' scripts run", () => {
   });
 
   it("cards: the gauge follows what is known, and shuffle and add both do something", () => {
-    const { doc } = open("cards", "foundry");
+    const { doc } = open("cards", "night");
     const click = (id: string) => (doc.getElementById(id) as HTMLElement).click();
     const gauge = doc.getElementById("gauge")!;
-    expect(gauge.style.getPropertyValue("--value")).toBe("0");
+    expect(gauge.style.getPropertyValue("--ring-value")).toBe("0");
     click("got");
-    expect(gauge.style.getPropertyValue("--value")).toBe("33");
+    expect(gauge.style.getPropertyValue("--ring-value")).toBe("33");
     expect(gauge.getAttribute("aria-label")).toBe("1 of 3 cards known");
     click("shuffle"); // the first card goes to the end; what is known stays known
     expect(text(doc, "prompt")).toBe("Capital of Australia");
@@ -435,11 +327,11 @@ describe("the fixtures' scripts run", () => {
     expect(text(doc, "message")).toBe("Added. 4 cards in the deck.");
     expect(text(doc, "position")).toBe("Card 1 of 4");
     expect(text(doc, "known")).toBe("1 of 4");
-    expect(gauge.style.getPropertyValue("--value")).toBe("25");
+    expect(gauge.style.getPropertyValue("--ring-value")).toBe("25");
   });
 
   it("tip: reads thousands commas as thousands, and says how many people the sums really used", () => {
-    const { doc, dom } = open("tip", "foundry");
+    const { doc, dom } = open("tip", "night");
     const type = (id: string, value: string) => {
       (doc.getElementById(id) as HTMLInputElement).value = value;
       doc.getElementById(id)!.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
@@ -458,7 +350,7 @@ describe("the fixtures' scripts run", () => {
   });
 
   it("cards: adding a card never changes the card being studied, and Start over keeps the keyboard", () => {
-    const { doc } = open("cards", "foundry");
+    const { doc } = open("cards", "night");
     const click = (id: string) => (doc.getElementById(id) as HTMLElement).click();
     const clear = doc.getElementById("clear") as HTMLButtonElement;
     expect(clear.disabled).toBe(true);
@@ -481,8 +373,54 @@ describe("the fixtures' scripts run", () => {
     expect(clear.disabled).toBe(false);
   });
 
+  it("quiz: a right answer is a point, a wrong one shows which was right, and trying again takes it back", () => {
+    const { doc } = open("quiz", "night");
+    const choices = [...doc.querySelectorAll("#answers .choice")] as HTMLButtonElement[];
+    const [jupiter, saturn, neptune] = choices;
+    expect(text(doc, "score")).toBe("1");
+    expect(text(doc, "answered")).toBe("2 of 5");
+    jupiter.click(); // wrong
+    expect(jupiter.className).toBe("choice bad");
+    expect(saturn.className).toBe("choice good");
+    expect(neptune.className).toBe("choice");
+    expect(choices.every((c) => c.disabled)).toBe(true);
+    expect(text(doc, "score")).toBe("1");
+    expect(text(doc, "wrong")).toBe("2");
+    expect(text(doc, "answered")).toBe("3 of 5");
+    expect(doc.getElementById("message")!.className).toBe("message bad");
+    (doc.getElementById("again") as HTMLElement).click();
+    expect(choices.every((c) => !c.disabled && c.className === "choice")).toBe(true);
+    expect(text(doc, "wrong")).toBe("1");
+    expect(text(doc, "answered")).toBe("2 of 5");
+    expect(doc.activeElement).toBe(jupiter);
+    saturn.click(); // right
+    expect(text(doc, "score")).toBe("2");
+    expect(doc.getElementById("score-word")!.textContent).toBe("points");
+    expect(text(doc, "right")).toBe("2");
+    expect(doc.getElementById("message")!.className).toBe("message good");
+    (doc.getElementById("again") as HTMLElement).click();
+    expect(text(doc, "score")).toBe("1");
+    // trying again with nothing answered changes nothing
+    (doc.getElementById("again") as HTMLElement).click();
+    expect(text(doc, "score")).toBe("1");
+    expect(text(doc, "answered")).toBe("2 of 5");
+  });
+
+  it("tip: the bill line follows the bill, and the lines add up to the total", () => {
+    const { doc, dom } = open("tip", "night");
+    expect(text(doc, "bill-line")).toBe("$48.60");
+    const bill = doc.getElementById("bill") as HTMLInputElement;
+    bill.value = "100";
+    bill.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    expect([text(doc, "bill-line"), text(doc, "tip"), text(doc, "total")]).toEqual([
+      "$100.00",
+      "$18.00",
+      "$118.00",
+    ]);
+  });
+
   it("tip: the slider and the chips are one setting", () => {
-    const { doc, dom } = open("tip", "foundry");
+    const { doc, dom } = open("tip", "night");
     const slider = doc.getElementById("custom") as HTMLInputElement;
     const pressed = () =>
       [...doc.querySelectorAll(".chip")]

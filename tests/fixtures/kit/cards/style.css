@@ -1,9 +1,5 @@
-.ring.half {
-  margin: 0 auto;
-}
 .place {
-  margin: var(--s2) 0 var(--s4);
-  text-align: center;
+  margin: 0;
 }
 .flip {
   margin-bottom: var(--s4);
@@ -26,7 +22,6 @@
 }
 .prompt {
   margin: 0;
-  font-family: var(--font-display);
   font-size: 1.5rem;
   font-weight: var(--display-weight);
   letter-spacing: var(--display-tracking);
