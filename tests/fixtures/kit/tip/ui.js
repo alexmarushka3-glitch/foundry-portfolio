@@ -14,8 +14,8 @@ function readBill() {
   // hundreds of digits are no amount either: they would overflow in the sums, or be written as "1e+21"
   return amount < 1e12 ? amount : 0;
 }
-/** How many people share the bill: a whole number, never less than one. */
-const readPeople = () => Math.max(1, parseInt($("people").value, 10) || 1);
+/** How many people share the bill: a whole number from 1 to 999. */
+const readPeople = () => Math.min(999, Math.max(1, parseInt($("people").value, 10) || 1));
 
 function show() {
   const bill = readBill();
@@ -42,7 +42,7 @@ document.querySelectorAll(".chip").forEach((chip) => {
 });
 $("custom").addEventListener("input", () => setTip(Number($("custom").value)));
 const step = (by) => {
-  $("people").value = Math.max(1, readPeople() + by);
+  $("people").value = Math.min(999, Math.max(1, readPeople() + by));
   show();
 };
 $("fewer").addEventListener("click", () => step(-1));

@@ -196,8 +196,11 @@ describe("the CSS reader used below", () => {
 
 describe("a switch (input.switch) on top of the tick-box rules", () => {
   // Properties the switch leaves to the tick box on purpose: it stays a flex item, has no margin, is clickable, is
-  // drawn without the native look, and keeps the colour transitions. ::before keeps its empty content.
+  // drawn without the native look, sits in the middle of its line of text (vertical-align, added Dec 7, 2026 with
+  // the inline display), and keeps the colour transitions. ::before keeps its empty content.
   const KEPT = [
+    "element: vertical-align",
+    "element checked: vertical-align",
     "element: appearance",
     "element: cursor",
     "element: flex",
@@ -436,7 +439,7 @@ describe("the gauge's --ring-value arithmetic", () => {
   // (clamped to 100) is drawn in full --accent: a seam at the top. A negative value gives a stop below 0.
   // The rotation and the cap are clamped with min(..., 100); the stops should be too, for example
   // calc(min(max(var(--ring-value), 0), 100) * 1%).
-  it("keeps the bar's colour stop inside 0 to 100% for any --ring-value (it is not clamped)", () => {
+  it("keeps the bar's colour stop inside 0 to 100% for any --ring-value (the stops are clamped)", () => {
     for (const v of [-10, 150]) {
       expect(calc(fullStop, v)).toBeGreaterThanOrEqual(0);
       expect(calc(fullStop, v)).toBeLessThanOrEqual(100);
@@ -633,6 +636,30 @@ describe("the fixtures: edge cases", () => {
       "3 of 5",
     ]);
     expect([jupiter.className, saturn.className]).toEqual(["choice", "choice good"]);
+    // and the other way round: wrong first, then a click on the right one changes nothing
+    const again = open("quiz").doc;
+    const [wrongOne, rightOne] = [
+      ...again.querySelectorAll("#answers .choice"),
+    ] as HTMLButtonElement[];
+    wrongOne.click();
+    rightOne.click();
+    expect([text(again, "score"), text(again, "wrong"), text(again, "answered")]).toEqual([
+      "1",
+      "2",
+      "3 of 5",
+    ]);
+    expect([wrongOne.className, rightOne.className]).toEqual(["choice bad", "choice good"]);
+  });
+
+  it("tip: a head count of hundreds of digits is capped, and the buttons never write Infinity", () => {
+    const { doc, dom } = open("tip");
+    const people = doc.getElementById("people") as HTMLInputElement;
+    people.value = "9".repeat(400);
+    people.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    doc.getElementById("more")!.click();
+    expect(people.value).toMatch(/^\d{1,3}$/);
+    doc.getElementById("copy")!.click();
+    expect(text(doc, "message")).not.toMatch(/Infinity|NaN|e\+/);
   });
 
   it("quiz: after any three clicks the numbers agree, the score never drops below 1, and one answer counts once", () => {
@@ -716,8 +743,8 @@ describe("the fixtures: edge cases", () => {
   });
 });
 
-// DEFECT (minor, fixture): parseFloat reads "1e999" as Infinity, so the sums say "$Infinity". Any bill with an
-// exponent ("1e5" is 100000) is read as a number, which a money field should not do.
+// What it was (fixed): parseFloat reads "1e999" as Infinity, so the sums said "$Infinity". Any bill with an
+// exponent ("1e5" is 100000) was read as a number, which a money field should not do.
 describe("the tip fixture's bill", () => {
   it("never shows Infinity for a bill typed as 1e999", () => {
     const { doc, dom } = open("tip");

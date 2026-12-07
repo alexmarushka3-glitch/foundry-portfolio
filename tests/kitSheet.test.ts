@@ -50,6 +50,10 @@ describe("the kit's design fixtures", () => {
       // in an attribute), so an id such as #add or #face is not taken for a colour.
       expect(css, name).not.toMatch(/:[^;{}]*(#[0-9a-f]{3,8}\b|rgb\(|hsl\()/i);
       expect(html, name).not.toMatch(/=["'][^"']*(#[0-9a-f]{6}\b|rgb\(|hsl\()/i);
+      // every token a fixture's own styles use is one the design base defines (an unknown one is silently dropped)
+      for (const [, token] of css.matchAll(/var\((--[\w-]+)/g)) {
+        expect(BASE_CSS, `${name}: ${token}`).toMatch(new RegExp(`\\n\\s*${token}:`));
+      }
       // no drawing written by hand: the gauge is one element now, and the kit has no other use for an svg
       expect(html, name).not.toMatch(/<svg\b/i);
     }

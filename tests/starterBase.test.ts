@@ -523,13 +523,27 @@ describe("the starter kit's design base", () => {
     ).toHaveLength(2);
   });
 
+  // Found by a review on Dec 7, 2026, each seen in Chrome.
+  it("keeps a tick box in its line of text, the gauge's turning end inside the gauge, and × at full width", () => {
+    // display: grid made a box written inside its label a line of its own, with the words pushed underneath
+    expect(code).toMatch(
+      /\ninput:where\(\[type="checkbox"\], \[type="radio"\]\) \{[^}]*display: inline-grid;[^}]*vertical-align: middle;/,
+    );
+    expect(code).toMatch(/\ninput\.switch \{\s*display: inline-block;/);
+    // the round end is a box as big as the gauge, turned with the value: its corners stuck out and made a
+    // 320px page scroll sideways
+    expect(code).toMatch(/\n\.ring \{[^}]*overflow: clip;/);
+    // a long line of text beside it squeezed × into a narrow oval
+    expect(code).toMatch(/\nbutton:where\(\.icon\) \{\s*flex: none;\s*width: 44px;/);
+  });
+
   // Found by a review on Dec 6, 2026.
   it("wraps a long value in the display, marks quiz answers with a sign as well as a colour, and gives × a full-size target", () => {
     expect(code).toMatch(/\n\.display \{[^}]*overflow-wrap: anywhere;/);
     // not by colour alone: high-contrast mode replaces the colours, and some people cannot tell red from green
     expect(code).toMatch(/\n\.choice:where\(\.good, \.bad\)::after \{[^}]*content: "✓";/);
     expect(code).toMatch(/\n\.choice\.bad::after \{\s*content: "✕";/);
-    expect(code).toMatch(/\nbutton:where\(\.icon\) \{\s*width: 44px;\s*min-height: 44px;/);
+    expect(code).toMatch(/\nbutton:where\(\.icon\) \{[^}]*width: 44px;\s*min-height: 44px;/);
     // a ticked box keeps its own border under the pointer
     expect(code).toMatch(/\n  input:where\(:not\(:checked\)\):hover,/);
     expect(code).not.toMatch(/\n  input:hover,/);
@@ -572,6 +586,14 @@ describe("the starter kit's design base", () => {
     );
     // the glow would be drawn as a pale box behind the gauge's number
     expect(forced).toMatch(/\.ring \{\s*filter: none;/);
+    // That mode drops every gradient, and the gauge and the pill faces are drawn with nothing else: they keep
+    // their drawing, in the system's colours. Today's dot is a plain fill and gets one too.
+    expect(forced).toMatch(/\.ring,\s*\.face::before \{\s*forced-color-adjust: none;/);
+    expect(forced).toMatch(
+      /\.ring \{[^}]*--sunken: GrayText;\s*--accent: Highlight;\s*--accent-ink: Highlight;\s*--edge: CanvasText;\s*--muted: CanvasText;\s*color: CanvasText;/,
+    );
+    expect(forced).toMatch(/\.face::before \{\s*color: CanvasText;/);
+    expect(forced).toMatch(/\.week > li\.today::after \{\s*background: CanvasText;/);
     expect(forced).toMatch(/input\.switch \{\s*border: 1px solid CanvasText;/);
     expect(forced).toMatch(/input\.switch::before \{\s*background: CanvasText;/);
     expect(forced).toMatch(/input\.switch:checked \{\s*background: Highlight;/);

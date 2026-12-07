@@ -329,9 +329,10 @@ textarea {
 input:where([type="checkbox"], [type="radio"]) {
   -webkit-appearance: none;
   appearance: none;
-  display: grid;
+  display: inline-grid;
   place-content: center;
   flex: none;
+  vertical-align: middle;
   width: 26px;
   height: 26px;
   margin: 0;
@@ -468,6 +469,7 @@ button:where(.wide) {
   width: 100%;
 }
 button:where(.icon) {
+  flex: none;
   width: 44px;
   min-height: 44px;
   padding: 0;
@@ -817,7 +819,7 @@ progress::-moz-progress-bar {
 
 /* switch: <input type="checkbox" class="switch" role="switch" id="..."> with a label for it */
 input.switch {
-  display: block;
+  display: inline-block;
   position: relative;
   width: 46px;
   height: 28px;
@@ -871,6 +873,8 @@ input.switch:checked::before {
     transparent calc(100% - 5px)
   );
   text-align: center;
+  /* the round end is a box as big as the gauge, turned with the value: its corners must not widen the page */
+  overflow: clip;
   filter: drop-shadow(var(--ring-glow));
   transition: --ring-value 700ms var(--ease);
 }
@@ -1122,8 +1126,25 @@ input.switch:checked::before {
     color: HighlightText;
     outline-color: CanvasText;
   }
+  /* that mode drops every gradient, and these two are drawn with nothing else: keep them, in its colours */
+  .ring,
+  .face::before {
+    forced-color-adjust: none;
+  }
   .ring {
     filter: none;
+    --sunken: GrayText;
+    --accent: Highlight;
+    --accent-ink: Highlight;
+    --edge: CanvasText;
+    --muted: CanvasText;
+    color: CanvasText;
+  }
+  .face::before {
+    color: CanvasText;
+  }
+  .week > li.today::after {
+    background: CanvasText;
   }
   input.switch {
     border: 1px solid CanvasText;
