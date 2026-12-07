@@ -9,7 +9,7 @@
 // which no agent is told about.
 // Fonts are the visitor's own system fonts: the preview's security policy blocks every web font. Checked by
 // tests/starterBase.test.ts (every colour, with readable contrast). Browser and server safe.
-// Size: about 28 KB (a test holds it under 32,000 bytes). The kit's 16,000-byte limit is for files the agents write (lib/pipeline/workspace.ts), and
+// Size: about 30 KB (a test holds it under 32,000 bytes). The kit's 16,000-byte limit is for files the agents write (lib/pipeline/workspace.ts), and
 // this file is not one of them; the whole bundled app must stay under the share limit (lib/share.ts, 128 KB).
 
 /** The look every app gets: what a page has with no data-theme attribute. */
@@ -262,6 +262,9 @@ p {
 :where(.hero) > .week {
   width: 100%;
   max-width: 320px;
+}
+:where(.hero) > .row {
+  justify-content: center;
 }
 
 .card {
@@ -533,12 +536,15 @@ button:where(.choice) {
   background: color-mix(in srgb, var(--bad) 12%, var(--surface));
   color: var(--bad);
 }
+/* (the second content line gives the sign a spoken name; a browser that does not know it keeps the first) */
 .choice:where(.good, .bad)::after {
   content: "✓";
+  content: "✓" / "right";
   margin-left: auto;
 }
 .choice.bad::after {
   content: "✕";
+  content: "✕" / "wrong";
 }
 /* once answered the buttons are switched off, but the right and the wrong one must stay easy to read */
 button:where(.choice):disabled {
@@ -613,6 +619,10 @@ button:where(.choice):disabled {
   line-height: 1;
   text-align: center;
   overflow-wrap: anywhere;
+}
+/* in the hero the gap between its parts is the spacing */
+:where(.hero) > .display {
+  margin: 0;
 }
 /* a line of a bill or a budget: <div class="line"><span>Rent</span><span>$900</span></div>; .total for the sum */
 .line {
@@ -853,8 +863,8 @@ input.switch:checked::before {
    </div>
    --ring-value goes from 0 to 100, a whole number with no unit. Change it from the script with style.setProperty("--ring-value", n)
    and the bar sweeps to it (the name is the kit's own, so an app is free to use --value for anything).
-   class="ring half" gives a thick half arc with the number sitting in it; keep its
-   words short (about seven characters). */
+   class="ring half" gives a thick half arc with the number sitting in it. Keep the
+   number short in both (about seven characters): a longer one runs over the bar. */
 .ring {
   position: relative;
   display: grid;

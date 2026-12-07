@@ -1,8 +1,4 @@
-.hero .display {
-  margin: 0;
-}
 .pills {
-  justify-content: center;
   margin-top: var(--s2);
 }
 .card h2 {

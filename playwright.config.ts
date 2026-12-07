@@ -5,6 +5,7 @@ import { defineConfig, devices } from "@playwright/test";
 //   BASE_URL=https://foundry-portfolio.vercel.app npm run test:ui   the same against a deployed site
 //   npm run test:ui:browsers                          Firefox and WebKit, only the tests tagged @lock (the frame lock
 //                                                     that keeps a hosted app from sending the visitor elsewhere)
+//                                                     or @kit (what the starter kit's design base draws)
 // Firefox and WebKit need a one-time download: npx playwright install firefox webkit
 const baseURL = process.env.BASE_URL ?? "http://localhost:3000";
 
@@ -18,8 +19,8 @@ export default defineConfig({
   use: { baseURL, trace: "retain-on-failure" },
   projects: [
     { name: "chrome", use: { channel: "chrome" } },
-    { name: "firefox", use: { browserName: "firefox" }, grep: /@lock/ },
-    { name: "webkit", use: { browserName: "webkit" }, grep: /@lock/ },
+    { name: "firefox", use: { browserName: "firefox" }, grep: /@lock|@kit/ },
+    { name: "webkit", use: { browserName: "webkit" }, grep: /@lock|@kit/ },
     // WebKit with an iPhone's screen and touch, for the phone-only paths (Open full screen, install).
     { name: "iphone", use: { ...devices["iPhone 14"] }, grep: /@phone/ },
   ],

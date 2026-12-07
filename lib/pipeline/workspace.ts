@@ -8,7 +8,7 @@ export const MAX_FILE_BYTES = 16_000;
 export const MAX_WRITES = 10;
 /** Where engineers may write. Everything else, including package.json and the README, is off limits. */
 export const WRITABLE = [LOGIC_FILES, INTERFACE_FILES];
-export const STARTER_SOURCE = { repo: "foundry starter kit", commit: "v1" };
+export const STARTER_SOURCE = { repo: "foundry starter kit", commit: "v2" };
 
 export interface Workspace {
   /** Repository name and commit the copy was taken from. */
@@ -65,6 +65,9 @@ export function createWorkspace(): Workspace {
       }
       const hits: string[] = [];
       for (const [path, body] of Object.entries(all()).sort(([a], [b]) => a.localeCompare(b))) {
+        // Not the design base: its 1,200 lines sort first and would fill all 40 hits for a word such as
+        // "button", leaving none for the app's own files. The README lists its parts.
+        if (path === "base.css") continue;
         body.split("\n").forEach((line, i) => {
           if (re.test(line)) hits.push(`${path}:${i + 1}: ${line.trim().slice(0, 160)}`);
         });

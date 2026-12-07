@@ -27,7 +27,8 @@ describe("bundleApp", () => {
     });
     expect(html).toContain('"<\\/script><img src=x onerror=alert(1)>"');
     expect(html).toContain("/* <\\/style><script>bad()</script> */");
-    expect(html.match(/<\/style>/gi)).toHaveLength(1); // only the real closing tag
+    // only the real closing tags: one for base.css, one for style.css
+    expect(html.match(/<\/style>/gi)).toHaveLength(2);
   });
 
   it("leaves outside references alone instead of fetching them", () => {

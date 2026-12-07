@@ -1,4 +1,4 @@
-// Puts a finished app's files (index.html, style.css, app.js, ui.js) into one self-contained .html file: the file the
+// Puts a finished app's files (index.html, base.css, style.css, app.js, kit.js, ui.js) into one self-contained .html file: the file the
 // visitor uses on the page, saves, and that the real browser test runs against. Browser and server safe.
 
 import { STARTER_FILES } from "./starter";

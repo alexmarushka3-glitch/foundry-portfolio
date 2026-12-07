@@ -73,6 +73,35 @@ test("the app loads with a heading and no errors", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("h1").first()).toBeVisible();
   expect(errors).toEqual([]);
+  // The same page at a phone's width. One test, so the run still takes one picture of it, at the usual size.
+  // (Not a second test with its picture switched off: Playwright refuses that setting inside a group.)
+  // The page is opened again at that width, as a phone would open it: an app that sizes something when it loads
+  // must be measured as it would load there, not as it was left by the wider window.
+  const usual = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.locator("h1").first()).toBeVisible();
+  const found = await page.evaluate(() => {
+    const wide = document.documentElement.scrollWidth - window.innerWidth;
+    let worst = null;
+    for (const el of document.querySelectorAll("body *")) {
+      const right = el.getBoundingClientRect().right;
+      if (right > window.innerWidth + 1 && (!worst || right > worst.right)) worst = { el, right };
+    }
+    const name = (el) => el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (el.classList.length ? "." + [...el.classList].join(".") : "");
+    return {
+      wide,
+      widest: worst ? name(worst.el) : "",
+      // --page-art is the look's own sky: an app has no reason to define it, as it might define --accent
+      base: getComputedStyle(document.documentElement).getPropertyValue("--page-art").trim() !== "",
+    };
+  });
+  if (usual) {
+    await page.setViewportSize(usual);
+    await page.goto("/");
+  }
+  expect(found.base, "index.html must keep the base.css stylesheet link before style.css").toBe(true);
+  expect(found.wide, "the page is " + found.wide + "px wider than a 390px phone screen; the element sticking out furthest is " + found.widest).toBeLessThanOrEqual(0);
 });
 `;
 
@@ -85,10 +114,36 @@ export default defineConfig({
   retries: 0,
   workers: 1,
   reporter: "list",
-  use: { baseURL: "http://127.0.0.1:3000", screenshot: "on", viewport: { width: 640, height: 480 } },
+  use: { baseURL: "http://127.0.0.1:3000", screenshot: "on", viewport: { width: 640, height: 480 }, contextOptions: { reducedMotion: "reduce" } },
   webServer: { command: "node serve.cjs", url: "http://127.0.0.1:3000", reuseExistingServer: false, timeout: 15000 },
 });
 `;
+
+/**
+ * The browser run, as one shell line. The output is kept to its last 6,000 bytes, but our own checks' lines are
+ * printed first, from the whole of it: the smoke test's failure comes first in Playwright's list, so a long
+ * failure of the agent's test would otherwise cut exactly that part off. Exits with Playwright's own code.
+ */
+export const BROWSER_COMMAND =
+  `timeout 70 npx playwright test -c ${RUN_CONFIG} > /tmp/pw-run.log 2>&1; code=$?; ` +
+  `grep -a -E 'Error: (index\\.html must keep the base\\.css|the page is [0-9]+px wider than a 390px)' /tmp/pw-run.log | head -4; ` +
+  `tail -c 6000 /tmp/pw-run.log; exit $code`;
+
+const ESC = String.fromCharCode(27);
+/** Colour codes, if the reporter wrote any: they would sit between "Error:" and the message. */
+const stripColour = (s: string) => s.replace(new RegExp(`${ESC}\\[[0-9;]*m`, "g"), "");
+
+/** What our own phone-width check said, pulled out: a long failure of the agent's test must not push it out of the tail. */
+export function kitFailures(out: string): string {
+  // Only the "Error: ..." lines: Playwright also prints the lines of the test file around a failure, and those
+  // hold the other check's message as source text.
+  const found = [
+    ...stripColour(out).matchAll(
+      /Error: (index\.html must keep the base\.css[^\n]*|the page is \d+px wider than a 390px[^\n]*)/g,
+    ),
+  ].map(([, message]) => message.trim());
+  return [...new Set(found)].join("\n");
+}
 
 const tail = (s: string) => (s.length > OUTPUT_TAIL ? `…${s.slice(-OUTPUT_TAIL)}` : s).trim();
 
@@ -284,14 +339,7 @@ export function createSandboxBrowserRunner(): BrowserRunner {
           },
           signal,
         );
-        const run = await sandbox.runCommand(
-          "bash",
-          [
-            "-lc",
-            `set -o pipefail; timeout 70 npx playwright test -c ${RUN_CONFIG} 2>&1 | tail -c 6000`,
-          ],
-          { signal },
-        );
+        const run = await sandbox.runCommand("bash", ["-lc", BROWSER_COMMAND], { signal });
         const out = await run.stdout();
         const ok = run.exitCode === 0 && /\d+ passed/.test(out);
 
@@ -319,7 +367,7 @@ export function createSandboxBrowserRunner(): BrowserRunner {
           ran: true,
           ok,
           summary: summarizeBrowserOutput(out, ok ? 0 : 1),
-          output: tail(out),
+          output: [kitFailures(out), tail(out)].filter(Boolean).join("\n\n"),
           ms: elapsed(),
           shots,
         };

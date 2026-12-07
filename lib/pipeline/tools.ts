@@ -69,7 +69,7 @@ export const RUN_TESTS_TOOL: ToolDef = {
 export const RUN_BROWSER_TEST_TOOL: ToolDef = {
   name: "run_browser_test",
   description:
-    "Run a Playwright test file in a real headless Chromium against the finished app: the app's files are put together into the one .html file people will use, and served at '/' in an isolated sandbox. A smoke test (the page loads with an h1 and no errors) runs too. Send the complete test file as `spec` (an ES module: import { test, expect } from '@playwright/test'; use page.goto('/')). Each test starts with empty storage. Returns the real pass or fail result and picture(s) of the page. Limited to three calls.",
+    "Run a Playwright test file in a real headless Chromium against the finished app: the app's files are put together into the one .html file people will use, and served at '/' in an isolated sandbox. A fixed smoke test runs too, first: the page loads with an h1 and no errors, nothing is wider than a phone screen 390px across, and base.css is still linked. If that one fails, the app is wrong, not your test: report it. Send the complete test file as `spec` (an ES module: import { test, expect } from '@playwright/test'; use page.goto('/')). Each test starts with empty storage. Returns the real pass or fail result and picture(s) of the page. Limited to three calls.",
   input_schema: {
     type: "object",
     properties: { spec: { type: "string", description: "The complete Playwright test file." } },
