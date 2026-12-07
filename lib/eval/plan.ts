@@ -1,9 +1,12 @@
-/** Four app ideas, the kind a visitor types. Batches cycle through them in order. The first three are the recorded examples. */
+/**
+ * Four app ideas, the kind a visitor types. Batches cycle through them in order. None is a recorded example:
+ * the pipeline replays those instead of running them, so they would measure nothing (a test checks this).
+ */
 export const EVAL_REQUESTS: string[] = [
-  "A tip calculator that splits the bill between friends",
-  "A habit tracker where I check off habits each day and see my streak",
-  "Flashcards for studying: add cards, flip them, and shuffle",
+  "A savings goal calculator: how much to put aside each month to reach a target",
+  "A water tracker: tap to log a glass and see today's total against my goal",
   "A countdown timer for workouts with rounds and rest",
+  "A times tables quiz that keeps my score and my best streak",
 ];
 
 export const MAX_EVAL_RUNS = 20;

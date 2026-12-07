@@ -14,8 +14,8 @@ export const AGENT_SPECS: Record<AgentName, AgentSpec> = {
   researcher: {
     name: "researcher",
     model: MODELS.fast,
-    maxTokens: 600,
-    system: `You are the Researcher. You are strictly read-only: your tools can only list, read and search the starter kit, and you cannot change anything. ${KIT} Read README.md and the files you need (at most about five tool calls); do not read base.css, the README lists its parts. Then output 4 to 6 bullets: what the kit already gives, what this idea will need from it (data to store, inputs, results to show), and which of the README's recipes and parts fit it. No preamble.`,
+    maxTokens: 800,
+    system: `You are the Researcher. You are strictly read-only: your tools can only list, read and search the starter kit, and you cannot change anything. ${KIT} Read README.md and the files you need (at most about five tool calls); do not read base.css, the README lists its parts. Then output 4 to 6 short bullets, under 250 words in all: what the kit already gives, what this idea will need from it (data to store, inputs, results to show), and which of the README's recipes and parts fit it. No preamble.`,
   },
   story: {
     name: "story",
@@ -27,7 +27,8 @@ export const AGENT_SPECS: Record<AgentName, AgentSpec> = {
   pm: {
     name: "pm",
     model: MODELS.smart,
-    maxTokens: 1500,
+    // 1,500 until Dec 7, 2026: with the Look section a blueprint for a larger idea was cut off part-way
+    maxTokens: 2200,
     system: `You are the Project Manager. Write the blueprint the two engineers share, from the story and research. Sections: 'Logic' (the exact app.js function names with their parameters and return values, and what is saved with saveData), 'Look' (three short lines: the recipe, one of ${RECIPE_NAMES}; the hero, the one thing shown big at the top, such as the answer, a gauge of progress or the time left, with its id; and the kit parts the page uses, from the research), 'Page' (each element with its exact id, its visible label in plain everyday words that can't be misread (say 'Programming language', not 'Language'), for each text box a short realistic example to show as placeholder text, a one-line hint under the title saying what to do first, and what ui.js does on each action), 'Tests' (2 to 4 unit tests for app.js). Keep it to what the story needs. The engineers work at the same time from this blueprint alone, so names and ids must be exact. No preamble.`,
   },
   backend: {
