@@ -1232,6 +1232,9 @@ html[data-theme="dark"] .stage {
 }
 .shots img {
   display: block;
+  /* As wide as its figure. A phone-sized picture gets a narrower max-width from its own size (lib/pngSize.ts,
+     shotAttributes), so it is never taller than 320px. Width 100% with the width and height attributes keeps
+     the picture's place before it has loaded. */
   width: 100%;
   height: auto;
   border-radius: 8px;

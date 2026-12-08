@@ -22,8 +22,9 @@ const filesOf = (r: Rec) =>
   (r.events.find((e) => e.event.type === "files")?.event.files ?? {}) as Record<string, string>;
 
 describe("shipped recordings use the kit", () => {
-  it("has three recordings", () => {
-    expect(recs).toHaveLength(3);
+  it("has a recording for every example idea, three or more", () => {
+    expect(recs.length).toBeGreaterThanOrEqual(3);
+    expect(recs).toHaveLength(EXAMPLE_REQUESTS.length);
   });
 
   it.each(recs.map((r) => [r.request, r] as const))(
@@ -46,9 +47,14 @@ describe("shipped recordings use the kit", () => {
       const page = bundleApp(filesOf(r));
       expect(page).toContain("@property --ring-value");
       expect(page).not.toMatch(/<link[^>]+href=["'](base|style)\.css/);
-      const css = appFiles(filesOf(r))["style.css"];
-      expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
-      expect(css).not.toMatch(/\brgba?\(/i);
+      // Only a stylesheet the run itself wrote is the recording's: without one, style.css is the kit's own
+      // file. Colours are looked for in values (after a colon), so an id such as #add-card is not taken for one.
+      const css = filesOf(r)["style.css"];
+      if (css !== undefined) {
+        expect(css).not.toMatch(/:[^;{}]*#[0-9a-fA-F]{3,8}\b/);
+        expect(css).not.toMatch(/:[^;{}]*\brgba?\(/i);
+      }
+      expect(appFiles(filesOf(r))["style.css"]).toBeDefined();
     },
   );
 
@@ -69,9 +75,12 @@ describe("recordings archive and request list", () => {
   it("archive-kit-v1 holds exactly the three old files, none of them shipped", () => {
     const dir = join(root, "recordings-src", "archive-kit-v1");
     const names = readdirSync(dir).sort();
-    const live = readdirSync(join(root, "recordings-src", "live")).sort();
-    expect(names).toEqual(live);
-    expect(names).toHaveLength(3);
+    // a fixed list, not "the same names as live/": the next example added to live/ has no old recording
+    expect(names).toEqual([
+      "01-a-tip-calculator-that-splits-the-bill-be.json",
+      "02-a-habit-tracker-where-i-check-off-habits.json",
+      "03-flashcards-for-studying-add-cards-flip-t.json",
+    ]);
     const shipped = new Set(recs.map((r) => r.recordedAt));
     const shippedMs = new Set(summary.map((s) => s.totalMs));
     for (const n of names) {
@@ -85,6 +94,24 @@ describe("recordings archive and request list", () => {
         filesOfEvent(old.events.find((e) => e.event.type === "files")!.event)["index.html"],
       ).not.toContain("kit.js");
     }
+  });
+
+  it("keeps the first flashcards take of Dec 7 apart from the one that is shipped", () => {
+    const dir = join(root, "recordings-src", "archive-flashcards-first-take");
+    expect(readdirSync(dir)).toEqual(["03-flashcards-for-studying-add-cards-flip-t.json"]);
+    const first = JSON.parse(
+      readFileSync(join(dir, "03-flashcards-for-studying-add-cards-flip-t.json"), "utf8"),
+    ) as Rec;
+    const shippedTake = recs.find((r) => r.request === first.request)!;
+    expect(shippedTake).toBeDefined();
+    expect(first.recordedAt).not.toBe(shippedTake.recordedAt);
+    expect(new Date(first.recordedAt).getTime()).toBeLessThan(
+      new Date(shippedTake.recordedAt).getTime(),
+    );
+    // the page says so: the flashcards example is a second take
+    expect(readFileSync(join(root, "lib", "reality.ts"), "utf8")).toMatch(
+      /the flashcards one is a second take/,
+    );
   });
 
   it("EXAMPLE_REQUESTS equals the shipped recordings' requests, in order", () => {

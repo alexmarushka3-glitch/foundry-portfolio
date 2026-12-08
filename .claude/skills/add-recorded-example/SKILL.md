@@ -21,6 +21,7 @@ Recorded examples are real live runs kept as they came out. The site replays the
 3. Run `npm run check:smoke` first (free: it runs the fixed browser checks for real, so a broken check cannot waste the paid runs). Then run `npx.cmd vite-node scripts/record-live-runs.ts -- --requests N --confirm`. To re-record an existing example, first move its file out of `recordings-src/live/` into a new `recordings-src/archive-<name>/` folder (with `git mv`, unchanged) and run `npm run recordings:live`: the script skips existing files, and a request that matches a shipped recording is replayed instead of run live (the recorder then refuses it). It writes `recordings-src/live/<slug>.json`. Keep each run as it came out; never edit or cherry-pick events.
 4. Run `npm run recordings:live` to rebuild `lib/liveRecordings.json`, the per-example chunks and `lib/exampleRequests.ts`.
 5. Run `npm test` (the recorder, replay and example-request tests check shape, size, secrets and that the shipped request list matches the recordings), `npm run typecheck`, `npm run build`, then push the branch and open a PR for Alex.
-6. Re-check any numbers in `lib/reality.ts` and `lib/profile.ts` against the new files.
+6. Re-check any numbers in `lib/reality.ts` and `lib/profile.ts` against the new files. If an example was recorded more than once, the page must say so (it may not say "once each"). List any new archive folder in `docs/ARCHITECTURE.md`.
+7. Look at each example on the page: replay it to the end and check the Browser Tester's pictures and the finished-app card at 1280 and 390 px (`.claude/rules/ui-check.md`). A recording can hold more browser runs or other picture sizes than the last one did.
 
 On Windows PowerShell, run `npx.cmd` instead of `npx`.

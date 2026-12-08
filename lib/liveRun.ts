@@ -70,7 +70,16 @@ export function applyEvent(state: LiveState, e: FoundryEvent, at: number): LiveS
         ...state,
         steps: state.steps.map((s) =>
           sameStep(s, e.agent, e.round)
-            ? { ...s, shots: [...(s.shots ?? []), { label: e.label, png: e.png }] }
+            ? {
+                ...s,
+                // One picture per name. The Browser Tester may run the browser again in the same round after
+                // fixing its own test; that run's pictures carry the same names and take the earlier ones'
+                // places. The earlier run stays in the text ("real browser: 1 passed, 1 failed (failed)").
+                shots: [
+                  ...(s.shots ?? []).filter((shot) => shot.label !== e.label),
+                  { label: e.label, png: e.png },
+                ],
+              }
             : s,
         ),
       };

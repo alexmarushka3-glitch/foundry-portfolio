@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { AGENT_BY_ID } from "@/lib/agents";
 import { formatDuration } from "@/lib/format";
+import { shotAttributes } from "@/lib/pngSize";
 import type { AgentFrame } from "@/lib/run";
 
 function stateLabel(frame: AgentFrame): string {
@@ -49,8 +50,7 @@ export default function OutputPanel({ frame }: { frame: AgentFrame }) {
               <img
                 src={`data:image/png;base64,${s.png}`}
                 alt={s.label}
-                width={640}
-                height={480}
+                {...shotAttributes(s.png)}
                 loading="lazy"
               />
               <figcaption>{s.label}</figcaption>
