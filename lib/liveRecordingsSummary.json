@@ -25,11 +25,11 @@
     "request": "Flashcards for studying: add cards, flip them, and shuffle",
     "rounds": 1,
     "approved": true,
-    "totalMs": 53686,
+    "totalMs": 57703,
     "models": [
       "claude-haiku-5-5",
       "claude-sonnet-5-5"
     ],
-    "costUsd": 0.18017260000000002
+    "costUsd": 0.1881402
   }
 ]
