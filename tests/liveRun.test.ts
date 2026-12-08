@@ -153,6 +153,47 @@ describe("shot events", () => {
     ]);
     expect(toRun(s, 6)!.steps[0].shots).toHaveLength(2);
   });
+
+  // The Browser Tester may run the browser more than once in a round (its own test was wrong, it fixed it and
+  // ran again). Each run sends its pictures under the same names. The tip example recorded on Dec 7, 2026 has
+  // two runs: the page showed four pictures, two of them twice, with nothing saying which run each was from.
+  it("keeps one picture per name in a step: a later browser run's picture takes the earlier one's place", () => {
+    let s = startLive("x");
+    s = applyEvent(s, { type: "mode", mode: "live" }, 0);
+    s = applyEvent(s, { type: "start", agent: "e2e", round: 1, model: "m" }, 1);
+    const shot = (label: string, png: string, at: number) =>
+      (s = applyEvent(s, { type: "shot", agent: "e2e", round: 1, label, png }, at));
+    shot("the app loads", "LOAD1", 2);
+    shot("feature flow", "FAILED", 3);
+    s = applyEvent(
+      s,
+      {
+        type: "tool",
+        agent: "e2e",
+        round: 1,
+        label: "real browser: 1 passed, 1 failed",
+        ok: false,
+      },
+      4,
+    );
+    shot("the app loads", "LOAD2", 5);
+    shot("feature flow", "PASSED", 6);
+    expect(s.steps[0].shots).toEqual([
+      { label: "the app loads", png: "LOAD2" },
+      { label: "feature flow", png: "PASSED" },
+    ]);
+    // the failed run is still said in words: nothing about it is hidden
+    expect(s.steps[0].text).toContain("real browser: 1 passed, 1 failed (failed)");
+    // another round is another step, with pictures of its own
+    s = applyEvent(s, { type: "start", agent: "e2e", round: 2, model: "m" }, 7);
+    s = applyEvent(
+      s,
+      { type: "shot", agent: "e2e", round: 2, label: "the app loads", png: "ROUND2" },
+      8,
+    );
+    expect(s.steps[0].shots).toHaveLength(2);
+    expect(s.steps.at(-1)!.shots).toEqual([{ label: "the app loads", png: "ROUND2" }]);
+  });
 });
 
 describe("pr events", () => {

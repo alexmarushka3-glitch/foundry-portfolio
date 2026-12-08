@@ -66,7 +66,7 @@ public/                  Static files.
 
 tests/                   Vitest. One file per area; see "Tests" below.
 e2e/                     Playwright browser tests (npm run test:ui, test:ui:browsers). warmup.ts asks the dev server for each route once before the tests (a cold first compile otherwise eats a test's 5 second checks); it does nothing against BASE_URL. kit.spec.ts (@kit) checks what the starter kit's design base draws, on the hand-written samples and the empty kit, in all three browsers.
-recordings-src/live/     The three real recorded live runs (full event streams). archive-taskly/ (the old to-do-app runs) and archive-text-only/ are kept for history, never edited, not shown anywhere.
+recordings-src/live/     The three real recorded live runs (full event streams). archive-taskly/ (the old to-do-app runs), archive-text-only/, archive-kit-v1/ (the three examples as recorded on Nov 5, 2026, before the kit carried the design base) and archive-flashcards-first-take/ (the first of two flashcards takes on Dec 7, 2026; Alex chose to record it again) are kept for history, never edited, not shown anywhere.
 scripts/                 record-live-runs.ts, build-live-recordings.mjs, build-snapshot.mjs, build-sandbox-snapshot.mjs, run-eval.ts, shots.ts, kit-shots.ts (pictures of the hand-written design fixtures in tests/fixtures/kit/, one per theme, light and dark), check-smoke.ts (npm run check:smoke: the sandbox's fixed browser checks run for real on this machine; free, run it before any paid run).
 DESIGN.md, PRODUCT.md    The design system ("The Control Room") and who the site is for. Read both before design work.
 ```

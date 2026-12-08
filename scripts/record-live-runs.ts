@@ -73,7 +73,9 @@ let failures = 0;
 for (const [i, request] of plan.requests.entries()) {
   const slug = slugFor(request, i);
   if (existsSync(`${OUT_DIR}/${slug}.json`)) {
-    console.log(`${slug}: already recorded, skipping (delete the file by hand to re-record).`);
+    console.log(
+      `${slug}: already recorded, skipping (to re-record, first move the file unchanged into a recordings-src/archive-<name>/ folder: see the add-recorded-example skill).`,
+    );
     continue;
   }
   let saved = false;

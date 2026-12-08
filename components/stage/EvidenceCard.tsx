@@ -1,4 +1,5 @@
 import type { Evidence } from "@/lib/evidence";
+import { shotAttributes } from "@/lib/pngSize";
 
 /** What a real run left behind: test results, the files written and one picture from the real browser. */
 export default function EvidenceCard({ evidence }: { evidence: Evidence }) {
@@ -39,8 +40,7 @@ export default function EvidenceCard({ evidence }: { evidence: Evidence }) {
           <img
             src={`data:image/png;base64,${evidence.shot.png}`}
             alt={`Real browser picture: ${evidence.shot.label}`}
-            width={640}
-            height={480}
+            {...shotAttributes(evidence.shot.png)}
             loading="lazy"
           />
           <figcaption>

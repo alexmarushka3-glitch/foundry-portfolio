@@ -77,7 +77,7 @@ export const profile = {
     },
     {
       term: "What happened",
-      text: "The 3 recorded examples took 54 to 60 seconds, cost 15 to 17 cents each, and passed both checks on the first round. Three runs are a demo, not a success rate.",
+      text: "The 3 recorded examples took 54 to 78 seconds, cost 17 to 20 cents each, and passed both checks on the first round. Three runs are a demo, not a success rate.",
     },
     {
       term: "My part",
