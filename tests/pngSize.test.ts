@@ -32,7 +32,7 @@ describe("pngSize", () => {
 
   // The flashcards example recorded on Dec 7, 2026 ends on a phone-sized picture (390 by 800): drawn with
   // width 640 and height 480 it made the finished card jump when the picture loaded.
-  it("gives every picture in the shipped recordings its real size, and one of them is not 640 by 480", () => {
+  it("gives every picture in the shipped recordings its real size", () => {
     const sizes: string[] = [];
     for (const file of readdirSync("recordings-src/live").filter((f) => f.endsWith(".json"))) {
       const recording = JSON.parse(readFileSync(`recordings-src/live/${file}`, "utf8")) as {
