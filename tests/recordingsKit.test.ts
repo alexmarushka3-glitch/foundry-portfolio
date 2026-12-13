@@ -123,6 +123,7 @@ describe("recordings archive and request list", () => {
     const at = (r: Rec) => new Date(r.recordedAt).getTime();
     expect(at(first)).toBeLessThan(at(second));
     expect(at(second)).toBeLessThan(at(shippedTake));
+    expect(second.recordedAt.slice(0, 10)).toBe("2026-12-07");
     // the page says how often it was recorded and when: Dec 13, 2026, a third take (it said "a second take"
     // until that day, which was true of the take now in this archive folder)
     expect(shippedTake.recordedAt.slice(0, 10)).toBe("2026-12-13");

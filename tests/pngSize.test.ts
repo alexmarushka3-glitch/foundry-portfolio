@@ -30,7 +30,8 @@ describe("pngSize", () => {
     ).toEqual(usual);
   });
 
-  // The flashcards example recorded on Dec 7, 2026 ends on a phone-sized picture (390 by 800): drawn with
+  // The flashcards take of Dec 7, 2026 (now in recordings-src/archive-flashcards-second-take/) ended on a
+  // phone-sized picture (390 by 800): drawn with
   // width 640 and height 480 it made the finished card jump when the picture loaded.
   it("gives every picture in the shipped recordings its real size", () => {
     const sizes: string[] = [];
