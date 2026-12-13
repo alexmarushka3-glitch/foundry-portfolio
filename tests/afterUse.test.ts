@@ -41,7 +41,8 @@ describe("the phone-width check after each of the agent's tests", () => {
   it("measures at 390px, puts the window back, and leaves a test that already failed alone", () => {
     expect(AFTER_USE_SOURCE).toMatch(/setViewportSize\(\{ width: 390, height: 844 \}\)/);
     expect(AFTER_USE_SOURCE).toMatch(/setViewportSize\(usual\)/);
-    expect(AFTER_USE_SOURCE).toMatch(/testInfo\.status !== testInfo\.expectedStatus/);
+    // only a test that passed: one that skipped itself part-way is not turned into a failure
+    expect(AFTER_USE_SOURCE).toMatch(/testInfo\.status !== "passed"/);
   });
 
   it("only fails when the page still sticks out once opened again at that width", () => {
@@ -104,7 +105,13 @@ describe("the phone-width check, run", () => {
   type Size = { width: number; height: number };
   type Hook = (
     fixtures: { page: unknown },
-    testInfo: { status: string; expectedStatus: string; title: string },
+    testInfo: {
+      status: string;
+      expectedStatus: string;
+      title: string;
+      timeout?: number;
+      duration?: number;
+    },
   ) => Promise<void>;
 
   function load(): Hook {
@@ -150,6 +157,9 @@ describe("the phone-width check, run", () => {
           log.push("reload " + JSON.stringify(options));
           opts.reload?.();
         },
+        waitForTimeout: async (ms: number) => {
+          log.push(`wait ${ms}`);
+        },
       },
     };
   }
@@ -169,8 +179,42 @@ describe("the phone-width check, run", () => {
       "size 390",
       "measure at 390",
       'reload {"timeout":4000}',
+      // an app may draw what it saved a moment after loading
+      "wait 400",
       "measure at 390",
       "size 640",
+    ]);
+  });
+
+  it("tells the agent the app is at fault, and cuts a long test name", async () => {
+    const fake = fakePage([40, 126]);
+    const long = { ...passed, title: "t".repeat(300) };
+    const error = await load()({ page: fake.page }, long).catch((e: Error) => e);
+    expect(error).toBeInstanceOf(Error);
+    const message = (error as Error).message;
+    expect(message).toContain(`after the test "${"t".repeat(80)}";`);
+    expect(message).toContain("the app is at fault, so do not change the test to get past it");
+    // still one line, found whole by our own check's line picker
+    expect(kitFailures(`    Error: ${message}\n`)).toBe(message);
+  });
+
+  it("leaves a slow test alone and says so, since it runs inside the test's own time", async () => {
+    const said: unknown[] = [];
+    const real = console.log;
+    console.log = (...args: unknown[]) => void said.push(args.join(" "));
+    try {
+      const fake = fakePage([126, 126]);
+      await load()({ page: fake.page }, { ...passed, timeout: 15000, duration: 9000 });
+      expect(fake.log).toEqual([]);
+      // with time to spare it does measure
+      const quick = fakePage([0]);
+      await load()({ page: quick.page }, { ...passed, timeout: 15000, duration: 2000 });
+      expect(quick.log).toContain("measure at 390");
+    } finally {
+      console.log = real;
+    }
+    expect(said).toEqual([
+      'phone-width check after the test "adds a card" not done: the test left too little of its time',
     ]);
   });
 
@@ -185,6 +229,7 @@ describe("the phone-width check, run", () => {
   it.each([
     ["a test that failed", { ...passed, status: "failed" }, {}],
     ["a test that timed out", { ...passed, status: "timedOut" }, {}],
+    ["a test that skipped itself", { ...passed, status: "skipped", expectedStatus: "skipped" }, {}],
     ["a page that was never opened", passed, { url: "about:blank" }],
     ["a closed page", passed, { closed: true }],
   ])("leaves %s alone", async (_name, info, opts) => {
@@ -199,7 +244,18 @@ describe("the phone-width check, run", () => {
         throw new Error("page.reload: Timeout 4000ms exceeded.");
       },
     });
-    await expect(load()({ page: fake.page }, passed)).resolves.toBeUndefined();
+    const said: string[] = [];
+    const real = console.log;
+    console.log = (...args: unknown[]) => void said.push(args.join(" "));
+    try {
+      await expect(load()({ page: fake.page }, passed)).resolves.toBeUndefined();
+    } finally {
+      console.log = real;
+    }
+    // the run's output says the check was not done, and why
+    expect(said).toEqual([
+      'phone-width check after the test "adds a card" not done: page.reload: Timeout 4000ms exceeded.',
+    ]);
     // and the window is still put back
     expect(fake.size()).toEqual({ width: 640, height: 480 });
   });

@@ -1,6 +1,7 @@
-// Runs the fixed checks every live run's app must pass (SMOKE_SOURCE and RUN_CONFIG_SOURCE in
+// Runs the fixed checks every live run's app must pass (SMOKE_SOURCE, AFTER_USE_SOURCE and RUN_CONFIG_SOURCE in
 // lib/pipeline/sandbox.ts) in a real browser on this machine, the way the sandbox runs them: as files, with
-// Playwright's own runner. Free, and takes a few seconds. Run it after changing either, and before any paid run:
+// Playwright's own runner. Free, and takes a few seconds. Run it after changing any of them, and before any
+// paid run:
 //
 //   npm run check:smoke
 //

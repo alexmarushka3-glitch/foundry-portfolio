@@ -113,12 +113,17 @@ test("the app loads with a heading and no errors", async ({ page }) => {
  * Playwright takes a test's picture as soon as the test's own lines are done, before this runs, so the
  * pictures on the page are not changed by it. It fails only if the page still sticks out after being opened
  * again at that width: an app that sizes something when it loads is measured as a phone would load it, with
- * whatever the test saved. Names of its own, so it cannot clash with the agent's.
+ * whatever the test saved. So something the app does not save is not checked: it is gone once the page is
+ * opened again. Names of its own, so it cannot clash with the agent's.
  */
 export const AFTER_USE_SOURCE = `
 import { test as foundryTest, expect as foundryExpect } from "@playwright/test";
 foundryTest.afterEach(async ({ page }, testInfo) => {
-  if (testInfo.status !== testInfo.expectedStatus || page.isClosed() || !page.url().startsWith("http")) return;
+  if (testInfo.status !== "passed" || page.isClosed() || !page.url().startsWith("http")) return;
+  const title = JSON.stringify(String(testInfo.title).slice(0, 80));
+  const notDone = (why) => console.log("phone-width check after the test " + title + " not done: " + why);
+  // this runs inside the test's own time: a slow test that passed is not timed out by it
+  if (testInfo.timeout > 0 && testInfo.timeout - testInfo.duration < 7000) return notDone("the test left too little of its time");
   const usual = page.viewportSize();
   const measure = () => page.evaluate(() => {
     const wide = document.documentElement.scrollWidth - window.innerWidth;
@@ -136,11 +141,14 @@ foundryTest.afterEach(async ({ page }, testInfo) => {
     found = await measure();
     if (found.wide > 0) {
       await page.reload({ timeout: 4000 });
+      // an app may draw what it saved a moment after it has loaded
+      await page.waitForTimeout(400);
       found = await measure();
     }
-  } catch {
+  } catch (error) {
     // the page could not be measured (it went elsewhere, would not open again, was closed): a test that
-    // passed is not failed for that
+    // passed is not failed for that, but the run's output says the check was not done
+    notDone(String((error && error.message) || error).split("\\n")[0]);
     found = null;
   }
   try {
@@ -149,7 +157,7 @@ foundryTest.afterEach(async ({ page }, testInfo) => {
     // a closed page has no window to put back
   }
   if (!found) return;
-  foundryExpect(found.wide, "the page is " + found.wide + "px wider than a 390px phone screen after the test " + JSON.stringify(testInfo.title) + "; the element sticking out furthest is " + found.widest).toBeLessThanOrEqual(0);
+  foundryExpect(found.wide, "the page is " + found.wide + "px wider than a 390px phone screen after the test " + title + "; the element sticking out furthest is " + found.widest + ". This check is not part of the test file: the app is at fault, so do not change the test to get past it").toBeLessThanOrEqual(0);
 });
 `;
 
