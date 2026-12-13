@@ -2,6 +2,7 @@
 // Costs real money (about $0.18 to $0.31 a run), so it needs --confirm. See docs/ARCHITECTURE.md.
 //
 //   npx.cmd vite-node scripts/run-eval.ts -- --runs 8 --confirm
+//   npx.cmd vite-node scripts/run-eval.ts -- --runs 1 --from 2 --confirm   (one run of the second idea)
 //
 // Reads ANTHROPIC_API_KEY from .env.local and the sandbox login from .env.sandbox.local. Put
 // FOUNDRY_SANDBOX_SNAPSHOT in .env.eval.local. All three are gitignored. It never prints a key.
@@ -36,7 +37,9 @@ const APPS_DIR = value("--save-apps");
 for (const name of ["--out", "--save-apps", "--from"]) {
   const given = value(name);
   if (flag(name) && (!given || given.startsWith("--"))) {
-    console.error(`${name} needs a path after it. Nothing was run.`);
+    console.error(
+      `${name} needs a ${name === "--from" ? "number" : "path"} after it. Nothing was run.`,
+    );
     process.exit(1);
   }
 }
@@ -68,6 +71,8 @@ const plan = (() => {
 console.log(
   `${plan.requests.length} live runs, at most about $${plan.maxCostUsd.toFixed(2)} ($${UPPER_COST_PER_RUN_USD} each, upper estimate).`,
 );
+// Shown before anything is spent, so a wrong --from is seen in time.
+for (const request of plan.requests) console.log(`  ${request}`);
 if (!flag("--confirm")) fail("Add --confirm to spend that. Nothing was run.");
 
 type Stored = {
