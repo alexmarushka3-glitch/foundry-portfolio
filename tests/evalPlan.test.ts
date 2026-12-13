@@ -78,4 +78,15 @@ describe("planBatch", () => {
     // --start=2 or a typo would otherwise be ignored and idea 1 paid for
     expect(script).toMatch(/KNOWN_FLAGS/);
   });
+
+  it("the eval script reads --runs by name, so without the flag no other word is taken as the count", () => {
+    const script = readFileSync("scripts/run-eval.ts", "utf8");
+    // value() gives undefined without the flag, and planBatch refuses Number(undefined)
+    expect(script).toMatch(
+      /const value = \(name: string\) => \(flag\(name\) \? args\[args\.indexOf\(name\) \+ 1\] : undefined\);/,
+    );
+    expect(script).toMatch(/const runsArg = value\("--runs"\)/);
+    expect(script).not.toMatch(/args\[args\.indexOf\("--runs"\) \+ 1\]/);
+    expect(() => planBatch(Number(undefined))).toThrow(/whole number/);
+  });
 });
