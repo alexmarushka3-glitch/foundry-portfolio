@@ -30,13 +30,11 @@ describe("pngSize", () => {
     ).toEqual(usual);
   });
 
-  // The flashcards take of Dec 7, 2026 (now in recordings-src/archive-flashcards-second-take/) ended on a
-  // phone-sized picture (390 by 800): drawn with
-  // width 640 and height 480 it made the finished card jump when the picture loaded.
-  it("gives every picture in the shipped recordings its real size", () => {
+  /** The size of every picture in a folder of recordings, each checked against the picture's own bytes. */
+  function sizesIn(dir: string): string[] {
     const sizes: string[] = [];
-    for (const file of readdirSync("recordings-src/live").filter((f) => f.endsWith(".json"))) {
-      const recording = JSON.parse(readFileSync(`recordings-src/live/${file}`, "utf8")) as {
+    for (const file of readdirSync(dir).filter((f) => f.endsWith(".json"))) {
+      const recording = JSON.parse(readFileSync(`${dir}/${file}`, "utf8")) as {
         events: { event?: { type: string; png?: string }; type?: string; png?: string }[];
       };
       for (const entry of recording.events) {
@@ -49,8 +47,21 @@ describe("pngSize", () => {
         sizes.push(`${size.width}x${size.height}`);
       }
     }
+    return sizes;
+  }
+
+  it("gives every picture in the shipped recordings its real size", () => {
+    const sizes = sizesIn("recordings-src/live");
     expect(sizes.length).toBeGreaterThan(4);
     expect(sizes).toContain("640x480");
+  });
+
+  // The flashcards take of Dec 7, 2026 ended on a phone-sized picture (390 by 800): drawn with width 640 and
+  // height 480 it made the finished card jump when the picture loaded. That take is in the archive since
+  // Dec 13, 2026, and every shipped picture is now 640 by 480, the very size the reader falls back to. So the
+  // archived take keeps a real recorded picture of another size in this test.
+  it("reads the phone-sized picture of the archived second flashcards take", () => {
+    expect(sizesIn("recordings-src/archive-flashcards-second-take")).toContain("390x800");
   });
 });
 

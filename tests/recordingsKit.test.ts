@@ -128,7 +128,14 @@ describe("recordings archive and request list", () => {
     // until that day, which was true of the take now in this archive folder)
     expect(shippedTake.recordedAt.slice(0, 10)).toBe("2026-12-13");
     const copy = readFileSync(join(root, "lib", "reality.ts"), "utf8");
-    expect(copy).toMatch(/the flashcards one on Dec 13, 2026 \(its third take\)/);
+    // "since Dec 7": the count is of takes on the current kit; archive-kit-v1 holds one more, from Nov 5
+    expect(copy).toMatch(
+      /two recorded on Dec 7, 2026 and the flashcards one on Dec 13, 2026 \(its third take since Dec 7\)/,
+    );
+    // and the other two shipped examples are the ones from Dec 7
+    const others = recs.filter((r) => r.request !== second.request);
+    expect(others).toHaveLength(2);
+    for (const r of others) expect(r.recordedAt.slice(0, 10), r.request).toBe("2026-12-07");
     expect(copy).not.toMatch(/second take|once each/);
   });
 
