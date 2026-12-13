@@ -27,12 +27,16 @@ export const EXAMPLE_REQUESTS: string[] = [
 export function planBatch(
   runs: number,
   from: string[] = EVAL_REQUESTS,
+  /** Which idea in the list the batch begins with, counted from 1: one run of a chosen idea is `(1, list, n)`. */
+  first = 1,
 ): { requests: string[]; maxCostUsd: number } {
   if (!Number.isInteger(runs) || runs < 1)
     throw new Error("Runs must be a whole number of at least 1.");
   if (runs > MAX_EVAL_RUNS) throw new Error(`Run at most ${MAX_EVAL_RUNS} at a time.`);
+  if (!Number.isInteger(first) || first < 1 || first > from.length)
+    throw new Error(`Start at an idea from 1 to ${from.length}.`);
   return {
-    requests: Array.from({ length: runs }, (_, i) => from[i % from.length]),
+    requests: Array.from({ length: runs }, (_, i) => from[(first - 1 + i) % from.length]),
     maxCostUsd: runs * UPPER_COST_PER_RUN_USD,
   };
 }

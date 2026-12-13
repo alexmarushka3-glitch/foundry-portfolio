@@ -30,6 +30,19 @@ describe("planBatch", () => {
     expect(() => planBatch(n)).toThrow(/whole number/);
   });
 
+  it("can start at a later idea in the list, and still goes round", () => {
+    expect(planBatch(1, EVAL_REQUESTS, 2).requests).toEqual([EVAL_REQUESTS[1]]);
+    expect(planBatch(2, EVAL_REQUESTS, EVAL_REQUESTS.length).requests).toEqual([
+      EVAL_REQUESTS[EVAL_REQUESTS.length - 1],
+      EVAL_REQUESTS[0],
+    ]);
+    expect(planBatch(2, EVAL_REQUESTS, 1)).toEqual(planBatch(2));
+  });
+
+  it.each([0, 1.5, Number.NaN, EVAL_REQUESTS.length + 1])("refuses to start at idea %s", (n) => {
+    expect(() => planBatch(1, EVAL_REQUESTS, n)).toThrow(/start at/i);
+  });
+
   it("uses only ideas a visitor could type, so the test matches what visitors can do", () => {
     for (const r of EVAL_REQUESTS) expect(validateIdea(r)).toEqual({ ok: true, idea: r });
   });
@@ -53,5 +66,16 @@ describe("planBatch", () => {
     expect(planBatch(3, EXAMPLE_REQUESTS).requests).toEqual(EXAMPLE_REQUESTS);
     const recorder = readFileSync("scripts/record-live-runs.ts", "utf8");
     expect(recorder).toMatch(/planBatch\(Number\(countArg\), EXAMPLE_REQUESTS\)/);
+  });
+
+  it("the eval script passes --start on, wants --out with it, and refuses a flag it does not know", () => {
+    const script = readFileSync("scripts/run-eval.ts", "utf8");
+    expect(script).toMatch(/planBatch\(Number\(runsArg\), EVAL_REQUESTS, startArg\)/);
+    // a missing value is refused before anything is spent, like the two path flags
+    expect(script).toMatch(/\["--out", "--save-apps", "--start"\]/);
+    // a chosen idea is a trial: it must not land in the recorded results
+    expect(script).toMatch(/flag\("--start"\) && !flag\("--out"\)/);
+    // --start=2 or a typo would otherwise be ignored and idea 1 paid for
+    expect(script).toMatch(/KNOWN_FLAGS/);
   });
 });
