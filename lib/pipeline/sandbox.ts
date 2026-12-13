@@ -164,13 +164,13 @@ export function summarizeBrowserOutput(out: string, exitCode: number): string {
   return exitCode === 0 ? "real browser tests passed" : "real browser tests failed";
 }
 
-/** The snapshot id, trimmed: a stray newline from however it was pasted into the host makes the sandbox say "not found". */
 const MAX_LABEL = 70;
 
 /**
  * A picture's label, from the folder Playwright made for its test (<file>-<test name>-chromium): the test's
  * name in plain words, at most 70 characters. Names that are equal once cut get a number, because the page
- * shows one picture per name in a step (lib/liveRun.ts) and would otherwise hide all but one of them.
+ * shows one picture per name in a step (lib/liveRun.ts) and would otherwise hide all but one of them. That
+ * holds for two pictures of one test too (a test that opened two pages): both are shown.
  */
 export function shotLabels(folders: string[]): string[] {
   const seen = new Map<string, number>();
@@ -184,10 +184,11 @@ export function shotLabels(folders: string[]): string[] {
     seen.set(label, count);
     if (count === 1) return label;
     const mark = ` (${count})`;
-    return label.slice(0, MAX_LABEL - mark.length) + mark;
+    return label.slice(0, MAX_LABEL - mark.length).trimEnd() + mark;
   });
 }
 
+/** The snapshot id, trimmed: a stray newline from however it was pasted into the host makes the sandbox say "not found". */
 export const snapshotId = () => process.env.FOUNDRY_SANDBOX_SNAPSHOT?.trim() ?? "";
 export const snapshotConfigured = () => snapshotId() !== "";
 

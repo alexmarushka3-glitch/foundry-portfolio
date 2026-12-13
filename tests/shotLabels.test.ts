@@ -33,6 +33,26 @@ describe("shotLabels", () => {
     for (const label of labels) expect(label.length).toBeLessThanOrEqual(70);
   });
 
+  it("returns nothing for no folders", () => {
+    expect(shotLabels([])).toEqual([]);
+  });
+
+  it("keeps numbered labels unique and within 70 characters past nine repeats", () => {
+    const same = "y".repeat(70);
+    const labels = shotLabels(Array.from({ length: 12 }, (_, i) => folder(same + " n" + i)));
+    expect(new Set(labels).size).toBe(12);
+    expect(labels[11]).toMatch(/ \(12\)$/);
+    for (const label of labels) expect(label.length).toBeLessThanOrEqual(70);
+  });
+
+  it("does not number short names that merely differ, and numbers a repeat of a short name", () => {
+    expect(shotLabels([folder("a b"), folder("a c"), folder("a b")])).toEqual([
+      "a b",
+      "a c",
+      "a b (2)",
+    ]);
+  });
+
   it("is what the browser runner uses", () => {
     expect(readFileSync("lib/pipeline/sandbox.ts", "utf8")).toMatch(/shotLabels\(/g);
   });
