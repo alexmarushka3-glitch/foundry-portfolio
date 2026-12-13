@@ -108,10 +108,27 @@ describe("recordings archive and request list", () => {
     expect(new Date(first.recordedAt).getTime()).toBeLessThan(
       new Date(shippedTake.recordedAt).getTime(),
     );
-    // the page says so: the flashcards example is a second take
-    expect(readFileSync(join(root, "lib", "reality.ts"), "utf8")).toMatch(
-      /the flashcards one is a second take/,
-    );
+  });
+
+  it("keeps the second flashcards take of Dec 7 apart too, and the page says the shipped one is a third take", () => {
+    const dir = join(root, "recordings-src", "archive-flashcards-second-take");
+    expect(readdirSync(dir)).toEqual(["03-flashcards-for-studying-add-cards-flip-t.json"]);
+    const name = "03-flashcards-for-studying-add-cards-flip-t.json";
+    const second = JSON.parse(readFileSync(join(dir, name), "utf8")) as Rec;
+    const first = JSON.parse(
+      readFileSync(join(root, "recordings-src", "archive-flashcards-first-take", name), "utf8"),
+    ) as Rec;
+    const shippedTake = recs.find((r) => r.request === second.request)!;
+    expect(shippedTake).toBeDefined();
+    const at = (r: Rec) => new Date(r.recordedAt).getTime();
+    expect(at(first)).toBeLessThan(at(second));
+    expect(at(second)).toBeLessThan(at(shippedTake));
+    // the page says how often it was recorded and when: Dec 13, 2026, a third take (it said "a second take"
+    // until that day, which was true of the take now in this archive folder)
+    expect(shippedTake.recordedAt.slice(0, 10)).toBe("2026-12-13");
+    const copy = readFileSync(join(root, "lib", "reality.ts"), "utf8");
+    expect(copy).toMatch(/the flashcards one on Dec 13, 2026 \(its third take\)/);
+    expect(copy).not.toMatch(/second take|once each/);
   });
 
   it("EXAMPLE_REQUESTS equals the shipped recordings' requests, in order", () => {
