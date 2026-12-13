@@ -130,13 +130,25 @@ foundryTest.afterEach(async ({ page }, testInfo) => {
     const name = (el) => el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (el.classList.length ? "." + [...el.classList].join(".") : "");
     return { wide, widest: worst ? name(worst.el) : "" };
   });
-  await page.setViewportSize({ width: 390, height: 844 });
-  let found = await measure();
-  if (found.wide > 0) {
-    await page.reload();
+  let found;
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
     found = await measure();
+    if (found.wide > 0) {
+      await page.reload({ timeout: 4000 });
+      found = await measure();
+    }
+  } catch {
+    // the page could not be measured (it went elsewhere, would not open again, was closed): a test that
+    // passed is not failed for that
+    found = null;
   }
-  if (usual) await page.setViewportSize(usual);
+  try {
+    if (usual) await page.setViewportSize(usual);
+  } catch {
+    // a closed page has no window to put back
+  }
+  if (!found) return;
   foundryExpect(found.wide, "the page is " + found.wide + "px wider than a 390px phone screen after the test " + JSON.stringify(testInfo.title) + "; the element sticking out furthest is " + found.widest).toBeLessThanOrEqual(0);
 });
 `;

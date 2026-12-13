@@ -22,7 +22,6 @@ import {
   SMOKE_SOURCE,
   withAfterUse,
 } from "../lib/pipeline/sandbox";
-import { pngSize } from "../lib/pngSize";
 
 const DIR = join(".shots", "smoke-check");
 const PORT = "3917"; // not 3000: a dev server may be running
@@ -113,7 +112,7 @@ for (const [text, wanted] of [
 }
 
 /** Every .png under a folder. */
-function existsOut(dir: string): string[] {
+function pngsUnder(dir: string): string[] {
   try {
     return readdirSync(dir, { recursive: true, encoding: "utf8" })
       .filter((f) => f.endsWith(".png"))
@@ -152,9 +151,16 @@ for (const [i, page] of PAGES.entries()) {
   const said = kitFailures(out);
   // The feature test's picture is taken before our check moves the window: still the usual size, and one per
   // test. (A picture 390 wide would mean the check had got into the pictures the site shows.)
-  const shots = existsOut(join(dir, "pw-out"))
+  const shots = pngsUnder(join(dir, "pw-out"))
     .filter((f) => f.includes("zz-feature"))
-    .map((f) => pngSize(readFileSync(f).toString("base64")));
+    // read from the file's own first bytes (a PNG's width and height), so a file that is not a picture
+    // cannot pass for one of the usual size
+    .map((f) => readFileSync(f))
+    .map((b) =>
+      b.length > 24 && b.readUInt32BE(12) === 0x49484452
+        ? { width: b.readUInt32BE(16), height: b.readUInt32BE(20) }
+        : { width: 0, height: 0 },
+    );
   const shotsOk = shots.length === 1 && shots[0].width === 640 && shots[0].height === 480;
   const ok = !run.error && passed === page.pass && (!page.says || page.says.test(said)) && shotsOk;
   console.log(

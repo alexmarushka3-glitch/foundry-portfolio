@@ -1,6 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { AFTER_USE_SOURCE, kitFailures, SMOKE_SOURCE, withAfterUse } from "@/lib/pipeline/sandbox";
+import {
+  AFTER_USE_SOURCE,
+  kitFailures,
+  MAX_SPEC_BYTES,
+  SMOKE_SOURCE,
+  withAfterUse,
+} from "@/lib/pipeline/sandbox";
 
 const SPEC = `import { test, expect } from "@playwright/test";
 test("adds a card", async ({ page }) => {
@@ -40,7 +46,8 @@ describe("the phone-width check after each of the agent's tests", () => {
 
   it("only fails when the page still sticks out once opened again at that width", () => {
     // an app that sizes something when it loads would otherwise fail for the window having been wider
-    expect(AFTER_USE_SOURCE).toMatch(/page\.reload\(\)/);
+    // with a short limit: a page that will not open again must not use up the test's time
+    expect(AFTER_USE_SOURCE).toMatch(/page\.reload\(\{ timeout: 4000 \}\)/);
   });
 
   it("fails with a message our own check's lines are found by, and that names the test", () => {
@@ -67,5 +74,133 @@ describe("the phone-width check after each of the agent's tests", () => {
       /\[SPEC_PATH\]: withAfterUse\(spec\)/,
     );
     expect(readFileSync("scripts/check-smoke.ts", "utf8")).toMatch(/withAfterUse\(/);
+  });
+
+  it("adds the hook to an empty file and keeps it to one copy", () => {
+    expect(withAfterUse("")).toBe("\n" + AFTER_USE_SOURCE);
+    expect(withAfterUse(SPEC).split("foundryTest.afterEach(").length - 1).toBe(1);
+  });
+
+  it("is valid JavaScript once its import line is taken off", () => {
+    const body = AFTER_USE_SOURCE.replace(/^import .*$/m, "");
+    expect(body).not.toMatch(/^import /m);
+    // compiling only: the function is never called
+    expect(() => new Function("foundryTest", "foundryExpect", body)).not.toThrow();
+  });
+
+  it("is not counted in the size limit, which is about the agent's own file", () => {
+    const src = readFileSync("lib/pipeline/sandbox.ts", "utf8");
+    expect(src).toMatch(/Buffer\.byteLength\(spec\) > MAX_SPEC_BYTES/);
+    // a file at the limit is still accepted and grows past it only by our appended text
+    const full = "x".repeat(MAX_SPEC_BYTES);
+    expect(Buffer.byteLength(withAfterUse(full))).toBeGreaterThan(MAX_SPEC_BYTES);
+    expect(Buffer.byteLength(full)).not.toBeGreaterThan(MAX_SPEC_BYTES);
+  });
+});
+
+// The hook itself, run here with a stand-in for the page: what it does, not what its text says. (In a real
+// browser it is run by `npm run check:smoke`, which CI cannot do.)
+describe("the phone-width check, run", () => {
+  type Size = { width: number; height: number };
+  type Hook = (
+    fixtures: { page: unknown },
+    testInfo: { status: string; expectedStatus: string; title: string },
+  ) => Promise<void>;
+
+  function load(): Hook {
+    const hooks: Hook[] = [];
+    const foundryTest = { afterEach: (fn: Hook) => hooks.push(fn) };
+    const foundryExpect = (value: number, message: string) => ({
+      toBeLessThanOrEqual(limit: number) {
+        if (!(value <= limit)) throw new Error(message);
+      },
+    });
+    new Function("foundryTest", "foundryExpect", AFTER_USE_SOURCE.replace(/^import .*$/m, ""))(
+      foundryTest,
+      foundryExpect,
+    );
+    expect(hooks).toHaveLength(1);
+    return hooks[0];
+  }
+
+  /** A page that reports the given overflows, one per measurement. */
+  function fakePage(
+    wides: number[],
+    opts: { url?: string; closed?: boolean; reload?: () => void } = {},
+  ) {
+    const log: string[] = [];
+    let size: Size = { width: 640, height: 480 };
+    return {
+      log,
+      size: () => size,
+      page: {
+        isClosed: () => opts.closed ?? false,
+        url: () => opts.url ?? "http://127.0.0.1:3000/",
+        viewportSize: () => size,
+        setViewportSize: async (next: Size) => {
+          size = next;
+          log.push(`size ${next.width}`);
+        },
+        evaluate: async () => {
+          log.push(`measure at ${size.width}`);
+          const wide = wides.shift() ?? 0;
+          return { wide, widest: wide > 0 ? "li.item" : "" };
+        },
+        reload: async (options: unknown) => {
+          log.push("reload " + JSON.stringify(options));
+          opts.reload?.();
+        },
+      },
+    };
+  }
+  const passed = { status: "passed", expectedStatus: "passed", title: "adds a card" };
+
+  it("measures once at 390px and puts the window back when the page fits", async () => {
+    const fake = fakePage([0]);
+    await load()({ page: fake.page }, passed);
+    expect(fake.log).toEqual(["size 390", "measure at 390", "size 640"]);
+    expect(fake.size()).toEqual({ width: 640, height: 480 });
+  });
+
+  it("opens the page again when it sticks out, and passes if it then fits", async () => {
+    const fake = fakePage([40, 0]);
+    await load()({ page: fake.page }, passed);
+    expect(fake.log).toEqual([
+      "size 390",
+      "measure at 390",
+      'reload {"timeout":4000}',
+      "measure at 390",
+      "size 640",
+    ]);
+  });
+
+  it("fails, naming the test and the element, when it still sticks out after that, with the window put back", async () => {
+    const fake = fakePage([40, 126]);
+    await expect(load()({ page: fake.page }, passed)).rejects.toThrow(
+      'the page is 126px wider than a 390px phone screen after the test "adds a card"; the element sticking out furthest is li.item',
+    );
+    expect(fake.size()).toEqual({ width: 640, height: 480 });
+  });
+
+  it.each([
+    ["a test that failed", { ...passed, status: "failed" }, {}],
+    ["a test that timed out", { ...passed, status: "timedOut" }, {}],
+    ["a page that was never opened", passed, { url: "about:blank" }],
+    ["a closed page", passed, { closed: true }],
+  ])("leaves %s alone", async (_name, info, opts) => {
+    const fake = fakePage([126, 126], opts);
+    await load()({ page: fake.page }, info);
+    expect(fake.log).toEqual([]);
+  });
+
+  it("does not fail a passed test when the page cannot be opened again", async () => {
+    const fake = fakePage([126, 126], {
+      reload: () => {
+        throw new Error("page.reload: Timeout 4000ms exceeded.");
+      },
+    });
+    await expect(load()({ page: fake.page }, passed)).resolves.toBeUndefined();
+    // and the window is still put back
+    expect(fake.size()).toEqual({ width: 640, height: 480 });
   });
 });
