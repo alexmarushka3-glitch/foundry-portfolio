@@ -129,6 +129,18 @@ describe("the prompts", () => {
     expect(AGENT_SPECS.researcher.system).toMatch(/base\.css/);
   });
 
+  it("tell the Interface engineer that an empty box does not say where the form is", () => {
+    // the tracker recipe puts the add form under the list, the list recipe over it
+    expect(AGENT_SPECS.frontend.system).toMatch(/empty[^.]*never[^.]*'above'[^.]*'below'/);
+  });
+
+  it("tell the Interface engineer that a stepper's box starts with a number and has no placeholder", () => {
+    const ui = AGENT_SPECS.frontend.system;
+    expect(ui).toMatch(/stepper[^.;]*starting number[^.;]*no placeholder/);
+    // the general rule is still there for the other boxes
+    expect(ui).toMatch(/every text box and text area gets a placeholder/);
+  });
+
   it("never mention the spare look", () => {
     for (const { system, name } of Object.values(AGENT_SPECS)) {
       expect(system, name).not.toMatch(/data-theme|spare/i);

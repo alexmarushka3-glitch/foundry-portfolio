@@ -186,7 +186,7 @@ describe("countTo", () => {
     expect(n.hasAttribute("aria-busy")).toBe(false);
   });
 
-  it("clears aria-busy when a count is cut short by a call that has nothing to animate", () => {
+  it("ends on the number with aria-busy cleared when the same count is started again part-way", () => {
     const { window } = page();
     const n = el(window, "a");
     window.countTo(n, 70);
