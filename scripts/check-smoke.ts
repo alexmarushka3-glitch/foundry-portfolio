@@ -6,10 +6,13 @@
 //
 // Why it exists: the unit tests only read those two strings, and CI has no browser. On Dec 7, 2026 a setting
 // Playwright refuses was in the smoke file, and four paid runs failed on it before any app was looked at.
-// It checks three pages: the empty kit (must pass), a page wider than a phone (must fail, and say which element),
-// and a page without the base.css link (must fail, and say so). Files go to .shots/smoke-check/ (gitignored).
+// It checks five pages: the empty kit (must pass), a page wider than a phone (must fail, and say which element),
+// a page without the base.css link (must fail, and say so), a page that only sticks out once its button was
+// pressed and stays that way when opened again (must fail after the feature test, naming it, with the test's
+// picture still taken at the usual size), and a page that sticks out after the press but not once opened again
+// (must pass). Files go to .shots/smoke-check/ (gitignored).
 import { spawnSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { appFiles, bundleApp } from "../lib/bundle";
 import {
@@ -17,13 +20,39 @@ import {
   RUN_CONFIG_SOURCE,
   SERVE_SOURCE,
   SMOKE_SOURCE,
+  withAfterUse,
 } from "../lib/pipeline/sandbox";
+import { pngSize } from "../lib/pngSize";
 
 const DIR = join(".shots", "smoke-check");
 const PORT = "3917"; // not 3000: a dev server may be running
 const CLI = resolve("node_modules", "@playwright", "test", "cli.js");
 const kit = appFiles({})["index.html"];
-const PAGES: { name: string; html: string; pass: boolean; says?: RegExp }[] = [
+// A button that adds something 500px wide. "saved" keeps it for the next time the page opens, as an app's
+// saved list would; without it the wide thing is gone once the page is opened again.
+const growsOnPress = (saved: boolean) =>
+  kit.replace(
+    "</main>",
+    `<button id="grow">Grow</button></main><script>
+      const add = () => { const d = document.createElement("div"); d.id = "late"; d.className = "card"; d.style.width = "500px"; d.textContent = "wide"; document.querySelector("main").append(d); };
+      document.getElementById("grow").onclick = () => { add(); ${saved ? 'localStorage.setItem("grown", "1");' : ""} };
+      if (localStorage.getItem("grown")) add();
+    </script>`,
+  );
+const PRESS = `import { test, expect } from "@playwright/test";
+test("feature: pressing the button", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#grow").click();
+  await expect(page.locator("#late")).toBeVisible();
+});
+`;
+const PAGES: {
+  name: string;
+  html: string;
+  pass: boolean;
+  says?: RegExp;
+  feature?: string;
+}[] = [
   { name: "the empty kit", html: kit, pass: true },
   {
     name: "a page wider than a phone",
@@ -39,6 +68,19 @@ const PAGES: { name: string; html: string; pass: boolean; says?: RegExp }[] = [
     html: kit.replace(/\s*<link rel="stylesheet" href="base\.css" \/>/, ""),
     pass: false,
     says: /index\.html must keep the base\.css stylesheet link before style\.css/,
+  },
+  {
+    name: "a page that sticks out only after use, and still does when opened again",
+    html: growsOnPress(true),
+    pass: false,
+    says: /the page is \d+px wider than a 390px phone screen after the test "feature: pressing the button"; the element sticking out furthest is div#late\.card/,
+    feature: PRESS,
+  },
+  {
+    name: "a page that sticks out after use, but not once opened again",
+    html: growsOnPress(false),
+    pass: true,
+    feature: PRESS,
   },
 ];
 // the agent's own spec in a real run: here a plain one, so the run has two files like the real thing
@@ -70,6 +112,17 @@ for (const [text, wanted] of [
     );
 }
 
+/** Every .png under a folder. */
+function existsOut(dir: string): string[] {
+  try {
+    return readdirSync(dir, { recursive: true, encoding: "utf8" })
+      .filter((f) => f.endsWith(".png"))
+      .map((f) => join(dir, f));
+  } catch {
+    return [];
+  }
+}
+
 // Clear the last run's files if nothing holds them (Windows refuses while a program still has the folder open).
 try {
   rmSync(DIR, { recursive: true, force: true });
@@ -86,7 +139,8 @@ for (const [i, page] of PAGES.entries()) {
   writeFileSync(join(dir, "site", "index.html"), bundleApp({ "index.html": page.html }));
   writeFileSync(join(dir, "serve.cjs"), serve);
   writeFileSync(join(dir, "e2e", "smoke.spec.js"), SMOKE_SOURCE);
-  writeFileSync(join(dir, "e2e", "zz-feature.spec.js"), FEATURE);
+  // with our check after it, as the sandbox runs it
+  writeFileSync(join(dir, "e2e", "zz-feature.spec.js"), withAfterUse(page.feature ?? FEATURE));
   writeFileSync(join(dir, "playwright.run.config.js"), config);
   const run = spawnSync(process.execPath, [CLI, "test", "-c", "playwright.run.config.js"], {
     cwd: dir,
@@ -96,10 +150,17 @@ for (const [i, page] of PAGES.entries()) {
   const out = (run.stdout ?? "") + (run.stderr ?? "");
   const passed = run.status === 0 && /\d+ passed/.test(out);
   const said = kitFailures(out);
-  const ok = !run.error && passed === page.pass && (!page.says || page.says.test(said));
+  // The feature test's picture is taken before our check moves the window: still the usual size, and one per
+  // test. (A picture 390 wide would mean the check had got into the pictures the site shows.)
+  const shots = existsOut(join(dir, "pw-out"))
+    .filter((f) => f.includes("zz-feature"))
+    .map((f) => pngSize(readFileSync(f).toString("base64")));
+  const shotsOk = shots.length === 1 && shots[0].width === 640 && shots[0].height === 480;
+  const ok = !run.error && passed === page.pass && (!page.says || page.says.test(said)) && shotsOk;
   console.log(
     `${ok ? "ok  " : "FAIL"} ${page.name}: ${run.error ? `did not finish (${run.error.message})` : passed ? "passed" : "failed"}${said ? ` ("${said}")` : ""}`,
   );
+  if (!shotsOk) console.log(`     the feature test's pictures: ${JSON.stringify(shots)}`);
   if (!ok) {
     failed++;
     console.log(out.slice(-1500));

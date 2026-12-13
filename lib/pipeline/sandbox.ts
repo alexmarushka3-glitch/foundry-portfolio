@@ -105,6 +105,46 @@ test("the app loads with a heading and no errors", async ({ page }) => {
 });
 `;
 
+/**
+ * Added by us after the Browser Tester's test file: once each of its tests has passed, the page as that test
+ * left it must still fit a phone. The smoke test only sees the app as it opens, and a list often sticks out
+ * only once something long is in it.
+ *
+ * Playwright takes a test's picture as soon as the test's own lines are done, before this runs, so the
+ * pictures on the page are not changed by it. It fails only if the page still sticks out after being opened
+ * again at that width: an app that sizes something when it loads is measured as a phone would load it, with
+ * whatever the test saved. Names of its own, so it cannot clash with the agent's.
+ */
+export const AFTER_USE_SOURCE = `
+import { test as foundryTest, expect as foundryExpect } from "@playwright/test";
+foundryTest.afterEach(async ({ page }, testInfo) => {
+  if (testInfo.status !== testInfo.expectedStatus || page.isClosed() || !page.url().startsWith("http")) return;
+  const usual = page.viewportSize();
+  const measure = () => page.evaluate(() => {
+    const wide = document.documentElement.scrollWidth - window.innerWidth;
+    let worst = null;
+    for (const el of document.querySelectorAll("body *")) {
+      const right = el.getBoundingClientRect().right;
+      if (right > window.innerWidth + 1 && (!worst || right > worst.right)) worst = { el, right };
+    }
+    const name = (el) => el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (el.classList.length ? "." + [...el.classList].join(".") : "");
+    return { wide, widest: worst ? name(worst.el) : "" };
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  let found = await measure();
+  if (found.wide > 0) {
+    await page.reload();
+    found = await measure();
+  }
+  if (usual) await page.setViewportSize(usual);
+  foundryExpect(found.wide, "the page is " + found.wide + "px wider than a 390px phone screen after the test " + JSON.stringify(testInfo.title) + "; the element sticking out furthest is " + found.widest).toBeLessThanOrEqual(0);
+});
+`;
+
+/** The agent's test file with our check after it. The agent's own lines are not touched. */
+export const withAfterUse = (spec: string) =>
+  (spec.endsWith("\n") ? spec : spec + "\n") + AFTER_USE_SOURCE;
+
 // Not agent-controlled: where Playwright looks, how it starts the app, and that it takes a picture of each test.
 export const RUN_CONFIG_SOURCE = `import { defineConfig } from "@playwright/test";
 export default defineConfig({
@@ -334,7 +374,7 @@ export function createSandboxBrowserRunner(): BrowserRunner {
             "site/index.html": bundleApp(files),
             "serve.cjs": SERVE_SOURCE,
             "e2e/smoke.spec.mjs": SMOKE_SOURCE,
-            [SPEC_PATH]: spec,
+            [SPEC_PATH]: withAfterUse(spec),
             [RUN_CONFIG]: RUN_CONFIG_SOURCE,
           },
           signal,
