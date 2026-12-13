@@ -132,6 +132,8 @@ describe("the prompts", () => {
   it("tell the Interface engineer that an empty box does not say where the form is", () => {
     // the tracker recipe puts the add form under the list, the list recipe over it
     expect(AGENT_SPECS.frontend.system).toMatch(/empty[^.]*never[^.]*'above'[^.]*'below'/);
+    // the Project Manager often writes those words in the blueprint, which the engineer follows exactly
+    expect(AGENT_SPECS.pm.system).toMatch(/empty[^.]*never[^.]*'above'[^.]*'below'/);
   });
 
   it("tell the Interface engineer that a stepper's box starts with a number and has no placeholder", () => {

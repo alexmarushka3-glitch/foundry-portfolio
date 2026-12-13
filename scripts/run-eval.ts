@@ -2,7 +2,8 @@
 // Costs real money (about $0.18 to $0.31 a run), so it needs --confirm. See docs/ARCHITECTURE.md.
 //
 //   npx.cmd vite-node scripts/run-eval.ts -- --runs 8 --confirm
-//   npx.cmd vite-node scripts/run-eval.ts -- --runs 1 --from 2 --confirm   (one run of the second idea)
+//   npx.cmd vite-node scripts/run-eval.ts -- --runs 1 --start 2 --out .shots/trial/results.json --confirm
+//     (a trial: one run of the second idea, kept out of the recorded results)
 //
 // Reads ANTHROPIC_API_KEY from .env.local and the sandbox login from .env.sandbox.local. Put
 // FOUNDRY_SANDBOX_SNAPSHOT in .env.eval.local. All three are gitignored. It never prints a key.
@@ -11,7 +12,7 @@ import { dirname, join } from "node:path";
 import { parseEnv } from "node:util";
 import { bundleApp } from "../lib/bundle";
 import { collectRun } from "../lib/eval/collect";
-import { planBatch, UPPER_COST_PER_RUN_USD } from "../lib/eval/plan";
+import { EVAL_REQUESTS, planBatch, UPPER_COST_PER_RUN_USD } from "../lib/eval/plan";
 import { summarizeRuns } from "../lib/eval/summarize";
 import { runPipeline } from "../lib/pipeline";
 import type { FoundryEvent } from "../lib/types";
@@ -29,25 +30,36 @@ const value = (name: string) => (flag(name) ? args[args.indexOf(name) + 1] : und
 const runsArg = args[args.indexOf("--runs") + 1];
 // --out <file>: record into another file, so a trial of a changed kit stays apart from the recorded results.
 // --save-apps <folder>: also save each run's finished app as one .html file, to look at (never to publish).
+// --start <number>: begin with that idea in the list (counted from 1), to try one chosen idea with --runs 1.
 const RESULTS = value("--out") ?? "lib/eval/results.json";
 const APPS_DIR = value("--save-apps");
-// A flag with nothing after it (or with the next flag after it) is refused before anything is spent: --out
-// would quietly fall back to the recorded results, and --save-apps would save nothing.
-// --from <number>: begin with that idea in the list (counted from 1), to try one chosen idea with --runs 1.
-for (const name of ["--out", "--save-apps", "--from"]) {
-  const given = value(name);
-  if (flag(name) && (!given || given.startsWith("--"))) {
-    console.error(
-      `${name} needs a ${name === "--from" ? "number" : "path"} after it. Nothing was run.`,
-    );
-    process.exit(1);
-  }
-}
+const startArg = flag("--start") ? Number(value("--start")) : 1;
 
 function fail(message: string): never {
   console.error(message);
   process.exit(1);
 }
+
+// All of these are refused before anything is spent.
+// A flag this script does not know, such as a typo or --start=2: it would be ignored, and the run paid for
+// would not be the one that was meant.
+const KNOWN_FLAGS = ["--runs", "--confirm", "--out", "--save-apps", "--start"];
+for (const arg of args) {
+  if (arg.startsWith("--") && arg !== "--" && !KNOWN_FLAGS.includes(arg))
+    fail(`${arg} is not an option here (${KNOWN_FLAGS.join(", ")}). Nothing was run.`);
+}
+// A flag with nothing after it (or with the next flag after it): --out would quietly fall back to the recorded
+// results, --save-apps would save nothing, and --start would begin at the first idea.
+for (const name of ["--out", "--save-apps", "--start"]) {
+  const given = value(name);
+  if (flag(name) && (!given || given.startsWith("--")))
+    fail(`${name} needs a ${name === "--start" ? "number" : "path"} after it. Nothing was run.`);
+}
+// A chosen idea is a trial, not an even pass through the list: it does not belong in the recorded results.
+if (flag("--start") && !flag("--out"))
+  fail(
+    "--start needs --out <file>, so the trial stays out of the recorded results. Nothing was run.",
+  );
 
 if (!process.env.ANTHROPIC_API_KEY)
   fail("ANTHROPIC_API_KEY is not set (expected in .env.local). Nothing was run.");
@@ -60,10 +72,10 @@ if (!process.env.FOUNDRY_SANDBOX_SNAPSHOT) {
 
 const plan = (() => {
   try {
-    return planBatch(Number(runsArg), undefined, flag("--from") ? Number(value("--from")) : 1);
+    return planBatch(Number(runsArg), EVAL_REQUESTS, startArg);
   } catch (err) {
     return fail(
-      `${(err as Error).message} Use --runs <number>, and --from <number> to pick the first idea. Nothing was run.`,
+      `${(err as Error).message} Use --runs <number>, and --start <number> to pick the first idea. Nothing was run.`,
     );
   }
 })();
@@ -71,7 +83,7 @@ const plan = (() => {
 console.log(
   `${plan.requests.length} live runs, at most about $${plan.maxCostUsd.toFixed(2)} ($${UPPER_COST_PER_RUN_USD} each, upper estimate).`,
 );
-// Shown before anything is spent, so a wrong --from is seen in time.
+// The ideas, so a first go without --confirm shows what a wrong --start would pay for.
 for (const request of plan.requests) console.log(`  ${request}`);
 if (!flag("--confirm")) fail("Add --confirm to spend that. Nothing was run.");
 
