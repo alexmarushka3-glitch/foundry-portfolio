@@ -32,7 +32,8 @@ const RESULTS = value("--out") ?? "lib/eval/results.json";
 const APPS_DIR = value("--save-apps");
 // A flag with nothing after it (or with the next flag after it) is refused before anything is spent: --out
 // would quietly fall back to the recorded results, and --save-apps would save nothing.
-for (const name of ["--out", "--save-apps"]) {
+// --from <number>: begin with that idea in the list (counted from 1), to try one chosen idea with --runs 1.
+for (const name of ["--out", "--save-apps", "--from"]) {
   const given = value(name);
   if (flag(name) && (!given || given.startsWith("--"))) {
     console.error(`${name} needs a path after it. Nothing was run.`);
@@ -56,9 +57,11 @@ if (!process.env.FOUNDRY_SANDBOX_SNAPSHOT) {
 
 const plan = (() => {
   try {
-    return planBatch(Number(runsArg));
+    return planBatch(Number(runsArg), undefined, flag("--from") ? Number(value("--from")) : 1);
   } catch (err) {
-    return fail(`${(err as Error).message} Use --runs <number>. Nothing was run.`);
+    return fail(
+      `${(err as Error).message} Use --runs <number>, and --from <number> to pick the first idea. Nothing was run.`,
+    );
   }
 })();
 

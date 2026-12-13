@@ -30,6 +30,19 @@ describe("planBatch", () => {
     expect(() => planBatch(n)).toThrow(/whole number/);
   });
 
+  it("can start at a later idea in the list, and still goes round", () => {
+    expect(planBatch(1, EVAL_REQUESTS, 2).requests).toEqual([EVAL_REQUESTS[1]]);
+    expect(planBatch(2, EVAL_REQUESTS, EVAL_REQUESTS.length).requests).toEqual([
+      EVAL_REQUESTS[EVAL_REQUESTS.length - 1],
+      EVAL_REQUESTS[0],
+    ]);
+    expect(planBatch(2, EVAL_REQUESTS, 1)).toEqual(planBatch(2));
+  });
+
+  it.each([0, 1.5, Number.NaN, EVAL_REQUESTS.length + 1])("refuses to start at idea %s", (n) => {
+    expect(() => planBatch(1, EVAL_REQUESTS, n)).toThrow(/start at/i);
+  });
+
   it("uses only ideas a visitor could type, so the test matches what visitors can do", () => {
     for (const r of EVAL_REQUESTS) expect(validateIdea(r)).toEqual({ ok: true, idea: r });
   });

@@ -139,6 +139,10 @@ describe("the prompts", () => {
     expect(ui).toMatch(/stepper[^.;]*starting number[^.;]*no placeholder/);
     // the general rule is still there for the other boxes
     expect(ui).toMatch(/every text box and text area gets a placeholder/);
+    // the Project Manager, who lists each box's example, says the same
+    expect(AGENT_SPECS.pm.system).toMatch(
+      /placeholder text \(for a stepper's box a starting number/,
+    );
   });
 
   it("never mention the spare look", () => {
