@@ -165,6 +165,29 @@ export function summarizeBrowserOutput(out: string, exitCode: number): string {
 }
 
 /** The snapshot id, trimmed: a stray newline from however it was pasted into the host makes the sandbox say "not found". */
+const MAX_LABEL = 70;
+
+/**
+ * A picture's label, from the folder Playwright made for its test (<file>-<test name>-chromium): the test's
+ * name in plain words, at most 70 characters. Names that are equal once cut get a number, because the page
+ * shows one picture per name in a step (lib/liveRun.ts) and would otherwise hide all but one of them.
+ */
+export function shotLabels(folders: string[]): string[] {
+  const seen = new Map<string, number>();
+  return folders.map((folder) => {
+    const label = folder
+      .replace(/-chromium.*$/, "")
+      .replace(/^[^-]+-/, "")
+      .replace(/-/g, " ")
+      .slice(0, MAX_LABEL);
+    const count = (seen.get(label) ?? 0) + 1;
+    seen.set(label, count);
+    if (count === 1) return label;
+    const mark = ` (${count})`;
+    return label.slice(0, MAX_LABEL - mark.length) + mark;
+  });
+}
+
 export const snapshotId = () => process.env.FOUNDRY_SANDBOX_SNAPSHOT?.trim() ?? "";
 export const snapshotConfigured = () => snapshotId() !== "";
 
@@ -353,16 +376,13 @@ export function createSandboxBrowserRunner(): BrowserRunner {
           if (shots.length >= MAX_SHOTS) break;
           const buf = await sandbox.fs.readFile(path).catch(() => null);
           if (!buf || buf.length > MAX_SHOT_BYTES) continue;
-          const name = path.split("/").at(-2) ?? "test";
           shots.push({
-            label: name
-              .replace(/-chromium.*$/, "")
-              .replace(/^[^-]+-/, "")
-              .replace(/-/g, " ")
-              .slice(0, 70),
+            label: path.split("/").at(-2) ?? "test",
             png: Buffer.from(buf).toString("base64"),
           });
         }
+        const labels = shotLabels(shots.map((s) => s.label));
+        shots.forEach((shot, i) => (shot.label = labels[i]));
         return {
           ran: true,
           ok,

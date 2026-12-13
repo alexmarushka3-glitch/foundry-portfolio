@@ -27,7 +27,7 @@ process.env.FOUNDRY_LIVE = "on";
 const args = process.argv.slice(2);
 const flag = (name: string) => args.includes(name);
 const value = (name: string) => (flag(name) ? args[args.indexOf(name) + 1] : undefined);
-const runsArg = args[args.indexOf("--runs") + 1];
+const runsArg = value("--runs");
 // --out <file>: record into another file, so a trial of a changed kit stays apart from the recorded results.
 // --save-apps <folder>: also save each run's finished app as one .html file, to look at (never to publish).
 // --start <number>: begin with that idea in the list (counted from 1), to try one chosen idea with --runs 1.
