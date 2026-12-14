@@ -247,6 +247,32 @@ for (const width of [320, 390]) {
   });
 }
 
+test("@kit a text box, a select and a button are written in the page's own font, at the page's size", async ({
+  page,
+}) => {
+  await page.setContent(
+    bundleApp(
+      appFiles({
+        "index.html": appFiles({})["index.html"].replace(
+          "</main>",
+          `<section class="card" id="form"><input id="box" value="Read 10 pages"><select id="pick"><option>One</option></select>
+           <textarea id="area">Notes</textarea><button id="go">Add</button></section></main>`,
+        ),
+      }),
+    ),
+  );
+  const body = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
+  for (const id of ["#box", "#pick", "#area", "#go"]) {
+    const font = await page.locator(id).evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { family: style.fontFamily, size: parseFloat(style.fontSize) };
+    });
+    expect(font.family, id).toBe(body);
+    // 16px or more: a smaller text box makes an iPhone zoom the page when it is tapped
+    expect(font.size, id).toBeGreaterThanOrEqual(16);
+  }
+});
+
 for (const width of [320, 390]) {
   test(`@kit a wide picture, code block, table, fixed-width box and a row of pills stay on a ${width}px page`, async ({
     page,

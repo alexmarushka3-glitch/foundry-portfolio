@@ -297,9 +297,6 @@ label,
   margin: 0;
   font: inherit;
 }
-input,
-select,
-textarea,
 /* Nothing an app adds is wider than the box it sits in, so a box with a fixed width gives way on a
    phone. An app's own max-width or min-width still wins. A picture keeps its shape, and a long line
    of code wraps. */
@@ -312,6 +309,9 @@ textarea,
 pre {
   white-space: pre-wrap;
 }
+input,
+select,
+textarea,
 button {
   font: inherit;
   color: inherit;

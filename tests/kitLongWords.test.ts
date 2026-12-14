@@ -16,6 +16,13 @@ describe("the kit breaks a very long word", () => {
     expect(ruleBody("body")).toMatch(/overflow-wrap:\s*anywhere;/);
   });
 
+  it("still gives text boxes, selects and buttons the page's font and colour", () => {
+    // one rule for all four: a rule added in the middle of this list once took the first three out of it
+    expect(code).toMatch(
+      /\ninput,\s*select,\s*textarea,\s*button \{[^}]*font:\s*inherit;[^}]*color:\s*inherit;/,
+    );
+  });
+
   it("does not break a button's label to make room for its neighbours", () => {
     expect(ruleBody("button")).toMatch(/overflow-wrap:\s*break-word;/);
   });
