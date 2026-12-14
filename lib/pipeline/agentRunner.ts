@@ -2,6 +2,7 @@ import { costOf, MAX_RUN_COST_USD, MAX_TOOL_TURNS, modelParams } from "./config"
 import type { AgentSpec } from "./prompts";
 import { sleep } from "./replay";
 import { simulate } from "./simulate";
+import { afterUseFailures } from "./sandbox";
 import type { BrowserReport, BrowserRunner, TestRunner } from "./sandbox";
 import {
   MAX_BROWSER_RUNS,
@@ -43,7 +44,15 @@ export type RunContext = {
   /** Drives a real browser in a sandbox. Absent in simulations and in tests that do not need it. */
   browserRunner?: BrowserRunner;
   /** What the Browser Tester's browser runs found this run, so the pipeline can judge by the real result. */
-  browser?: { runs: number; last?: BrowserReport };
+  browser?: {
+    runs: number;
+    last?: BrowserReport;
+    /**
+     * What our phone-width check after use said, if it failed in any browser run of this round. It stands
+     * even if a later run passes: the Browser Tester cannot change the app, so only its test changed.
+     */
+    afterUse?: string;
+  };
   /** Running total of what live calls have cost, in dollars. */
   spend: { usd: number };
   signal?: AbortSignal;
@@ -185,6 +194,8 @@ ${report.output}`,
             if (ctx.browser) {
               ctx.browser.runs += 1;
               ctx.browser.last = report;
+              const stuck = report.ran ? afterUseFailures(report.output) : "";
+              if (stuck) ctx.browser.afterUse = stuck;
             }
             report.shots.forEach((s) =>
               emit({ type: "shot", agent: spec.name, round, label: s.label, png: s.png }),

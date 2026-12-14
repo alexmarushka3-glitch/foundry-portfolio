@@ -338,6 +338,71 @@ describe("real browser runs", () => {
     expect(finish(events)).toMatchObject({ rounds: 1, approved: true });
   });
 
+  describe("our phone-width check after use, when a later browser run of the same round passes", () => {
+    const STUCK =
+      'the page is 40px wider than a 390px phone screen after the test "adds a long task"; the element sticking out furthest is li.item. This check is not part of the test file: the app is at fault, so do not change the test to get past it';
+    /** The Browser Tester runs the browser twice in each round, then says PASS. */
+    async function twoRuns(reports: (n: number) => ReturnType<typeof browserReport>) {
+      let n = 0;
+      const runner = vi.fn(async () => reports(++n));
+      const { client, seen } = toolClient((agent, turn) => {
+        if (agent === "Browser Tester")
+          return turn < 2
+            ? [tool(`e${turn}`, "run_browser_test", { spec: "test('x', async () => {})" })]
+            : text("E2E: PASS\nchecked");
+        return verdicts(agent) ?? text("ok");
+      });
+      const events: FoundryEvent[] = [];
+      await runPipeline("Add a nickname", (e) => events.push(e), {
+        pace: 0,
+        client,
+        testRunner: async () => tests,
+        browserRunner: runner,
+      });
+      return { events, seen, runner };
+    }
+    const stuck = () => ({ ...browserReport(false), output: `${STUCK}\n\n  1 failed\n  1 passed` });
+
+    it("fails the gate all the same: the Browser Tester cannot change the app, so only its test changed", async () => {
+      // round 1: our check fails, then the rewritten test passes. Round 2: both runs pass.
+      const { events, seen, runner } = await twoRuns((n) =>
+        n === 1 ? stuck() : browserReport(true),
+      );
+      expect(gates(events)[0]).toMatchObject({ round: 1, approved: false });
+      expect(finish(events)).toMatchObject({ rounds: 2, approved: true });
+      expect(runner).toHaveBeenCalledTimes(4);
+      // the engineers are told what stuck out, in the feedback for round 2
+      const engineer = seen.filter((s) => s.agent === "Interface engineer");
+      expect(engineer).toHaveLength(2);
+      expect(JSON.stringify(engineer[0].params.messages)).not.toContain("40px wider");
+      const feedback = JSON.stringify(engineer[1].params.messages);
+      expect(feedback).toContain("40px wider than a 390px phone screen after the test");
+      expect(feedback).toContain("a later run that passed does not undo it");
+    });
+
+    it("is forgotten in the next round, where the app is a new one", async () => {
+      const { events } = await twoRuns((n) => (n === 1 ? stuck() : browserReport(true)));
+      expect(gates(events)[1]).toMatchObject({ round: 2, approved: true });
+    });
+
+    it("leaves a mistake in the Browser Tester's own test alone: fixed and passed is passed", async () => {
+      const { events } = await twoRuns((n) =>
+        n === 1 ? browserReport(false) : browserReport(true),
+      );
+      expect(finish(events)).toMatchObject({ rounds: 1, approved: true });
+    });
+
+    it("does not count the smoke test's own failure, which no change to the test can get past", async () => {
+      const atLoad = {
+        ...browserReport(false),
+        output:
+          "the page is 40px wider than a 390px phone screen; the element sticking out furthest is div#big",
+      };
+      const { events } = await twoRuns((n) => (n === 1 ? atLoad : browserReport(true)));
+      expect(finish(events)).toMatchObject({ rounds: 1, approved: true });
+    });
+  });
+
   it("stops the verifier after three browser runs", async () => {
     const runner = vi.fn(async () => browserReport(false));
     const { client } = toolClient((agent, turn) =>
