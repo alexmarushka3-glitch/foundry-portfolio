@@ -10,7 +10,7 @@ export const REALITY: { tone: RealityTone; heading: string; items: string[]; sho
     heading: "Real",
     items: [
       "Your idea goes to eight Claude agents in turn. Each one works from the previous one's actual output, and every file it reads or writes is shown.",
-      "The app's unit tests and a browser test the agents write run in a real headless Chrome, in an isolated sandbox with no internet. If either fails, the work goes back for one more round.",
+      "The app's unit tests run, and a browser test the agents write runs in real headless Chromium, both in an isolated sandbox with no internet. If either fails, the work goes back for one more round.",
       "When both pass and the Validator agent approves, the web app appears on the page. You can use it there or save it as one .html file that works offline.",
       "The three examples are recordings of real live runs, two recorded on Dec 7, 2026 and the flashcards one on Dec 13, 2026 (its third take since Dec 7), kept as they came out, played back faster. All three passed both checks in the first round, in 54 to 78 seconds, for $0.17 to $0.20 each.",
     ],

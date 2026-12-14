@@ -24,7 +24,7 @@ export default function IdeaForm({ onSubmit, busy, activeExample, liveAvailable 
     liveAvailable === null
       ? ""
       : liveAvailable
-        ? "Your idea runs live on real AI models and takes about two minutes."
+        ? "Your idea runs live on real AI models and takes about a minute."
         : "Live runs are off right now, so your idea runs a labelled simulation and no app is built.";
 
   return (
@@ -74,6 +74,7 @@ export default function IdeaForm({ onSubmit, busy, activeExample, liveAvailable 
           value={idea}
           aria-invalid={error ? true : undefined}
           aria-describedby="idea-note"
+          aria-keyshortcuts="Enter"
           placeholder="For example, a packing list for trips that I can check off…"
           disabled={busy}
           onChange={(e) => {
@@ -93,6 +94,9 @@ export default function IdeaForm({ onSubmit, busy, activeExample, liveAvailable 
       </div>
       <p id="idea-note" className="idea-preview" aria-live="polite">
         {error ? <span className="idea-error">{error}</span> : hint}
+        {!error && hint && (
+          <span className="idea-keys"> Enter builds it; Shift+Enter makes a new line.</span>
+        )}
       </p>
     </form>
   );

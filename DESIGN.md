@@ -126,7 +126,7 @@ The system is flat and tonal. Depth comes from the contrast between the paper pa
 A cool neutral pair, one amber accent, and two status colors that each come in a dark version for the page and a lit version for the console.
 
 ### Primary
-- **Forge Amber** (#f0a23a): the only accent. Primary buttons (Watch it run, Run, See the draft pull request), focus rings on the console, the active agent ring. Text on it is On Amber (#1b1405), 8.7:1. Hover lightens to #f6b55e.
+- **Forge Amber** (#f0a23a): the only accent. Primary buttons (Build a web app, Build it, Save the web app), focus rings on the console, the active agent ring. Text on it is On Amber (#1b1405), 8.7:1. Hover lightens to #f6b55e.
 
 ### Neutral
 - **Cool Paper** (#eef0f0): the page background.
@@ -207,7 +207,7 @@ Rounded rectangles in a short scale: 8px for small controls, 10px for buttons an
 Rounded rectangles in the pipeline drawing, each with a 24px glyph (`components/AgentIcon.tsx`: magnifier, page, checklist, braces, window, browser window with a check, shield, package), a name and a status line. The glyph is muted while waiting, Forge Amber while working, Verdigris Lit when done and Brick Lit when sent back, and it never moves. Waiting nodes are quiet; the working node has a pulsing amber ring; finished nodes turn Verdigris Lit and gain a checkmark that pops in over 280ms; failed nodes turn Brick Lit. Keyboard focus draws a near-white 3px outline.
 
 ### Result card
-A 12px-radius card with a faint verdigris tint, a plain result sentence and, after a live run, an amber button to the draft pull request. It rises into place once when the run finishes.
+A 12px-radius card with a faint verdigris tint, a plain result sentence and, when an app was built, an amber Save the web app button beside two outlined ones in the stage's light text. It rises into place once when the run finishes.
 
 ### Navigation
 A sticky bar over Cool Paper with the logo and name on the left and four text links (Demo, Project, Scope, About) on the right, then the Resume pill and the theme toggle. Links are Slate Muted by default and Ink on hover. Links have at least a 40px tap height. On phones the links drop to a full-width second row.
@@ -217,7 +217,7 @@ A sticky bar over Cool Paper with the logo and name on the left and four text li
 ### Do:
 - **Do** keep every text pair at 4.5:1 or better and every control outline at 3:1 or better against what it sits on.
 - **Do** use Forge Amber only for primary actions, focus rings and the working state.
-- **Do** animate only `transform` and `opacity`, keep UI motion under 300ms with an ease-out curve (cubic-bezier(0.23, 1, 0.32, 1)), and switch every animation off under reduced motion.
+- **Do** animate only `transform` and `opacity`, keep UI motion under 300ms with an ease-out curve (cubic-bezier(0.23, 1, 0.32, 1)), and switch every animation off under reduced motion. One exception: the Scope lines open and close by animating `height` (behind `@supports`, off under reduced motion), because their text must stay findable with Ctrl+F while closed.
 - **Do** show state with color, outline or a small scale change, and give every pressable thing a 0.97 press response.
 - **Do** keep the hero's one orchestrated entrance, and give any new motion a reason: an action answered or a task finished.
 - **Do** label every simulated or made-up thing as such, in the interface and in plain words.
