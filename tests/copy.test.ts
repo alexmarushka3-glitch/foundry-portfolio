@@ -42,7 +42,7 @@ describe("page copy", () => {
 
   it("keeps the caveats: real tests in a sandbox, no human review, small one-page apps, a demo not a success rate", () => {
     expect(column("working")).toMatch(/sandbox/i);
-    expect(column("working")).toMatch(/real headless Chrome/i);
+    expect(column("working")).toMatch(/real headless Chromium/i);
     const limits = column("limits");
     expect(limits).toMatch(/no human reviews/i);
     expect(limits).toMatch(/one page/i);

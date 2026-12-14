@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { applyThemeColor } from "@/lib/themeColor";
 
 // The pre-paint script in app/layout.tsx has already set data-theme on <html>; this reads it back and flips it.
 export default function ThemeToggle() {
@@ -14,6 +15,7 @@ export default function ThemeToggle() {
     const next = !dark;
     setDark(next);
     document.documentElement.dataset.theme = next ? "dark" : "light";
+    applyThemeColor(next ? "dark" : "light");
     try {
       localStorage.setItem("theme", next ? "dark" : "light");
     } catch {

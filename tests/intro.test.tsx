@@ -14,7 +14,7 @@ describe("home intro sections", () => {
     const group = screen.getByRole("group", { name: "What a live run includes" });
     expect(group.textContent).toMatch(/^In a live run/);
     expect(group.textContent).toMatch(/Real unit tests/);
-    expect(group.textContent).toMatch(/headless Chrome/);
+    expect(group.textContent).toMatch(/headless Chromium/);
     expect(group.textContent).toMatch(/No human review/);
     expect(group.textContent).not.toMatch(BANNED);
     expect(group.querySelector("ul")?.getAttribute("role")).toBe("list");

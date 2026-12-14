@@ -64,6 +64,7 @@ export default function PlayerControls({
         max={Math.round(total)}
         value={Math.round(t)}
         aria-label="Scrub through the run"
+        aria-valuetext={`${formatClock(t)} of ${formatClock(total)}`}
         onChange={(e) => onSeek(Number(e.target.value))}
       />
       <span className="clock">

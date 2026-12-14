@@ -91,11 +91,16 @@ export default function AppPreview({
     setLinkError("");
   }, [html]);
   const linkInput = useRef<HTMLInputElement>(null);
+  // Only a link the visitor asked for takes the cursor (so a screen reader announces it). One made by itself after a
+  // live run must not pull a keyboard user away from where they are; the status line announces that one.
+  // `asked` is set by every request (true only for a press), so an old press cannot count for a later link.
+  const asked = useRef(false);
   useEffect(() => {
-    if (link) linkInput.current?.focus(); // so a screen reader announces the new link
+    if (link && asked.current) linkInput.current?.focus();
   }, [link]);
 
-  const getLink = async () => {
+  const getLink = async (byPress = false) => {
+    asked.current = byPress;
     setLinkError("");
     setSharing(true); // the button says "Making a link…" while it works
     const mine = ++linkRequest.current;
@@ -261,7 +266,7 @@ export default function AppPreview({
             <button
               type="button"
               className="btn btn-ghost"
-              onClick={getLink}
+              onClick={() => void getLink(true)}
               disabled={sharing || link !== ""}
             >
               {sharing ? "Making a link…" : "Get a link"}
@@ -295,10 +300,9 @@ export default function AppPreview({
           </div>
           <p className="fine" id="app-link-fine">
             Anyone with this link can open it in a browser. The link works for {SHARE_IDLE_DAYS}{" "}
-            days after it is last opened, and {SHARE_MAX_DAYS} days at most, then it is deleted from
-            our server. It keeps its data on your device, usually until you clear your browser data.
-            Added to the home screen, it does not share data with the same link opened in the
-            browser.
+            days after it is last opened, and {SHARE_MAX_DAYS} days at most, then it is deleted. It
+            keeps its data on your device, usually until you clear your browser data. Added to the
+            home screen, it does not share data with the same link opened in the browser.
           </p>
           <p className="fine">
             <strong>Add it to your device.</strong> {ADD_STEPS[device]} That puts a web app next to
@@ -339,7 +343,7 @@ export default function AppPreview({
         browser, works offline and remembers your data on your device.
       </p>
       <p className="fine">
-        Can't save on this computer?{" "}
+        Can’t save on this computer?{" "}
         <button type="button" className="link-button" onClick={copyCode}>
           Copy the code
         </button>{" "}
