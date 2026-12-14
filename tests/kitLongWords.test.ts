@@ -16,6 +16,13 @@ describe("the kit breaks a very long word", () => {
     expect(ruleBody("body")).toMatch(/overflow-wrap:\s*anywhere;/);
   });
 
+  it("still gives text boxes, selects and buttons the page's font and colour", () => {
+    // one rule for all four: a rule added in the middle of this list once took the first three out of it
+    expect(code).toMatch(
+      /\ninput,\s*select,\s*textarea,\s*button \{[^}]*font:\s*inherit;[^}]*color:\s*inherit;/,
+    );
+  });
+
   it("does not break a button's label to make room for its neighbours", () => {
     expect(ruleBody("button")).toMatch(/overflow-wrap:\s*break-word;/);
   });
@@ -27,6 +34,25 @@ describe("the kit breaks a very long word", () => {
     expect(pill).toMatch(/overflow:\s*clip;/);
     // without this Safari squeezes a clipped pill beside a long name
     expect(pill).toMatch(/flex-shrink:\s*0;/);
+  });
+
+  it("caps every element at the width of its box, at no specificity, so an app's own rule wins", () => {
+    expect(ruleBody(":where(body *)")).toMatch(/max-width:\s*100%;/);
+    // a rule of its own, straight after the end of another: nothing but :where() in its selector, so
+    // any class or element rule of an app beats it
+    expect(code).toMatch(/\}\s*\n:where\(body \*\) \{/);
+  });
+
+  it("keeps a capped picture in shape and wraps a long line of code", () => {
+    expect(ruleBody(":where(img, video)")).toMatch(/height:\s*auto;/);
+    expect(ruleBody("pre")).toMatch(/white-space:\s*pre-wrap;/);
+  });
+
+  it("wraps a list row only when it holds more than one pill", () => {
+    expect(ruleBody(".item:has(> :where(.badge, .pill) ~ :where(.badge, .pill))")).toMatch(
+      /flex-wrap:\s*wrap;/,
+    );
+    expect(ruleBody(".item")).not.toMatch(/flex-wrap/);
   });
 
   it("caps a pill in a list row, so the name and the × beside it keep their room", () => {
