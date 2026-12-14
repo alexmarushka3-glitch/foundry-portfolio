@@ -251,13 +251,20 @@ for (const width of [320, 390]) {
       range.selectNodeContents(el);
       const text = range.getBoundingClientRect();
       const box = el.getBoundingClientRect();
+      // the last, shorter line ends at the box's right edge only if the amount is set against the end
+      const rects = [...range.getClientRects()];
+      const last = rects[rects.length - 1];
       return {
         lines: box.height / parseFloat(style.lineHeight),
         overflow: style.overflowX,
         textLeft: text.left - box.left,
         textRight: text.right - box.right,
+        lastLineEnd: box.right - last.right,
+        lastLineShorter: box.width - last.width,
       };
     });
+    expect(long.lastLineShorter).toBeGreaterThan(4);
+    expect(Math.abs(long.lastLineEnd)).toBeLessThanOrEqual(1);
     expect(long.lines).toBeGreaterThan(1.5);
     expect(long.overflow).toBe("visible");
     expect(long.textLeft).toBeGreaterThanOrEqual(-0.5);
