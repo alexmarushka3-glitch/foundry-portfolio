@@ -25,7 +25,10 @@ const IDEAS = [
   "Group tasks by project",
 ];
 
-/** Rough time each agent takes, in ms: the average of the three recorded live runs, rounded. */
+/**
+ * Rough time each agent takes, in ms. Round figures taken from earlier recorded runs: they are not the averages
+ * of the recordings the site ships now, and need not be, because this page's data is made up and says so.
+ */
 const AGENT_BASE_MS: Record<AgentName, number> = {
   researcher: 5300,
   story: 3600,
