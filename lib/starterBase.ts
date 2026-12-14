@@ -300,6 +300,18 @@ label,
 input,
 select,
 textarea,
+/* Nothing an app adds is wider than the box it sits in, so a box with a fixed width gives way on a
+   phone. An app's own max-width or min-width still wins. A picture keeps its shape, and a long line
+   of code wraps. */
+:where(body *) {
+  max-width: 100%;
+}
+:where(img, video) {
+  height: auto;
+}
+pre {
+  white-space: pre-wrap;
+}
 button {
   font: inherit;
   color: inherit;
@@ -675,6 +687,10 @@ button:where(.choice):disabled {
 }
 .item:last-child {
   border-bottom: 0;
+}
+/* a row with several pills moves them to a second line when they do not fit beside the name */
+.item:has(> :where(.badge, .pill) ~ :where(.badge, .pill)) {
+  flex-wrap: wrap;
 }
 .item.done > :where(.grow, label):not(button) {
   color: var(--muted);

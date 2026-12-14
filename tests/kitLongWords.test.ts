@@ -29,6 +29,24 @@ describe("the kit breaks a very long word", () => {
     expect(pill).toMatch(/flex-shrink:\s*0;/);
   });
 
+  it("caps every element at the width of its box, at no specificity, so an app's own rule wins", () => {
+    expect(ruleBody(":where(body *)")).toMatch(/max-width:\s*100%;/);
+    // nothing but :where() in the selector: any class or element rule of an app beats it
+    expect(code).not.toMatch(/\n\* \{[^}]*max-width/);
+  });
+
+  it("keeps a capped picture in shape and wraps a long line of code", () => {
+    expect(ruleBody(":where(img, video)")).toMatch(/height:\s*auto;/);
+    expect(ruleBody("pre")).toMatch(/white-space:\s*pre-wrap;/);
+  });
+
+  it("wraps a list row only when it holds more than one pill", () => {
+    expect(ruleBody(".item:has(> :where(.badge, .pill) ~ :where(.badge, .pill))")).toMatch(
+      /flex-wrap:\s*wrap;/,
+    );
+    expect(ruleBody(".item")).not.toMatch(/flex-wrap/);
+  });
+
   it("caps a pill in a list row, so the name and the × beside it keep their room", () => {
     expect(ruleBody(".item > :where(.badge, .pill)")).toMatch(/max-width:\s*60%;/);
   });

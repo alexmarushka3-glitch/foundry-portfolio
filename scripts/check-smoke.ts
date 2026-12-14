@@ -40,7 +40,7 @@ const growsOnPress = (saved: boolean) =>
   kit.replace(
     "</main>",
     `<button id="grow">Grow</button></main><script>
-      const add = () => { const d = document.createElement("div"); d.id = "late"; d.className = "card"; d.style.width = "500px"; d.textContent = "wide"; document.querySelector("main").append(d); };
+      const add = () => { const d = document.createElement("div"); d.id = "late"; d.className = "card"; d.style.minWidth = "500px"; d.textContent = "wide"; document.querySelector("main").append(d); };
       document.getElementById("grow").onclick = () => { add(); ${saved ? 'localStorage.setItem("grown", "1");' : ""} };
       if (localStorage.getItem("grown")) add();
     </script>`,
@@ -75,7 +75,7 @@ const PAGES: {
     name: "a page wider than a phone",
     html: kit.replace(
       "</main>",
-      '<div id="big" class="card" style="width: 500px">too wide</div></main>',
+      '<div id="big" class="card" style="min-width: 500px">too wide</div></main>',
     ),
     pass: false,
     says: /the page is \d+px wider than a 390px phone screen; the element sticking out furthest is div#big\.card/,

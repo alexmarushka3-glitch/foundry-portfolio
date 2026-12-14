@@ -247,6 +247,62 @@ for (const width of [320, 390]) {
   });
 }
 
+for (const width of [320, 390]) {
+  test(`@kit a wide picture, code block, table, fixed-width box and a row of pills stay on a ${width}px page`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const picture =
+      "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='200'%3E%3Crect width='800' height='200' fill='%2359f'/%3E%3C/svg%3E";
+    const cells = (tag: string, words: string[]) =>
+      `<tr>${words.map((word) => `<${tag}>${word}</${tag}>`).join("")}</tr>`;
+    await page.setContent(
+      bundleApp(
+        appFiles({
+          "index.html": appFiles({})["index.html"].replace(
+            "</main>",
+            `<section class="card" id="parts">
+             <img id="pic" alt="" width="800" height="200" src="${picture}">
+             <pre id="code">const aVeryLongLineOfCode = someFunction(withManyArguments, andMore, andEvenMore, untilItIsWiderThanAnyPhone);</pre>
+             <table id="table">${cells("th", ["Exercise", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"])}${cells("td", ["Squats", "Twelve", "Fifteen", "Eighteen", "Twenty", "Resting"])}</table>
+             <div id="fixed" style="width: 500px">A box with a fixed width</div>
+             <ul class="list">
+             <li class="item"><span class="grow">Milk</span><span class="pill">High priority</span><span class="pill">Due tomorrow</span><span class="pill">Shopping</span><button class="icon" aria-label="Remove milk">×</button></li>
+             <li class="item"><span class="grow">Bread</span><span class="pill" id="one">Due today</span><button class="icon" id="x" aria-label="Remove bread">×</button></li>
+             </ul></section></main>`,
+          ),
+        }),
+      ),
+    );
+    await expect(page.locator("#pic")).toBeVisible();
+    expect(await tooWide(page)).toBeLessThanOrEqual(0);
+    // nothing reaches past its card, so nothing is merely hidden
+    const card = (await page.locator("#parts").boundingBox())!;
+    const inside = ["#pic", "#code", "#table", "#fixed", "#parts .pill", "#parts .icon"];
+    for (const selector of inside) {
+      for (const part of await page.locator(selector).all()) {
+        const box = (await part.boundingBox())!;
+        expect(box.x + box.width, selector).toBeLessThanOrEqual(card.x + card.width + 0.5);
+        expect(box.width, selector).toBeGreaterThan(20);
+      }
+    }
+    // the picture keeps its shape, and no pill is cut
+    const pic = (await page.locator("#pic").boundingBox())!;
+    expect(pic.height / pic.width).toBeCloseTo(0.25, 1);
+    for (const pill of await page.locator("#parts .pill").all())
+      expect(await pill.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    // a row with one pill is still one row: the pill and the × sit beside the name
+    const [name, one, x] = await Promise.all(
+      ["#one >> xpath=preceding-sibling::span", "#one", "#x"].map(async (selector) => {
+        const box = (await page.locator(selector).boundingBox())!;
+        return box.y + box.height / 2;
+      }),
+    );
+    expect(Math.abs(one - name)).toBeLessThan(12);
+    expect(Math.abs(x - name)).toBeLessThan(12);
+  });
+}
+
 test("@kit the empty kit opens in the night look with no errors, and countTo ends on its number", async ({
   page,
 }) => {
@@ -292,7 +348,7 @@ test("@kit the live run's phone-width check passes the samples and catches a pag
       appFiles({
         "index.html": appFiles({})["index.html"].replace(
           "</main>",
-          '<div id="big" class="card" style="width: 500px">too wide</div></main>',
+          '<div id="big" class="card" style="min-width: 500px">too wide</div></main>',
         ),
       }),
     ),
