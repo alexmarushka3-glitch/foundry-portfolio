@@ -25,20 +25,27 @@ afterEach(() => {
 });
 
 describe("Home page", () => {
-  it("opens with the Foundry title and the longer description; who built it is in About and the footer, not the hero", () => {
+  it("opens with the Foundry title, the longer description and one line that names who built it; the contact links stay in About and the footer", () => {
     const { container } = render(<Home />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Foundry");
     expect(screen.getByText(profile.intro)).toBeTruthy();
-    // the byline and its contact links were taken out of the hero on Dec 1, 2026 (Alex: they repeat further down)
+    // The byline and its contact links were taken out of the hero on Dec 1, 2026 (Alex: they repeat further down).
+    // On Dec 14, 2026 one line came back, on Alex's word after a site review: a recruiter on a phone otherwise reads
+    // ten screens before learning who built this. It names Alex and the school and links to About; no contact links.
     const hero = container.querySelector(".hero")!;
     expect(hero.querySelector(".byline")).toBeNull();
     expect(hero.querySelector("a[href^='mailto:']")).toBeNull();
-    expect(hero.textContent).not.toContain(profile.name);
+    const by = hero.querySelector(".hero-by")!;
+    expect(by.textContent).toBe("Built by Alex Marushka, University of Chicago");
+    expect(
+      [...by.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]),
+    ).toEqual([[profile.name, "#about"]]);
+    expect(hero.querySelectorAll("a")).toHaveLength(3); // the two buttons and the name
     expect(container.querySelector(`#about a[href='mailto:${profile.email}']`)).toBeTruthy();
     expect(container.querySelector(`footer a[href='mailto:${profile.email}']`)).toBeTruthy();
     // the "recruiting for consulting and tech roles" line was taken off the page on Dec 1, 2026 (Alex's request)
     expect(container.textContent).not.toMatch(/recruiting/i);
-    // with the byline gone, About is the one place on the page that names Alex and his class year
+    // About is still the one place on the page with his class year and what he studies
     expect(container.querySelector("#about")!.textContent).toMatch(
       /I'm Alex Marushka, a Business Economics student at the University of Chicago, class of 2029/,
     );
@@ -50,8 +57,11 @@ describe("Home page", () => {
     expect(screen.queryByRole("heading", { name: "Try it yourself" })).toBeNull();
     const main = container.querySelector("main")!;
     expect(main.lastElementChild?.id).toBe("about");
-    // one "Build a web app" link is left (the hero's), plus the demo's own heading
-    expect(screen.getAllByRole("link", { name: "Build a web app" })).toHaveLength(1);
+    // The hero's button says what pressing it does: the first example starts playing when the drawing comes into view.
+    // "Build a web app" is the demo's own heading, and no link carries that name any more.
+    expect(screen.getAllByRole("link", { name: "Watch it build" })).toHaveLength(1);
+    expect(screen.queryByRole("link", { name: "Build a web app" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Build a web app" })).toBeTruthy();
   });
 
   it("has one nav brand link, reachable by its name and shown when the browser cannot watch the hero", () => {
@@ -89,7 +99,11 @@ describe("Home page", () => {
     const side = hero.querySelector(":scope > .hero-side")!;
     expect(side.querySelector(".hero-lede")).toBeTruthy();
     expect(side.querySelector(".hero-actions")).toBeTruthy();
-    expect([...side.children].map((c) => c.className)).toEqual(["hero-lede", "hero-actions"]);
+    expect([...side.children].map((c) => c.className)).toEqual([
+      "hero-lede",
+      "hero-actions",
+      "hero-by",
+    ]);
   });
 
   it("has no <mark> element and no duplicate id on the full page, and the steps section is named by its heading", () => {

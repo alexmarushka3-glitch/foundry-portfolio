@@ -417,6 +417,7 @@ main,
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
+    position: relative; /* for the byline below */
     padding-left: clamp(28px, 3.5vw, 48px);
     border-left: 1px solid var(--line);
     /* the rule fades in with the column's text, not alone before it */
@@ -484,6 +485,36 @@ main,
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 24px;
+}
+
+/* who built it: one quiet line under the buttons */
+.hero-by {
+  margin: 18px 0 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+/* In two columns the buttons end level with the title's last line, so the byline must not push them up: it hangs
+   below the column, in the hero's own bottom padding (56px), and takes no room. */
+@media (min-width: 56.3125em) {
+  /* the same 56px at the usual text size; with larger browser text the room grows with the byline */
+  .hero {
+    padding-bottom: max(56px, 3.5rem);
+  }
+  .hero-by {
+    position: absolute;
+    top: 100%;
+    left: clamp(28px, 3.5vw, 48px);
+    margin-top: 12px;
+    white-space: nowrap;
+  }
+}
+.hero-by a {
+  /* a 44px tap area without moving the line, as on the contact links; 11px keeps it clear of the buttons 12px above */
+  display: inline-block;
+  padding: 11px 2px;
+  margin: -11px -2px;
+  color: var(--ink);
+  text-underline-offset: 3px;
 }
 
 /* what a live run includes: one quiet row under the hero */
@@ -699,8 +730,12 @@ html[data-theme="dark"] .step-card {
 .hero .lockup,
 .hero-tagline,
 .hero-lede,
-.hero-actions {
+.hero-actions,
+.hero-by {
   animation: rise 520ms var(--ease-out) both;
+}
+.hero-by {
+  animation-delay: 280ms;
 }
 .hero-tagline {
   animation-delay: 70ms;
@@ -1992,6 +2027,18 @@ html[data-theme="dark"] .stage {
   color: var(--on-iron);
   font-size: 0.9rem;
 }
+/* Phones only: the hero's button lands on the drawing, below the idea box, so this points back up to it. */
+.own-idea {
+  margin: 0 0 12px;
+  font-size: 0.9rem;
+  text-align: center;
+}
+.own-idea a {
+  display: inline-block;
+  padding: 12px 8px;
+  color: var(--on-iron);
+  text-underline-offset: 3px;
+}
 .now-strip .dot {
   width: 8px;
   height: 8px;
@@ -2084,6 +2131,7 @@ html[data-theme="dark"] .stage {
   .hero-tagline,
   .hero-lede,
   .hero-actions,
+  .hero-by,
   .hero-side,
   .summary,
   .node.done .node-mark path {
