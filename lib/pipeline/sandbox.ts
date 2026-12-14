@@ -203,6 +203,8 @@ export default defineConfig({
 export const BROWSER_COMMAND =
   `timeout 70 npx playwright test -c ${RUN_CONFIG} > /tmp/pw-run.log 2>&1; code=$?; ` +
   `grep -a -E 'Error: (index\\.html must keep the base\\.css|the page is [0-9]+px wider than a 390px)' /tmp/pw-run.log | head -4; ` +
+  // the first list line of the agent's own test, from the whole log too: noFeatureTests goes by it
+  `grep -a -o -m1 'e2e/zz-feature[.]spec[.]mjs:[0-9]*' /tmp/pw-run.log; ` +
   `tail -c 6000 /tmp/pw-run.log; exit $code`;
 
 const ESC = String.fromCharCode(27);
@@ -235,7 +237,7 @@ export function summarizeTestOutput(out: string, exitCode: number): string {
  * True when the run's list shows no test from the Browser Tester's file (an empty file, or one with only
  * comments). Our smoke test alone then gives "1 passed", which must not count as the story walked in a browser.
  */
-export const noFeatureTests = (out: string) => !/zz-feature\.spec/.test(stripColour(out));
+export const noFeatureTests = (out: string) => !/zz-feature\.spec\.m?js:\d/.test(stripColour(out));
 export const NO_FEATURE_TESTS_NOTE =
   "The test file had no test in it, so nothing of the story was checked in the browser. Write at least one test that walks the story's steps and run it again.";
 

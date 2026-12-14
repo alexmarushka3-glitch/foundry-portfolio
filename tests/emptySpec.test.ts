@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { noFeatureTests, NO_FEATURE_TESTS_NOTE } from "@/lib/pipeline/sandbox";
+import { BROWSER_COMMAND, noFeatureTests, NO_FEATURE_TESTS_NOTE } from "@/lib/pipeline/sandbox";
 
 // Playwright's list reporter, as the sandbox prints it (shortened).
 const BOTH = `Running 2 tests using 1 worker
@@ -45,5 +45,25 @@ describe("a browser run whose test file holds no test", () => {
     );
     expect(NO_FEATURE_TESTS_NOTE).toMatch(/no test/);
     expect(NO_FEATURE_TESTS_NOTE).toMatch(/at least one test/);
+  });
+
+  it("finds the agent's test in a log longer than the part that is kept", () => {
+    // only the last 6,000 bytes come back: a chatty app could push the list line out, and a run that did
+    // walk the story would be failed as empty. So the shell line prints that list line first, from the whole log.
+    const grep = /grep -a -o -m1 '([^']*)' \/tmp\/pw-run\.log; /.exec(BROWSER_COMMAND);
+    expect(grep).not.toBeNull();
+    expect(BROWSER_COMMAND.indexOf(grep![0])).toBeLessThan(BROWSER_COMMAND.indexOf("tail -c 6000"));
+    const found = new RegExp(grep![1]).exec(BOTH)?.[0];
+    expect(found).toBe("e2e/zz-feature.spec.mjs:2");
+    // what the runner then gets: that line, and a tail with no list in it
+    expect(noFeatureTests(`${found}\n${"console noise\n".repeat(500)}  2 passed (3.2s)\n`)).toBe(
+      false,
+    );
+    // and the smoke test's own line is not taken for it
+    expect(new RegExp(grep![1]).test(SMOKE_ONLY)).toBe(false);
+  });
+
+  it("goes by a line of the list, not by the file's name turning up anywhere", () => {
+    expect(noFeatureTests(`${SMOKE_ONLY}\nsee zz-feature.spec for the story\n`)).toBe(true);
   });
 });
