@@ -220,6 +220,23 @@ export default function Stage() {
           )}
 
           <div ref={pipelineRef} className="pipeline-wrap" id="demo-drawing">
+            {narrow && (
+              <p className="own-idea">
+                <a
+                  href="#idea-box"
+                  onClick={(e) => {
+                    const box = document.getElementById("idea-box");
+                    if (!box) return;
+                    e.preventDefault();
+                    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                    box.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+                    box.focus({ preventScroll: true });
+                  }}
+                >
+                  Or describe your own web app
+                </a>
+              </p>
+            )}
             <PipelineSvg
               frames={frames}
               layout={tall ? "narrow" : "wide"}

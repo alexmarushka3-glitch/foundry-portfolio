@@ -41,11 +41,15 @@ export default function Home() {
           <div className="hero-side">
             <p className="hero-lede">{profile.intro}</p>
             <div className="hero-actions">
-              <DemoLink className="btn btn-primary">Build a web app</DemoLink>
+              <DemoLink className="btn btn-primary">Watch it build</DemoLink>
               <a className="btn btn-ghost" href="#reality">
                 Scope and limits
               </a>
             </div>
+            {/* who built it, once, on the first screen; the contact links stay in About and the footer */}
+            <p className="hero-by">
+              Built by <a href="#about">{profile.name}</a>, {profile.school}
+            </p>
           </div>
         </section>
 
