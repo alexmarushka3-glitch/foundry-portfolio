@@ -499,6 +499,54 @@ test("the page ends with About and its contact links, then the footer, with no c
   expect(aboutBox!.y + aboutBox!.height).toBeLessThanOrEqual(footerBox!.y);
 });
 
+// Dec 14, 2026 site review: on a desktop the right half of About was empty. From 901px the contact links sit
+// beside the text, stacked; on a phone they stay under it.
+for (const [width, beside] of [
+  [1280, true],
+  [901, true],
+  [900, false],
+  [390, false],
+] as const) {
+  test(`at ${width}px About's contact links sit ${beside ? "beside" : "under"} the text, with nothing wider than the page`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/#about");
+    await expect(page.locator("#about .about-contact a")).toHaveCount(4);
+    // measure after the web font has loaded, and all in one go: the demo above About keeps changing height
+    // while it loads, so boxes measured one call apart would be shifted against each other
+    const { text, block, boxes } = await page.evaluate(async () => {
+      await document.fonts.ready;
+      const box = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.x, y: r.y, width: r.width, height: r.height };
+      };
+      return {
+        text: box(document.querySelector("#about .about")!),
+        block: box(document.querySelector("#about .about-contact")!),
+        boxes: [...document.querySelectorAll("#about .about-contact a")].map(box),
+      };
+    });
+    if (beside) {
+      expect(block.x).toBeGreaterThanOrEqual(text.x + text.width);
+      expect(Math.abs(block.y - text.y)).toBeLessThan(8);
+      // stacked: each link starts at the same left edge, under the one before, without overlapping it
+      for (let i = 1; i < boxes.length; i++) {
+        expect(Math.abs(boxes[i].x - boxes[0].x)).toBeLessThan(1);
+        expect(boxes[i].y).toBeGreaterThanOrEqual(boxes[i - 1].y + boxes[i - 1].height - 0.5);
+      }
+    } else {
+      expect(block.y).toBeGreaterThanOrEqual(text.y + text.height);
+      expect(Math.abs(block.x - text.x)).toBeLessThan(2);
+    }
+    // every link keeps a tap area at least 44px high
+    for (const b of boxes) expect(b.height).toBeGreaterThanOrEqual(44);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    ).toBeLessThanOrEqual(0);
+  });
+}
+
 test("the scope lines open and close from the keyboard, show a focus ring, and only animate when motion is allowed", async ({
   page,
 }) => {

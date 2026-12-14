@@ -63,15 +63,18 @@ export function AboutSection() {
   return (
     <section id="about" className="section about-section" aria-labelledby="about-title">
       <h2 id="about-title">About</h2>
-      <div>
+      <div className="about-body">
         <div className="about">
           {profile.about.map((para) => (
             <p key={para}>{para}</p>
           ))}
         </div>
-        <p className="contact">
-          <ContactLinks />
-        </p>
+        <div className="about-contact">
+          <h3>Get in touch</h3>
+          <p className="contact">
+            <ContactLinks />
+          </p>
+        </div>
       </div>
     </section>
   );

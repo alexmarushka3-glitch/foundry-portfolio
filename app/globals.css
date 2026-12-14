@@ -1984,6 +1984,40 @@ html[data-theme="dark"] .stage {
   padding: 10px 2px;
   margin: -10px 12px -10px 0;
 }
+/* About's contact links: under the text on phones and tablets, a column of their own beside it from 901px
+   (Dec 14, 2026 review: the right half of About was empty on a desktop) */
+.about-contact {
+  margin-top: 8px;
+}
+.about-contact h3 {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+}
+.about-contact .contact {
+  margin: 0;
+}
+@media (min-width: 56.3125em) {
+  .about-body {
+    display: grid;
+    /* the links' column is as wide as the email address, which never wraps; the text takes the rest, up to its measure */
+    grid-template-columns: minmax(0, var(--measure)) max-content;
+    column-gap: clamp(28px, 3.5vw, 48px);
+    align-items: start;
+  }
+  .about-contact {
+    margin-top: 0;
+    padding-left: clamp(28px, 3.5vw, 48px);
+    border-left: 1px solid var(--line);
+  }
+  .about-contact .contact {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .about-contact .contact a {
+    margin: 0;
+  }
+}
 
 .footer {
   display: grid;
