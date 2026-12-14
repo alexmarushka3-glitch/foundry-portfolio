@@ -173,7 +173,7 @@ foundryTest.afterEach(async ({ context }, testInfo) => {
   }
   if (!found) return;
   // built here, not in the line that fails: Playwright prints that line with every failure
-  const message = "the page is " + found.wide + "px wider than a 390px phone screen after the test " + title + "; the element sticking out furthest is " + (found.widest || "not found") + ". This check is not part of the test file: the app is at fault, so do not change the test to get past it";
+  const message = "the page is " + found.wide + "px wider than a 390px phone screen after the test " + title + "; the element sticking out furthest is " + (found.widest || "not found") + ". This comes from our own check, not from the browser test: the layout of the app is at fault and must be fixed, and changing the browser test does not help";
   foundryExpect(found.wide, message).toBeLessThanOrEqual(0);
 });
 `;
