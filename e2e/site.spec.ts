@@ -547,6 +547,43 @@ for (const [width, beside] of [
   });
 }
 
+// The same with larger browser text: the two columns start later (the breakpoint is in em), and at the first
+// width that has them the text column shrinks, never the email address, so nothing sticks out.
+for (const rootPx of [24, 32]) {
+  const twoColumnsFrom = Math.ceil(56.3125 * rootPx);
+  for (const width of [twoColumnsFrom, twoColumnsFrom - 1]) {
+    test(`at ${width}px with the browser's text size at ${rootPx}px, About's contact links stay on the page`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Page.setFontSizes", {
+        fontSizes: { standard: rootPx, fixed: Math.round(rootPx * 0.8125) },
+      });
+      await page.goto("/#about");
+      await expect(page.locator("#about .about-contact a")).toHaveCount(4);
+      const m = await page.evaluate(async () => {
+        await document.fonts.ready;
+        const box = (el: Element) => el.getBoundingClientRect();
+        const text = box(document.querySelector("#about .about")!);
+        const block = box(document.querySelector("#about .about-contact")!);
+        return {
+          beside: block.left >= text.right,
+          under: block.top >= text.bottom,
+          linksRight: Math.max(
+            ...[...document.querySelectorAll("#about .about-contact a")].map((a) => box(a).right),
+          ),
+          over: document.documentElement.scrollWidth - window.innerWidth,
+          page: document.documentElement.clientWidth,
+        };
+      });
+      expect(width >= twoColumnsFrom ? m.beside : m.under).toBe(true);
+      expect(m.linksRight).toBeLessThanOrEqual(m.page);
+      expect(m.over).toBeLessThanOrEqual(0);
+    });
+  }
+}
+
 test("the scope lines open and close from the keyboard, show a focus ring, and only animate when motion is allowed", async ({
   page,
 }) => {

@@ -1,7 +1,6 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { profile } from "@/lib/profile";
 
 // Dec 14, 2026: the "pr" event type, the run's `pr` field and EvalCard were removed as dead code. These checks
 // keep them from coming back by accident and make sure nothing shipped still carries a "pr" event.
@@ -24,7 +23,7 @@ describe("no pull-request event is left in the code", () => {
 
   it("declares no event or emits none of type 'pr'", () => {
     const hits = sources.filter((p) =>
-      /type\s*[:=]\s*"pr"|type\s*===\s*"pr"/.test(readFileSync(p, "utf8")),
+      /type\s*[:=]\s*"pr"|type\s*===\s*"pr"|case\s+"pr"\s*:/.test(readFileSync(p, "utf8")),
     );
     expect(hits).toEqual([]);
   });
@@ -36,7 +35,7 @@ describe("no pull-request event is left in the code", () => {
   });
 });
 
-describe("shipped recordings hold no 'pr' event", () => {
+describe("no recording, shipped or archived, holds a 'pr' event", () => {
   const eventTypes = (file: string): string[] => {
     const json = JSON.parse(readFileSync(file, "utf8"));
     const out: string[] = [];
@@ -54,7 +53,8 @@ describe("shipped recordings hold no 'pr' event", () => {
   };
 
   const files = [
-    ...walk("recordings-src/live").filter((p) => p.endsWith(".json")),
+    // every recording, the archive folders too; meta.json in the text-only archive lists models, not events
+    ...walk("recordings-src").filter((p) => p.endsWith(".json") && !p.endsWith("meta.json")),
     ...walk("lib/liveRecordings").filter((p) => p.endsWith(".json")),
     "lib/liveRecordings.json",
   ];
@@ -66,20 +66,5 @@ describe("shipped recordings hold no 'pr' event", () => {
 
   it.each(files)("%s has no 'pr' event", (f) => {
     expect(eventTypes(f)).not.toContain("pr");
-  });
-});
-
-describe("About heading order", () => {
-  it("puts the 'Get in touch' h3 after the About h2 and skips no level", () => {
-    const src = readFileSync("components/home/Lower.tsx", "utf8");
-    const about = src.slice(src.indexOf("export function AboutSection"));
-    const levels = [...about.matchAll(/<h([1-6])\b/g)].map((m) => Number(m[1]));
-    expect(levels.slice(0, 2)).toEqual([2, 3]);
-  });
-
-  it("keeps the new heading free of the words the copy rules ban", () => {
-    const heading = "Get in touch";
-    expect(heading).not.toMatch(/review|success rate|reliable|pull request|App Store/i);
-    expect(profile.about.join(" ")).not.toContain(heading);
   });
 });

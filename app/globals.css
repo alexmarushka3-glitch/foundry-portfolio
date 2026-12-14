@@ -1990,7 +1990,8 @@ html[data-theme="dark"] .stage {
   margin-top: 8px;
 }
 .about-contact h3 {
-  margin: 0 0 4px;
+  /* clear of the links' 10px tap padding below it */
+  margin: 0 0 12px;
   font-size: 1.1rem;
 }
 .about-contact .contact {
