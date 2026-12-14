@@ -164,6 +164,31 @@ test("on a phone the hero stacks: the logo and name above the title, nothing wid
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
+for (const width of [1280, 390]) {
+  test(`at ${width}px the "Built by" line sits under the hero buttons and above the facts, inside the screen`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready);
+    const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
+    const [actions, by, facts] = await Promise.all([
+      box(".hero-actions"),
+      box(".hero-by"),
+      box(".facts"),
+    ]);
+    await expect(page.locator(".hero-by a")).toHaveAttribute("href", "#about");
+    expect(by.y).toBeGreaterThanOrEqual(actions.y + actions.height - 1);
+    expect(by.y + by.height).toBeLessThanOrEqual(facts.y + 1);
+    expect(by.x).toBeGreaterThanOrEqual(0);
+    expect(by.x + by.width).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+  });
+}
+
 for (const width of [320, 390, 641, 700, 768, 900, 901, 1000, 1100, 1600]) {
   const columns = width > 900;
   test(`at ${width}px the hero shows Foundry beside the logo and ${columns ? "the description in a right-hand column" : "everything else stacked under them"}, with no sideways scroll`, async ({
