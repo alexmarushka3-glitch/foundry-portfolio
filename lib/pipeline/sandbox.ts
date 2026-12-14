@@ -231,6 +231,14 @@ export function summarizeTestOutput(out: string, exitCode: number): string {
   return exitCode === 0 ? "npm test passed" : "npm test failed";
 }
 
+/**
+ * True when the run's list shows no test from the Browser Tester's file (an empty file, or one with only
+ * comments). Our smoke test alone then gives "1 passed", which must not count as the story walked in a browser.
+ */
+export const noFeatureTests = (out: string) => !/zz-feature\.spec/.test(stripColour(out));
+export const NO_FEATURE_TESTS_NOTE =
+  "The test file had no test in it, so nothing of the story was checked in the browser. Write at least one test that walks the story's steps and run it again.";
+
 /** Pull the counts out of Playwright's list reporter. */
 export function summarizeBrowserOutput(out: string, exitCode: number): string {
   const passed = /(\d+) passed/.exec(out)?.[1] ?? "0";
@@ -417,7 +425,9 @@ export function createSandboxBrowserRunner(): BrowserRunner {
         );
         const run = await sandbox.runCommand("bash", ["-lc", BROWSER_COMMAND], { signal });
         const out = await run.stdout();
-        const ok = run.exitCode === 0 && /\d+ passed/.test(out);
+        // a file with no test in it leaves only our smoke test, which is not the Browser Tester's check
+        const empty = run.exitCode === 0 && noFeatureTests(out);
+        const ok = run.exitCode === 0 && /\d+ passed/.test(out) && !empty;
 
         const shots: BrowserShot[] = [];
         const listing = await sandbox.runCommand(
@@ -442,8 +452,12 @@ export function createSandboxBrowserRunner(): BrowserRunner {
         return {
           ran: true,
           ok,
-          summary: summarizeBrowserOutput(out, ok ? 0 : 1),
-          output: [kitFailures(out), tail(out)].filter(Boolean).join("\n\n"),
+          summary: empty
+            ? "real browser: the test file had no test in it"
+            : summarizeBrowserOutput(out, ok ? 0 : 1),
+          output: [empty ? NO_FEATURE_TESTS_NOTE : "", kitFailures(out), tail(out)]
+            .filter(Boolean)
+            .join("\n\n"),
           ms: elapsed(),
           shots,
         };

@@ -8,17 +8,19 @@
 // Why it exists: the unit tests cannot run a real browser (they read those strings, and run our after-use check
 // with a stand-in page), and CI has no browser. On Dec 7, 2026 a setting Playwright refuses was in the smoke
 // file, and four paid runs failed on it before any app was looked at.
-// It checks six pages: the empty kit (must pass), a page wider than a phone (must fail, and say which element),
+// It checks seven pages: the empty kit (must pass), a page wider than a phone (must fail, and say which element),
 // a page without the base.css link (must fail, and say so), a page that only sticks out once its button was
 // pressed and stays that way when opened again (must fail after the feature test, naming it, with the test's
 // picture still taken at the usual size), a page that sticks out after the press but not once opened again
-// (must pass), and the fourth again in a test that opens its own page (must fail the same way, with one picture). Files go to .shots/smoke-check/ (gitignored).
+// (must pass), and the fourth again in a test that opens its own page (must fail the same way, with one picture),
+// and a test file with no test in it (Playwright passes it; noFeatureTests must see that, as the sandbox does). Files go to .shots/smoke-check/ (gitignored).
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { appFiles, bundleApp } from "../lib/bundle";
 import {
   kitFailures,
+  noFeatureTests,
   RUN_CONFIG_SOURCE,
   SERVE_SOURCE,
   SMOKE_SOURCE,
@@ -62,6 +64,8 @@ const PAGES: {
   pass: boolean;
   says?: RegExp;
   feature?: string;
+  /** the test file holds no test: Playwright passes on our smoke test alone, and the sandbox must see that */
+  empty?: boolean;
 }[] = [
   { name: "the empty kit", html: kit, pass: true },
   {
@@ -99,6 +103,13 @@ const PAGES: {
     pass: false,
     says: /the page is \d+px wider than a 390px phone screen after the test "feature: pressing the button"; the element sticking out furthest is div#late\.card/,
     feature: PRESS_OWN_PAGE,
+  },
+  {
+    name: "a test file with no test in it (Playwright passes; the sandbox must notice)",
+    html: kit,
+    pass: true,
+    feature: "// the Browser Tester sent nothing",
+    empty: true,
   },
 ];
 // the agent's own spec in a real run: here a plain one, so the run has two files like the real thing
@@ -180,11 +191,25 @@ for (const [i, page] of PAGES.entries()) {
         ? { width: b.readUInt32BE(16), height: b.readUInt32BE(20) }
         : { width: 0, height: 0 },
     );
-  const shotsOk = shots.length === 1 && shots[0].width === 640 && shots[0].height === 480;
-  const ok = !run.error && passed === page.pass && (!page.says || page.says.test(said)) && shotsOk;
+  const shotsOk = page.empty
+    ? shots.length === 0
+    : shots.length === 1 && shots[0].width === 640 && shots[0].height === 480;
+  // what the sandbox goes by to tell a run with none of the agent's tests from one that walked the story
+  const noneSeen = noFeatureTests(out);
+  const emptyOk = noneSeen === Boolean(page.empty);
+  const ok =
+    !run.error &&
+    passed === page.pass &&
+    (!page.says || page.says.test(said)) &&
+    shotsOk &&
+    emptyOk;
   console.log(
     `${ok ? "ok  " : "FAIL"} ${page.name}: ${run.error ? `did not finish (${run.error.message})` : passed ? "passed" : "failed"}${said ? ` ("${said}")` : ""}`,
   );
+  if (!emptyOk)
+    console.log(
+      `     the sandbox would ${noneSeen ? "" : "not "}take this run for one with no test of the agent's`,
+    );
   if (!shotsOk) console.log(`     the feature test's pictures: ${JSON.stringify(shots)}`);
   if (!ok) {
     failed++;
