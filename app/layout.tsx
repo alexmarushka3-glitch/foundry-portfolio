@@ -10,7 +10,7 @@ const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", displ
 
 export const metadata: Metadata = {
   metadataBase: new URL(profile.siteUrl),
-  title: `${profile.headline} | ${profile.name}`,
+  title: profile.tabTitle,
   description: profile.pitch,
 };
 
