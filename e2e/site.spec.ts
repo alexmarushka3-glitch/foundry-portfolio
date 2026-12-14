@@ -344,7 +344,10 @@ for (const rootPx of [20, 24, 32]) {
 // browser's text size, so with larger text the line (and the name link's padded tap area) must still end above the
 // facts strip, stay inside the page, and never cover the buttons above it.
 for (const rootPx of [16, 20, 24, 32]) {
-  for (const width of [901, 1280, 1600, 1810]) {
+  // the two-column hero starts at 56.3125em, which moves with the text size: the first width with two columns, where
+  // the right-hand column is at its narrowest, and the last width with one, are tried at every size
+  const twoColumnsFrom = Math.ceil(56.3125 * rootPx);
+  for (const width of [...new Set([901, 1280, 1600, 1810, twoColumnsFrom, twoColumnsFrom - 1])]) {
     test(`at ${width}px with the browser's text size at ${rootPx}px, the line that names who built it stays between the buttons and the facts strip`, async ({
       page,
     }) => {
