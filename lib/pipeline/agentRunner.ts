@@ -48,8 +48,8 @@ export type RunContext = {
     runs: number;
     last?: BrowserReport;
     /**
-     * What our phone-width check after use said, if it failed in any browser run of this round. It stands
-     * even if a later run passes: the Browser Tester cannot change the app, so only its test changed.
+     * What our phone-width check after use said, if it failed in a browser run of this round. Once set, the
+     * browser is not run again this round, so that run stays the last one.
      */
     afterUse?: string;
   };
@@ -178,7 +178,16 @@ ${report.output}`,
           ctx.browserRunner &&
           toolsFor(spec.name, false, true)?.some((t) => t.name === call.name)
         ) {
-          if (browserRuns >= MAX_BROWSER_RUNS) {
+          if (ctx.browser?.afterUse) {
+            // No further browser run this round: the Browser Tester cannot change the app, so a pass now
+            // would only mean its test changed. The failed run stays the last one, which the gate reads
+            // and the engineers are sent.
+            r = {
+              ok: false,
+              text: `The browser is not run again in this round. Our own phone-width check failed in your last run, and it is the app that is at fault, not your test:\n${ctx.browser.afterUse}\nFinish now with FAIL and give that line as the reason.`,
+              label: "run_browser_test (the phone-width check stands)",
+            };
+          } else if (browserRuns >= MAX_BROWSER_RUNS) {
             r = {
               ok: false,
               text: `You have already run the browser test ${MAX_BROWSER_RUNS} times. Finish with the last real result.`,
@@ -195,11 +204,7 @@ ${report.output}`,
               ctx.browser.runs += 1;
               ctx.browser.last = report;
               const stuck = report.ran ? afterUseFailures(report.output) : "";
-              // every run's lines are kept: a second run may trip the check in another test
-              if (stuck)
-                ctx.browser.afterUse = [
-                  ...new Set([...(ctx.browser.afterUse?.split("\n") ?? []), ...stuck.split("\n")]),
-                ].join("\n");
+              if (stuck) ctx.browser.afterUse = stuck;
             }
             report.shots.forEach((s) =>
               emit({ type: "shot", agent: spec.name, round, label: s.label, png: s.png }),

@@ -56,19 +56,13 @@ function describeTests(t: TestReport | undefined): string {
 }
 
 /** What the checking agents are told about the real browser run. */
-function describeBrowser(
-  b: { runs: number; last?: BrowserReport; afterUse?: string } | undefined,
-): string {
+function describeBrowser(b: { runs: number; last?: BrowserReport } | undefined): string {
   if (!b) return "Browser run: not available in this run.";
   if (b.runs === 0 || !b.last)
     return "Browser run: the Browser Tester never ran the real browser test.";
   if (!b.last.ran)
     return "Browser run: the real browser could not start, so there is no browser result.";
-  const last = `Browser run (real Chromium, in a sandbox): ${b.last.summary}\n${b.last.output}`;
-  // said again when the last run passed: its own output no longer holds the line
-  return b.afterUse && b.last.ok
-    ? `${last}\n\nAn earlier browser run of this round failed our phone-width check, and a later run that passed does not undo it (the app was the same, only the test changed). The app must be fixed:\n${b.afterUse}`
-    : last;
+  return `Browser run (real Chromium, in a sandbox): ${b.last.summary}\n${b.last.output}`;
 }
 
 const UNAVAILABLE_REASON = "Live mode isn't available right now, so this run is a simulation.";
@@ -196,11 +190,7 @@ export async function runPipeline(
     // The same for the real browser: the verifier must have run it, and a failing run fails the gate.
     // If the browser could not start at all (no result), that does not block the run.
     const browserOk =
-      !browser ||
-      (browser.runs > 0 &&
-        (browser.last?.ran === false || browser.last?.ok === true) &&
-        // our check after use, failed in any run of this round, is not undone by a rewritten test
-        !browser.afterUse);
+      !browser || (browser.runs > 0 && (browser.last?.ran === false || browser.last?.ok === true));
     const flowsPass = e2ePassed(flows) && testsOk && browserOk;
     emit({ type: "verdict", gate: "e2e", round, approved: flowsPass });
     if (!flowsPass) {

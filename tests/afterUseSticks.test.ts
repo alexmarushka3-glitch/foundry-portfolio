@@ -146,18 +146,19 @@ describe("our phone-width check after use, through the pipeline", () => {
     expect(feedback).not.toContain("a later run that passed");
   });
 
-  it("adds the paragraph once when an earlier run failed and the last passed", async () => {
+  it("says the line once when the Browser Tester's next call is refused", async () => {
     const { seen } = await go((n) =>
       n === 1 ? report(false, `Error: ${line("long")}`) : report(true, "fine"),
     );
     const feedback = lastMessage(seen.filter((s) => s.agent === "Logic engineer")[1]);
-    expect(count(feedback, "a later run that passed does not undo it")).toBe(1);
+    // the failed run's own output is what is sent on; the refused call adds nothing to it
+    expect(feedback).toContain("real browser: 1 passed, 1 failed");
     expect(count(feedback, "40px wider")).toBe(1);
   });
 
-  it("keeps what every failing run of the round said, not only the last of them", async () => {
-    // three runs: the check trips in one test, then in another, then the rewritten test passes
-    const { seen } = await go(
+  it("runs the browser once in a round where the check failed, however often it is asked", async () => {
+    // three calls a round: only the first reaches the browser in round 1; round 2 has all three
+    const { seen, runner, finish } = await go(
       (n) =>
         n === 1
           ? report(false, `Error: ${line("long")}`)
@@ -167,9 +168,11 @@ describe("our phone-width check after use, through the pipeline", () => {
       3,
     );
     const feedback = lastMessage(seen.filter((s) => s.agent === "Interface engineer")[1]);
-    expect(count(feedback, "40px wider")).toBe(2);
+    expect(count(feedback, "40px wider")).toBe(1);
     expect(feedback).toContain("long");
-    expect(feedback).toContain("other");
+    // n = 2 was round 2's first run: the failure in another test, so that round stops at one run too
+    expect(runner).toHaveBeenCalledTimes(2);
+    expect(finish).toMatchObject({ rounds: 2, approved: false });
   });
 
   it("ignores a report that did not run, even with the line in its output", async () => {
@@ -179,10 +182,9 @@ describe("our phone-width check after use, through the pipeline", () => {
   });
 
   it("ends not approved after two rounds when every round has the failure", async () => {
-    const { finish, runner, events } = await go((n) =>
-      n % 2 === 1 ? report(false, `Error: ${line("long")}`) : report(true, "fine"),
-    );
-    expect(runner).toHaveBeenCalledTimes(4);
+    const { finish, runner, events } = await go((n) => report(false, `Error: ${line("long")}`));
+    // one run a round: the second call of each round is refused
+    expect(runner).toHaveBeenCalledTimes(2);
     expect(finish).toMatchObject({ rounds: 2, approved: false });
     expect(events.some((e) => e.type === "files")).toBe(false);
   });

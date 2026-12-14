@@ -338,7 +338,7 @@ describe("real browser runs", () => {
     expect(finish(events)).toMatchObject({ rounds: 1, approved: true });
   });
 
-  describe("our phone-width check after use, when a later browser run of the same round passes", () => {
+  describe("our phone-width check after use, when the Browser Tester tries the browser again", () => {
     const STUCK =
       'the page is 40px wider than a 390px phone screen after the test "adds a long task"; the element sticking out furthest is li.item. This check is not part of the test file: the app is at fault, so do not change the test to get past it';
     /** The Browser Tester runs the browser twice in each round, then says PASS. */
@@ -363,21 +363,33 @@ describe("real browser runs", () => {
     }
     const stuck = () => ({ ...browserReport(false), output: `${STUCK}\n\n  1 failed\n  1 passed` });
 
-    it("fails the gate all the same: the Browser Tester cannot change the app, so only its test changed", async () => {
-      // round 1: our check fails, then the rewritten test passes. Round 2: both runs pass.
+    it("does not run the browser again that round: the Browser Tester cannot change the app, only its test", async () => {
+      // round 1: our check fails, and the second call is refused. Round 2: both runs pass.
       const { events, seen, runner } = await twoRuns((n) =>
         n === 1 ? stuck() : browserReport(true),
       );
       expect(gates(events)[0]).toMatchObject({ round: 1, approved: false });
       expect(finish(events)).toMatchObject({ rounds: 2, approved: true });
-      expect(runner).toHaveBeenCalledTimes(4);
+      expect(runner).toHaveBeenCalledTimes(3);
+      // the refusal is on the page as a failed step, and tells the Browser Tester why
+      expect(
+        events.filter(
+          (e) => e.type === "tool" && e.label === "run_browser_test (the phone-width check stands)",
+        ),
+      ).toMatchObject([{ round: 1, ok: false }]);
+      const tester = JSON.stringify(
+        seen.filter((s) => s.agent === "Browser Tester")[2].params.messages,
+      );
+      expect(tester).toContain("The browser is not run again in this round");
+      expect(tester).toContain("it is the app that is at fault, not your test");
       // the engineers are told what stuck out, in the feedback for round 2
       const engineer = seen.filter((s) => s.agent === "Interface engineer");
       expect(engineer).toHaveLength(2);
       expect(JSON.stringify(engineer[0].params.messages)).not.toContain("40px wider");
       const feedback = JSON.stringify(engineer[1].params.messages);
       expect(feedback).toContain("40px wider than a 390px phone screen after the test");
-      expect(feedback).toContain("a later run that passed does not undo it");
+      // from the failed run itself, which stayed the last one the gate read
+      expect(feedback).toContain("real browser: 1 passed, 1 failed");
     });
 
     it("is forgotten in the next round, where the app is a new one", async () => {
