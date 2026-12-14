@@ -200,6 +200,53 @@ test("@kit a long word in the kit's own parts stays on the page, and short label
   }
 });
 
+for (const width of [320, 390]) {
+  test(`@kit a long pill in a list row and a long amount in a dotted row stay on a ${width}px page`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.setContent(
+      bundleApp(
+        appFiles({
+          "index.html": appFiles({})["index.html"].replace(
+            "</main>",
+            `<section class="card">
+             <ul class="list"><li class="item"><span class="grow">Milk</span><span class="pill" id="longpill">${UNBROKEN}</span><button class="icon" aria-label="Remove">×</button></li>
+             <li class="item"><span class="grow">A fairly long ordinary title that needs more than one line</span><span class="pill" id="tag">Due today</span><button class="icon" aria-label="Remove">×</button></li></ul>
+             <div class="line"><span>Paid to</span><span id="longamount">${UNBROKEN}</span></div>
+             <div class="line"><span>Rent for the flat on the second floor</span><span id="amount">$1,248.60</span></div>
+             <div class="line total"><span>Answered</span><span id="count">2 of 5</span></div>
+             </section></main>`,
+          ),
+        }),
+      ),
+    );
+    expect(await tooWide(page)).toBeLessThanOrEqual(0);
+    // the long ones are really on the page, inside the card
+    const card = (await page.locator("section.card").last().boundingBox())!;
+    for (const id of ["#longpill", "#longamount"]) {
+      const box = (await page.locator(id).boundingBox())!;
+      expect(box.width, id).toBeGreaterThan(40);
+      expect(box.x + box.width, id).toBeLessThanOrEqual(card.x + card.width + 0.5);
+    }
+    // the × beside the long pill is still on the page
+    const remove = (await page.getByRole("button", { name: "Remove" }).first().boundingBox())!;
+    expect(remove.x + remove.width).toBeLessThanOrEqual(width);
+    // one line each: an ordinary pill, an ordinary amount, and a count with spaces in it
+    for (const id of ["#tag", "#amount", "#count"]) {
+      const lines = await page.locator(id).evaluate((el) => {
+        const style = getComputedStyle(el);
+        const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+        return (el.getBoundingClientRect().height - padding) / parseFloat(style.lineHeight);
+      });
+      expect(lines, id).toBeLessThan(1.5);
+    }
+    // an ordinary pill is not cut: all of its text fits its box
+    const cut = await page.locator("#tag").evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(cut).toBeLessThanOrEqual(0);
+  });
+}
+
 test("@kit the empty kit opens in the night look with no errors, and countTo ends on its number", async ({
   page,
 }) => {

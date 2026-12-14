@@ -647,6 +647,10 @@ button:where(.choice):disabled {
   order: 2;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  /* an amount keeps its own width; one wider than most of the row is cut at the edge */
+  flex: none;
+  max-width: 70%;
+  overflow: clip;
 }
 .line.total {
   margin-top: var(--s3);
@@ -692,9 +696,15 @@ button:where(.choice):disabled {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  /* a label wider than its box is cut at the edge */
+  /* a label wider than its box is cut at the edge; in a row a pill is never squeezed (without this
+     Safari shrinks a clipped pill beside a long name) */
   max-width: 100%;
   overflow: clip;
+  flex-shrink: 0;
+}
+/* in a list row a very long pill leaves room for the name and the × beside it */
+.item > :where(.badge, .pill) {
+  max-width: 60%;
 }
 :where(.badge, .pill).good {
   background: color-mix(in srgb, var(--good) 12%, var(--surface));
