@@ -340,7 +340,7 @@ describe("real browser runs", () => {
 
   describe("our phone-width check after use, when the Browser Tester tries the browser again", () => {
     const STUCK =
-      'the page is 40px wider than a 390px phone screen after the test "adds a long task"; the element sticking out furthest is li.item. This check is not part of the test file: the app is at fault, so do not change the test to get past it';
+      'the page is 40px wider than a 390px phone screen after the test "adds a long task"; the element sticking out furthest is li.item. This comes from our own check, not from the browser test: the layout of the app is at fault and must be fixed, and changing the browser test does not help';
     /** The Browser Tester runs the browser twice in each round, then says PASS. */
     async function twoRuns(reports: (n: number) => ReturnType<typeof browserReport>) {
       let n = 0;

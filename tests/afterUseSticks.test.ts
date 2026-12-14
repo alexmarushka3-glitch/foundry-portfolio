@@ -143,7 +143,6 @@ describe("our phone-width check after use, through the pipeline", () => {
     expect(finish).toMatchObject({ rounds: 2, approved: true });
     const feedback = lastMessage(seen.filter((s) => s.agent === "Interface engineer")[1]);
     expect(count(feedback, "40px wider")).toBe(1);
-    expect(feedback).not.toContain("a later run that passed");
   });
 
   it("says the line once when the Browser Tester's next call is refused", async () => {

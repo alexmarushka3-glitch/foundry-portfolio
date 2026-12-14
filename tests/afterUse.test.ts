@@ -225,7 +225,12 @@ describe("the phone-width check, run", () => {
     expect(error).toBeInstanceOf(Error);
     const message = (error as Error).message;
     expect(message).toContain(`after the test "${"t".repeat(80)}";`);
-    expect(message).toContain("the app is at fault, so do not change the test to get past it");
+    // read by the Browser Tester and, as feedback, by both engineers: it must name the browser test, so
+    // the Logic engineer does not take it for the unit tests it owns
+    expect(message).toContain(
+      "This comes from our own check, not from the browser test: the layout of the app is at fault and must be fixed, and changing the browser test does not help",
+    );
+    expect(message).not.toContain("do not change the test");
     // still one line, found whole by our own check's line picker
     expect(kitFailures(`    Error: ${message}\n`)).toBe(message);
   });
@@ -288,7 +293,7 @@ describe("the phone-width check, run", () => {
     const fake = fakePage([40, 1]);
     fake.page.evaluate = async () => ({ wide: 1, widest: "" });
     await expect(load()(ctx(fake.page), passed)).rejects.toThrow(
-      "the element sticking out furthest is not found. This check",
+      "the element sticking out furthest is not found. This comes",
     );
   });
 
