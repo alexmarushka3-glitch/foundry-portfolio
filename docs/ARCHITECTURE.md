@@ -10,6 +10,7 @@ app/                     Next.js routes only: pages and HTTP handlers. Thin; the
   layout.tsx, globals.css  The page shell and styles. layout.tsx loads Vercel Web Analytics (/_vercel/insights/script.js, page views only, no cookies) on Vercel builds; it needs Analytics enabled in the Vercel project.
                            globals.css also loads Tailwind v4 (theme, its reset (preflight) in the base layer, and utilities; the scan is limited to components/ui). Because the reset is on, give any unstyled element its own size, margin and list style; the top comment in globals.css says which defaults it removes and the shadcn tokens, named --ui-*. Rules for adding shadcn components are in the comment at the top of globals.css.
   icon.svg, apple-icon.tsx, opengraph-image.tsx   Tab icon (same drawing as components/Logo.tsx), home-screen icon, and the share-preview picture.
+  manifest.ts, favicon.ico/route.tsx              The site's own manifest (/manifest.webmanifest) and a PNG for browsers that ask for /favicon.ico.
   admin/                 The admin dashboard page (server-gated) and its CSS.
   api/run/               GET: is live on? POST: stream a run as NDJSON (see "A run, end to end" and "Reference notes").
   api/share/             POST: make a hosted app link (see step 4 of "A run, end to end").

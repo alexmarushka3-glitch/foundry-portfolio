@@ -12,7 +12,7 @@ colors:
   console-divider: "#3a444e"
   console-outline: "#707c88"
   console-text: "#e6ebee"
-  console-text-muted: "#9aa6b0"
+  console-text-muted: "#a4afb9"
   forge-amber: "#f0a23a"
   forge-amber-hover: "#f6b55e"
   on-amber: "#1b1405"
@@ -138,7 +138,7 @@ A cool neutral pair, one amber accent, and two status colors that each come in a
 - **Console Iron Raised** (#272f37): fields, panels and agent nodes inside the stage.
 - **Console Divider** (#3a444e): quiet dividers inside the stage. Decoration only.
 - **Console Outline** (#707c88): outlines of controls inside the stage, 3.2:1 against their fill.
-- **Console Text** (#e6ebee) and **Console Text Muted** (#9aa6b0): text on the stage, 12.9:1 and 6.2:1.
+- **Console Text** (#e6ebee) and **Console Text Muted** (#a4afb9): text on the stage, 12.9:1 and 6.9:1 (5.0:1 on the lighter result card).
 
 ### Status
 - **Verdigris** (#1f6f63 on the page, #5bbfb0 on the console): passed, working, real.

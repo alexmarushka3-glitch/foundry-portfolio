@@ -93,13 +93,14 @@ export default function AppPreview({
   const linkInput = useRef<HTMLInputElement>(null);
   // Only a link the visitor asked for takes the cursor (so a screen reader announces it). One made by itself after a
   // live run must not pull a keyboard user away from where they are; the status line announces that one.
+  // `asked` is set by every request (true only for a press), so an old press cannot count for a later link.
   const asked = useRef(false);
   useEffect(() => {
     if (link && asked.current) linkInput.current?.focus();
-    asked.current = false;
   }, [link]);
 
-  const getLink = async () => {
+  const getLink = async (byPress = false) => {
+    asked.current = byPress;
     setLinkError("");
     setSharing(true); // the button says "Making a link…" while it works
     const mine = ++linkRequest.current;
@@ -265,10 +266,7 @@ export default function AppPreview({
             <button
               type="button"
               className="btn btn-ghost"
-              onClick={() => {
-                asked.current = true;
-                void getLink();
-              }}
+              onClick={() => void getLink(true)}
               disabled={sharing || link !== ""}
             >
               {sharing ? "Making a link…" : "Get a link"}

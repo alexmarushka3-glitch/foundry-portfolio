@@ -1344,11 +1344,13 @@ html[data-theme="dark"] .stage {
   padding: 6px 10px;
 }
 @media (max-width: 900px) {
-  /* touch screens: every player button is at least 44px each way */
+  /* touch screens: every player button is at least 44px each way (.play keeps its own 82px width) */
   .play,
   .speeds button {
-    min-width: 44px;
     min-height: 44px;
+  }
+  .speeds button {
+    min-width: 44px;
   }
 }
 .speeds button[aria-pressed="true"] {
