@@ -45,6 +45,11 @@ const growsOnPress = (saved: boolean) =>
       if (localStorage.getItem("grown")) add();
     </script>`,
   );
+// a page with something 500px wide in it, and a rule of its own that hides whatever sticks out
+const HIDES = (rule: string) =>
+  kit
+    .replace("</main>", '<div id="big" class="card" style="min-width: 500px">too wide</div></main>')
+    .replace("</head>", `<style>${rule}</style></head>`);
 const PRESS = `import { test, expect } from "@playwright/test";
 test("feature: pressing the button", async ({ page }) => {
   await page.goto("/");
@@ -106,6 +111,38 @@ const PAGES: {
     pass: false,
     says: /the page is \d+px wider than a 390px phone screen after the test "feature: pressing the button"; the element sticking out furthest is div#late\.card/,
     feature: PRESS_OWN_PAGE,
+  },
+  {
+    // hiding what sticks out is not a fix: the page no longer scrolls sideways, but part of it is cut off
+    name: "a page that hides what sticks out, on html and body",
+    html: HIDES("html, body { overflow-x: hidden; }"),
+    pass: false,
+    says: /the page is \d+px wider than a 390px phone screen; the element sticking out furthest is div#big\.card\. It is hidden, not laid out to fit/,
+  },
+  {
+    name: "the same, hidden by a part around the whole app",
+    html: HIDES("main { overflow-x: hidden; }"),
+    pass: false,
+    says: /the page is \d+px wider than a 390px phone screen; the element sticking out furthest is div#big\.card\. It is hidden, not laid out to fit/,
+  },
+  {
+    name: "a page that sticks out after use and hides it",
+    html: growsOnPress(true).replace(
+      "</head>",
+      "<style>html, body { overflow-x: hidden; }</style></head>",
+    ),
+    pass: false,
+    says: /the page is \d+px wider than a 390px phone screen after the test "feature: pressing the button"; the element sticking out furthest is div#late\.card\. It is hidden, not laid out to fit/,
+    feature: PRESS,
+  },
+  {
+    // a wide table in a box of its own that scrolls sideways is a fair way to show it
+    name: "a part that scrolls sideways inside a page that fits",
+    html: kit.replace(
+      "</main>",
+      '<div style="overflow-x: auto"><div style="min-width: 900px">a wide table</div></div></main>',
+    ),
+    pass: true,
   },
   {
     name: "a test file with no test in it (Playwright passes; the sandbox must notice)",

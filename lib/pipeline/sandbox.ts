@@ -48,6 +48,50 @@ const OUTPUT_TAIL = 2_500;
 const SPEC_NAME = "zz-feature";
 const SPEC_PATH = `e2e/${SPEC_NAME}.spec.mjs`;
 const RUN_CONFIG = "playwright.run.config.mjs";
+/**
+ * How both of our phone-width checks measure a page, run inside it. A page is too wide when it scrolls
+ * sideways, and also when it hides what sticks out (overflow-x: hidden or clip on the page or on a part
+ * around the app): then it no longer scrolls, but part of the app is cut off, and that is not a fix.
+ *
+ * What is hidden only counts when it is in the page's own flow and was not cut on purpose. Left out: a part
+ * placed with position or transform (a drawer kept off screen), anything inside a part that scrolls sideways
+ * by itself (a wide table in a box of its own), anything inside one line of text that is cut at its box (a
+ * long label with dots, the look's own pills), and anything not shown.
+ */
+export const MEASURE_SOURCE = `() => {
+    const edge = window.innerWidth;
+    const name = (el) => el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (el.classList.length ? "." + [...el.classList].join(".") : "");
+    const counts = (el) => {
+      const box = el.getBoundingClientRect();
+      if (box.width < 4 || box.height < 4) return false;
+      for (let n = el; n && n !== document.documentElement; n = n.parentElement) {
+        const s = getComputedStyle(n);
+        if (s.display === "none" || s.visibility !== "visible" || Number(s.opacity) === 0) return false;
+        if (s.position === "absolute" || s.position === "fixed" || s.transform !== "none") return false;
+        if (n === el || n === document.body) continue;
+        if (s.overflowX === "auto" || s.overflowX === "scroll") return false;
+        if ((s.overflowX === "hidden" || s.overflowX === "clip") && (s.textOverflow === "ellipsis" || s.whiteSpace === "nowrap")) return false;
+      }
+      return true;
+    };
+    let worst = null;
+    let cut = null;
+    for (const el of document.querySelectorAll("body *")) {
+      const right = el.getBoundingClientRect().right;
+      if (!(right > window.innerWidth + 1)) continue;
+      if (!worst || right > worst.right) worst = { el, right };
+      if ((!cut || right > cut.right) && counts(el)) cut = { el, right };
+    }
+    const scrolls = document.documentElement.scrollWidth - window.innerWidth;
+    if (scrolls > 0) return { wide: scrolls, widest: worst ? name(worst.el) : "", hidden: false };
+    const over = cut ? Math.round(cut.right - edge) : 0;
+    return { wide: over, widest: cut ? name(cut.el) : "", hidden: over > 0 };
+  }`;
+
+/** Added to a failure when the page hides what sticks out. */
+export const HIDDEN_NOTE =
+  ". It is hidden, not laid out to fit (overflow-x on the page or on a part around it): make the layout fit, and do not hide what sticks out";
+
 /** The snapshot's own project files, removed before the app's files go in. */
 const CLEAR = "rm -rf src public tests e2e site playwright.config.js README.md";
 
@@ -83,16 +127,9 @@ test("the app loads with a heading and no errors", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("h1").first()).toBeVisible();
   const found = await page.evaluate(() => {
-    const wide = document.documentElement.scrollWidth - window.innerWidth;
-    let worst = null;
-    for (const el of document.querySelectorAll("body *")) {
-      const right = el.getBoundingClientRect().right;
-      if (right > window.innerWidth + 1 && (!worst || right > worst.right)) worst = { el, right };
-    }
-    const name = (el) => el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (el.classList.length ? "." + [...el.classList].join(".") : "");
+    const measured = (${MEASURE_SOURCE})();
     return {
-      wide,
-      widest: worst ? name(worst.el) : "",
+      ...measured,
       // --page-art is the look's own sky: an app has no reason to define it, as it might define --accent
       base: getComputedStyle(document.documentElement).getPropertyValue("--page-art").trim() !== "",
     };
@@ -102,7 +139,7 @@ test("the app loads with a heading and no errors", async ({ page }) => {
     await page.goto("/");
   }
   expect(found.base, "index.html must keep the base.css stylesheet link before style.css").toBe(true);
-  expect(found.wide, "the page is " + found.wide + "px wider than a 390px phone screen; the element sticking out furthest is " + found.widest).toBeLessThanOrEqual(0);
+  expect(found.wide, "the page is " + found.wide + "px wider than a 390px phone screen; the element sticking out furthest is " + found.widest + (found.hidden ? "${HIDDEN_NOTE}" : "")).toBeLessThanOrEqual(0);
 });
 `;
 
@@ -128,16 +165,7 @@ foundryTest.afterEach(async ({ context }, testInfo) => {
   const page = context.pages().filter((p) => !p.isClosed() && p.url().startsWith("http")).pop();
   if (!page) return notDone("the test left no open page of the app");
   const usual = page.viewportSize();
-  const measure = () => page.evaluate(() => {
-    const wide = document.documentElement.scrollWidth - window.innerWidth;
-    let worst = null;
-    for (const el of document.querySelectorAll("body *")) {
-      const right = el.getBoundingClientRect().right;
-      if (right > window.innerWidth + 1 && (!worst || right > worst.right)) worst = { el, right };
-    }
-    const name = (el) => el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (el.classList.length ? "." + [...el.classList].join(".") : "");
-    return { wide, widest: worst ? name(worst.el) : "" };
-  });
+  const measure = () => page.evaluate(${MEASURE_SOURCE});
   // a limit of our own: a page that stops answering would otherwise run into Playwright's limit for hooks,
   // and that fails the test
   const within = (ms, work) => {
@@ -173,7 +201,7 @@ foundryTest.afterEach(async ({ context }, testInfo) => {
   }
   if (!found) return;
   // built here, not in the line that fails: Playwright prints that line with every failure
-  const message = "the page is " + found.wide + "px wider than a 390px phone screen after the test " + title + "; the element sticking out furthest is " + (found.widest || "not found") + ". This comes from our own check, not from the browser test: the layout of the app is at fault and must be fixed, and changing the browser test does not help";
+  const message = "the page is " + found.wide + "px wider than a 390px phone screen after the test " + title + "; the element sticking out furthest is " + (found.widest || "not found") + (found.hidden ? "${HIDDEN_NOTE}" : "") + ". This comes from our own check, not from the browser test: the layout of the app is at fault and must be fixed, and changing the browser test does not help";
   foundryExpect(found.wide, message).toBeLessThanOrEqual(0);
 });
 `;
