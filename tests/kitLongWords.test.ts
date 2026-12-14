@@ -38,8 +38,9 @@ describe("the kit breaks a very long word", () => {
 
   it("caps every element at the width of its box, at no specificity, so an app's own rule wins", () => {
     expect(ruleBody(":where(body *)")).toMatch(/max-width:\s*100%;/);
-    // nothing but :where() in the selector: any class or element rule of an app beats it
-    expect(code).not.toMatch(/\n\* \{[^}]*max-width/);
+    // a rule of its own, straight after the end of another: nothing but :where() in its selector, so
+    // any class or element rule of an app beats it
+    expect(code).toMatch(/\}\s*\n:where\(body \*\) \{/);
   });
 
   it("keeps a capped picture in shape and wraps a long line of code", () => {
