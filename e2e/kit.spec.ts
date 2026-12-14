@@ -244,6 +244,31 @@ for (const width of [320, 390]) {
     // an ordinary pill is not cut: all of its text fits its box
     const cut = await page.locator("#tag").evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(cut).toBeLessThanOrEqual(0);
+    // a too-long amount is not cut either (a cut amount shows a wrong number): it wraps, every character in its box
+    const long = await page.locator("#longamount").evaluate((el) => {
+      const style = getComputedStyle(el);
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const text = range.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      // the last, shorter line ends at the box's right edge only if the amount is set against the end
+      const rects = [...range.getClientRects()];
+      const last = rects[rects.length - 1];
+      return {
+        lines: box.height / parseFloat(style.lineHeight),
+        overflow: style.overflowX,
+        textLeft: text.left - box.left,
+        textRight: text.right - box.right,
+        lastLineEnd: box.right - last.right,
+        lastLineShorter: box.width - last.width,
+      };
+    });
+    expect(long.lastLineShorter).toBeGreaterThan(4);
+    expect(Math.abs(long.lastLineEnd)).toBeLessThanOrEqual(1);
+    expect(long.lines).toBeGreaterThan(1.5);
+    expect(long.overflow).toBe("visible");
+    expect(long.textLeft).toBeGreaterThanOrEqual(-0.5);
+    expect(long.textRight).toBeLessThanOrEqual(0.5);
   });
 }
 

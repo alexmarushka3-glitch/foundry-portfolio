@@ -59,11 +59,36 @@ describe("the kit breaks a very long word", () => {
     expect(ruleBody(".item > :where(.badge, .pill)")).toMatch(/max-width:\s*60%;/);
   });
 
-  it("keeps an amount in a dotted row on one line and cuts one that is wider than most of the row", () => {
+  it("lets an amount in a dotted row keep its own width, and wraps one that is wider than most of the row", () => {
     const amount = ruleBody(".line > :last-child");
-    expect(amount).toMatch(/white-space:\s*nowrap;/);
     expect(amount).toMatch(/flex:\s*none;/);
     expect(amount).toMatch(/max-width:\s*70%;/);
-    expect(amount).toMatch(/overflow:\s*clip;/);
+    expect(amount).toMatch(/overflow-wrap:\s*anywhere;/);
+    expect(amount).toMatch(/text-align:\s*end;/);
+    // a cut amount would show a wrong number
+    expect(amount).not.toMatch(/white-space:\s*nowrap/);
+    expect(amount).not.toMatch(/overflow:\s*(clip|hidden)/);
+  });
+
+  it("keeps the total row and every media block from cutting or squeezing an amount again", () => {
+    const total = ruleBody(".line.total");
+    expect(total).not.toMatch(/white-space:\s*nowrap/);
+    expect(total).not.toMatch(/overflow(-x)?:\s*(clip|hidden)/);
+    expect(total).not.toMatch(/text-overflow/);
+    // only these rules may name a .line; a later one could undo the wrap
+    const selectors = [...code.matchAll(/(^|\n)([^\n{}@]*\.line[^\n{]*)\{/g)].map((m) =>
+      m[2].trim(),
+    );
+    expect(selectors.sort()).toEqual(
+      [".line", ".line.total", ".line::before", ".line > :last-child"].sort(),
+    );
+    // a media block (forced colours, reduced motion, ...) must not restyle a row
+    for (const m of code.matchAll(/@media[^{]*\{/g)) {
+      let depth = 1;
+      let end = m.index! + m[0].length;
+      while (depth > 0 && end < code.length)
+        (depth += code[end] === "{" ? 1 : code[end] === "}" ? -1 : 0), end++;
+      expect(code.slice(m.index!, end)).not.toMatch(/\.line/);
+    }
   });
 });
