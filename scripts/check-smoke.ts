@@ -8,17 +8,22 @@
 // Why it exists: the unit tests cannot run a real browser (they read those strings, and run our after-use check
 // with a stand-in page), and CI has no browser. On Dec 7, 2026 a setting Playwright refuses was in the smoke
 // file, and four paid runs failed on it before any app was looked at.
-// It checks six pages: the empty kit (must pass), a page wider than a phone (must fail, and say which element),
+// It checks nine pages: the empty kit (must pass), a page wider than a phone (must fail, and say which element),
 // a page without the base.css link (must fail, and say so), a page that only sticks out once its button was
 // pressed and stays that way when opened again (must fail after the feature test, naming it, with the test's
 // picture still taken at the usual size), a page that sticks out after the press but not once opened again
-// (must pass), and the fourth again in a test that opens its own page (must fail the same way, with one picture). Files go to .shots/smoke-check/ (gitignored).
+// (must pass), and the fourth again in a test that opens its own page (must fail the same way, with one picture),
+// and a test file with no test in it (Playwright passes it; noFeatureTests must see that, by the line the
+// sandbox's shell line would print), the same with one skipped test, and a file with test.only (must fail: it
+// would leave our smoke test out). Files go to .shots/smoke-check/ (gitignored).
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { appFiles, bundleApp } from "../lib/bundle";
 import {
+  BROWSER_COMMAND,
   kitFailures,
+  noFeatureTests,
   RUN_CONFIG_SOURCE,
   SERVE_SOURCE,
   SMOKE_SOURCE,
@@ -62,6 +67,8 @@ const PAGES: {
   pass: boolean;
   says?: RegExp;
   feature?: string;
+  /** the test file holds no test: Playwright passes on our smoke test alone, and the sandbox must see that */
+  empty?: boolean;
 }[] = [
   { name: "the empty kit", html: kit, pass: true },
   {
@@ -99,6 +106,34 @@ const PAGES: {
     pass: false,
     says: /the page is \d+px wider than a 390px phone screen after the test "feature: pressing the button"; the element sticking out furthest is div#late\.card/,
     feature: PRESS_OWN_PAGE,
+  },
+  {
+    name: "a test file with no test in it (Playwright passes; the sandbox must notice)",
+    html: kit,
+    pass: true,
+    feature: "// the Browser Tester sent nothing",
+    empty: true,
+  },
+  {
+    name: "a test file whose only test is skipped (Playwright passes; the sandbox must notice)",
+    html: kit,
+    pass: true,
+    feature: `import { test } from "@playwright/test";
+test.skip("feature: nothing walked", async () => {});
+`,
+    empty: true,
+  },
+  {
+    // test.only would make Playwright leave our smoke test out: the config refuses it
+    name: "a test file with test.only in it",
+    html: kit,
+    pass: false,
+    feature: `import { test } from "@playwright/test";
+test.only("feature: alone", async ({ page }) => {
+  await page.goto("/");
+});
+`,
+    empty: true,
   },
 ];
 // the agent's own spec in a real run: here a plain one, so the run has two files like the real thing
@@ -180,11 +215,35 @@ for (const [i, page] of PAGES.entries()) {
         ? { width: b.readUInt32BE(16), height: b.readUInt32BE(20) }
         : { width: 0, height: 0 },
     );
-  const shotsOk = shots.length === 1 && shots[0].width === 640 && shots[0].height === 480;
-  const ok = !run.error && passed === page.pass && (!page.says || page.says.test(said)) && shotsOk;
+  const shotsOk = page.empty
+    ? shots.length === 0
+    : shots.length === 1 && shots[0].width === 640 && shots[0].height === 480;
+  // what the sandbox goes by to tell a run with none of the agent's tests from one that walked the story
+  // by the line the sandbox's own shell line would print from the log (its grep pattern, with this
+  // machine's .js for .mjs)
+  const grep = /grep -a -m1 -E '([^']*)' \/tmp\/pw-run\.log; /.exec(BROWSER_COMMAND);
+  if (!grep) throw new Error("the shell line no longer prints the agent test's list line");
+  const listLine = new RegExp(grep[1].replace("[.]mjs", "[.]js"), "m").exec(
+    out
+      .split(String.fromCharCode(13))
+      .join("")
+      .replace(new RegExp(String.fromCharCode(27) + "\\[[0-9;]*m", "g"), ""),
+  );
+  const noneSeen = noFeatureTests(listLine?.[0] ?? "");
+  const emptyOk = noneSeen === Boolean(page.empty);
+  const ok =
+    !run.error &&
+    passed === page.pass &&
+    (!page.says || page.says.test(said)) &&
+    shotsOk &&
+    emptyOk;
   console.log(
     `${ok ? "ok  " : "FAIL"} ${page.name}: ${run.error ? `did not finish (${run.error.message})` : passed ? "passed" : "failed"}${said ? ` ("${said}")` : ""}`,
   );
+  if (!emptyOk && !run.error)
+    console.log(
+      `     the sandbox would ${noneSeen ? "" : "not "}take this run for one with no test of the agent's`,
+    );
   if (!shotsOk) console.log(`     the feature test's pictures: ${JSON.stringify(shots)}`);
   if (!ok) {
     failed++;
