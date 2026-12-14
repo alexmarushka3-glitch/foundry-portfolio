@@ -53,14 +53,18 @@ const RUN_CONFIG = "playwright.run.config.mjs";
  * sideways, and also when it hides what sticks out (overflow-x: hidden or clip on the page or on a part
  * around the app): then it no longer scrolls, but part of the app is cut off, and that is not a fix.
  *
- * What is hidden only counts when it is in the page's own flow and was not cut on purpose. Left out: a part
- * placed with position or transform (a drawer kept off screen), anything inside a part that scrolls sideways
- * by itself (a wide table in a box of its own), anything inside one line of text that is cut at its box (a
- * long label with dots, the look's own pills), and anything not shown.
+ * What is hidden only counts when the part that cuts it is the page itself (html or body) or a part around
+ * the whole app (one that holds the h1). A small part cutting its own inside is a way to draw, not a way to
+ * hide the app: a progress bar filled past its end, a row of slides, a label cut with dots, the look's own
+ * pills. Also left out: a part placed absolutely or fixed, or moved with a transform (a drawer kept off
+ * screen), anything inside a part that scrolls sideways by itself (a wide table in a box of its own), and
+ * anything not shown. A false alarm costs a paid round, so when in doubt this lets the page pass.
  */
 export const MEASURE_SOURCE = `() => {
     const edge = window.innerWidth;
     const name = (el) => el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (el.classList.length ? "." + [...el.classList].join(".") : "");
+    const heading = document.querySelector("h1");
+    const cuts = (s) => s.overflowX === "hidden" || s.overflowX === "clip";
     const counts = (el) => {
       const box = el.getBoundingClientRect();
       if (box.width < 4 || box.height < 4) return false;
@@ -68,11 +72,16 @@ export const MEASURE_SOURCE = `() => {
         const s = getComputedStyle(n);
         if (s.display === "none" || s.visibility !== "visible" || Number(s.opacity) === 0) return false;
         if (s.position === "absolute" || s.position === "fixed" || s.transform !== "none") return false;
-        if (n === el || n === document.body) continue;
+        if (n === el) continue;
+        if (n === document.body) return cuts(s) || cuts(getComputedStyle(document.documentElement));
         if (s.overflowX === "auto" || s.overflowX === "scroll") return false;
-        if ((s.overflowX === "hidden" || s.overflowX === "clip") && (s.textOverflow === "ellipsis" || s.whiteSpace === "nowrap")) return false;
+        if (!cuts(s) || !(n.getBoundingClientRect().right < box.right)) continue;
+        // the nearest part that cuts it: a small part of the app cutting its own inside (a progress bar, a row
+        // of slides, a line of text) is a way to draw, and only a part around the whole app hides the app
+        if (s.textOverflow === "ellipsis" || s.whiteSpace === "nowrap") return false;
+        return Boolean(heading) && n.contains(heading);
       }
-      return true;
+      return false;
     };
     let worst = null;
     let cut = null;

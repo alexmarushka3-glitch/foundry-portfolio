@@ -145,6 +145,19 @@ const PAGES: {
     pass: true,
   },
   {
+    // small parts that cut their own inside are a way to draw, even on a page that hides its overflow too:
+    // a false alarm here would send a good app back for a paid round
+    name: "a progress bar filled past its end and a row of slides, each in a part that cuts it",
+    html: kit
+      .replace(
+        "</main>",
+        `<section class="card"><div style="overflow: hidden; border-radius: 8px"><div id="fill" style="min-width: 600px; height: 12px"></div></div>
+         <div style="overflow: hidden"><div style="display: flex"><div style="min-width: 100%">one</div><div style="min-width: 100%">two</div></div></div></section></main>`,
+      )
+      .replace("</head>", "<style>html, body { overflow-x: hidden; }</style></head>"),
+    pass: true,
+  },
+  {
     name: "a test file with no test in it (Playwright passes; the sandbox must notice)",
     html: kit,
     pass: true,
