@@ -225,8 +225,9 @@ export default function Stage() {
                 <a
                   href="#idea-box"
                   onClick={(e) => {
-                    const box = document.getElementById("idea-box");
-                    if (!box) return;
+                    const box = document.getElementById("idea-box") as HTMLTextAreaElement | null;
+                    // while a run is on, the box is switched off and cannot take the cursor: leave it to the plain link
+                    if (!box || box.disabled) return;
                     e.preventDefault();
                     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
                     box.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });

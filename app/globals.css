@@ -489,6 +489,10 @@ main,
 /* In two columns the buttons end level with the title's last line, so the byline must not push them up: it hangs
    below the column, in the hero's own bottom padding (56px), and takes no room. */
 @media (min-width: 56.3125em) {
+  /* the same 56px at the usual text size; with larger browser text the room grows with the byline */
+  .hero {
+    padding-bottom: max(56px, 3.5rem);
+  }
   .hero-by {
     position: absolute;
     top: 100%;
@@ -498,10 +502,10 @@ main,
   }
 }
 .hero-by a {
-  /* a 44px tap area without moving the line, as on the contact links */
+  /* a 44px tap area without moving the line, as on the contact links; 11px keeps it clear of the buttons 12px above */
   display: inline-block;
-  padding: 13px 2px;
-  margin: -13px -2px;
+  padding: 11px 2px;
+  margin: -11px -2px;
   color: var(--ink);
   text-underline-offset: 3px;
 }
