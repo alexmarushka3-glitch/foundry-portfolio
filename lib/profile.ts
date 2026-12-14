@@ -9,6 +9,8 @@ export const profile = {
   name: "Alex Marushka",
   /** The big title at the top of the page. */
   headline: "Foundry",
+  /** The browser tab's title on the home page: what it is, then who built it. The 404 page has its own. */
+  tabTitle: "Foundry: an eight-agent web app builder | Alex Marushka",
   /** The one line under the title: what it does, in plain verbs. */
   tagline: "Describe a small web app. Eight AI agents build it, test it, and hand it to you.",
   /** The paragraph under it. Keep it honest: small one-page apps, checked by real tests, no human review. */

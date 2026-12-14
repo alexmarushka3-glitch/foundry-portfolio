@@ -31,8 +31,8 @@ export async function replayOnServer(
   emit({ type: "mode", mode: "replay" });
   for (const { at, event } of rec.events) {
     if (signal?.aborted) return;
-    // The replay announces itself, opens no pull request and spends nothing, so recorded usage is not re-emitted.
-    if (event.type === "mode" || event.type === "pr" || event.type === "usage") continue;
+    // The replay announces itself and spends nothing, so recorded usage is not re-emitted.
+    if (event.type === "mode" || event.type === "usage") continue;
     const wait = at * pace - (Date.now() - t0);
     if (pace > 0 && wait > 0) await abortableSleep(wait, signal);
     if (signal?.aborted) return;

@@ -69,6 +69,24 @@ describe("lower home sections", () => {
     expect(section.querySelector(`a[href='mailto:${profile.email}']`)).toBeTruthy();
   });
 
+  // Dec 14, 2026 site review: on a desktop the right half of About was empty. The contact links now sit there
+  // under a heading of their own; the words and the links are the same.
+  it("puts the contact links in a block of their own after the paragraphs, under a 'Get in touch' heading", () => {
+    const { container } = render(<AboutSection />);
+    const block = container.querySelector("#about .about-contact")!;
+    expect(block).toBeTruthy();
+    const heading = screen.getByRole("heading", { level: 3, name: "Get in touch" });
+    expect(block.contains(heading)).toBe(true);
+    expect([...block.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual([
+      `mailto:${profile.email}`,
+      ...profile.links.map((l) => l.href),
+    ]);
+    const text = container.querySelector("#about .about")!;
+    expect(text.querySelector("a")).toBeNull();
+    // the paragraphs come first, then the links
+    expect(text.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   // The closing band ("Try it yourself") was removed on Dec 1, 2026 at Alex's request. What it linked is still
   // on the page: the resume from About and the footer, the demo from the hero.
   it("keeps the resume link in About and the footer now that the closing band is gone", () => {

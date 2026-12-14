@@ -49,7 +49,6 @@ describe("buildLiveReplayRun", () => {
     expect(run.mode).toBe("replay");
     expect(run.source).toBe("live-run");
     expect(run.costUsd).toBeCloseTo(0.16, 5);
-    expect(run.pr).toBeUndefined();
     expect(run.approved).toBe(true);
     expect(run.rounds).toBe(2);
   });

@@ -12,7 +12,6 @@ export type LiveState = {
   reason?: string;
   steps: LiveStep[];
   costUsd: number;
-  pr?: { url: string; number: number };
   /** The approved run's changed files, path -> content. */
   files?: Record<string, string>;
   /** The server's signature for those files, when it sent one. */
@@ -99,8 +98,6 @@ export function applyEvent(state: LiveState, e: FoundryEvent, at: number): LiveS
           sameStep(s, e.gate, e.round) ? { ...s, passed: e.approved } : s,
         ),
       };
-    case "pr":
-      return { ...state, pr: { url: e.url, number: e.number } };
     case "files":
       return { ...state, files: e.files, filesSig: e.sig };
     case "finish":
@@ -136,7 +133,6 @@ export function toRun(state: LiveState, now: number): Run | null {
     rounds: state.result.rounds,
     realMs: state.result.realMs,
     costUsd: mode === "live" ? state.costUsd : undefined,
-    pr: state.pr,
     files: state.files,
     filesSig: state.filesSig,
     reason: state.reason,

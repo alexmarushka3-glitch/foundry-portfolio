@@ -38,8 +38,6 @@ export type Run = {
   /** Real time the whole run took. */
   realMs: number;
   costUsd?: number;
-  /** The real draft pull request a live run opened, when it did. */
-  pr?: { url: string; number: number };
   /** The changed files of an approved live run (or a replay of one), path -> content. */
   files?: Record<string, string>;
   /** The server's signature for `files` on a live run, which lets the app get a hosted link. Replays have none. */

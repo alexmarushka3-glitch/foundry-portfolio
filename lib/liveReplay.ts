@@ -28,7 +28,7 @@ export function buildLiveReplayRun(rec: LiveRecording): Run {
   }
   const run = toRun(state, last);
   if (!run) throw new Error(`Recording ${rec.slug} is incomplete: no finish event or no steps.`);
-  return { ...run, mode: "replay", source: "live-run", costUsd: rec.costUsd, pr: undefined };
+  return { ...run, mode: "replay", source: "live-run", costUsd: rec.costUsd };
 }
 
 export function findLiveRecording(
