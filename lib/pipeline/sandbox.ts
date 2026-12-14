@@ -226,6 +226,21 @@ export function kitFailures(out: string): string {
   return [...new Set(found)].join("\n");
 }
 
+/**
+ * What our check after use said in a browser run's output, if it failed there. The smoke test's own lines are
+ * left out: they are about the app as it opens, which no change to the agent's test can get past.
+ */
+export const afterUseFailures = (output: string) =>
+  [
+    ...new Set(
+      [
+        ...stripColour(output).matchAll(
+          /the page is \d+px wider than a 390px phone screen after the test [^\n]*/g,
+        ),
+      ].map(([line]) => line.trim()),
+    ),
+  ].join("\n");
+
 const tail = (s: string) => (s.length > OUTPUT_TAIL ? `…${s.slice(-OUTPUT_TAIL)}` : s).trim();
 
 /** Pull the counts out of `node --test` output. */
