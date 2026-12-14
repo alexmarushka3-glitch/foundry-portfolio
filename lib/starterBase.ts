@@ -179,6 +179,8 @@ body {
   color: var(--text);
   background: var(--page-art) no-repeat, var(--page);
   -webkit-text-size-adjust: 100%;
+  /* A web address or one very long word breaks where it must, and never runs past a phone's edge. */
+  overflow-wrap: anywhere;
 }
 /* The page comes in once when it opens, as one piece. Not its children one by one: a panel shown later
    or a list drawn again would come in again each time. */
@@ -301,6 +303,9 @@ textarea,
 button {
   font: inherit;
   color: inherit;
+  /* a button's label is not broken to make room for the text beside it: only a word wider than the
+     button itself breaks */
+  overflow-wrap: break-word;
 }
 input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="submit"], [type="button"], [type="reset"], [type="file"], [type="color"])),
 select,
@@ -687,6 +692,9 @@ button:where(.choice):disabled {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  /* a label wider than its box is cut at the edge */
+  max-width: 100%;
+  overflow: clip;
 }
 :where(.badge, .pill).good {
   background: color-mix(in srgb, var(--good) 12%, var(--surface));
