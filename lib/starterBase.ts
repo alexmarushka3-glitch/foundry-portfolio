@@ -658,11 +658,12 @@ button:where(.choice):disabled {
 .line > :last-child {
   order: 2;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  /* an amount keeps its own width; one wider than most of the row is cut at the edge */
+  /* an amount keeps its own width, so an ordinary one stays on one line; one wider than most of the row
+     wraps against the right edge. It is never cut: a cut amount would show a wrong number */
   flex: none;
   max-width: 70%;
-  overflow: clip;
+  overflow-wrap: anywhere;
+  text-align: end;
 }
 .line.total {
   margin-top: var(--s3);

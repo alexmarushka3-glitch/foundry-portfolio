@@ -566,9 +566,13 @@ describe("the starter kit's design base", () => {
     expect(code).not.toMatch(/\n  input:hover,/);
   });
 
-  it("lets a click reach whatever an app puts inside a gauge, and keeps an amount on one line", () => {
+  it("lets a click reach whatever an app puts inside a gauge, and never cuts an amount", () => {
     expect(code).toMatch(/\n\.ring::before,\s*\.ring::after \{[^}]*pointer-events: none;/);
-    expect(code).toMatch(/\n\.line > :last-child \{[^}]*white-space: nowrap;/);
+    // an amount takes its own width (so an ordinary one stays on one line) and wraps when it must
+    expect(code).toMatch(/\n\.line > :last-child \{[^}]*flex: none;/);
+    expect(code).toMatch(/\n\.line > :last-child \{[^}]*overflow-wrap: anywhere;/);
+    expect(code).not.toMatch(/\n\.line > :last-child \{[^}]*white-space: nowrap;/);
+    expect(code).not.toMatch(/\n\.line > :last-child \{[^}]*overflow: clip;/);
   });
 
   it("keeps hero and half-gauge rules as light as one class, so an app's own class changes them", () => {
