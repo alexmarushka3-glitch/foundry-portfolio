@@ -105,6 +105,82 @@ test("the app loads with a heading and no errors", async ({ page }) => {
 });
 `;
 
+/**
+ * Added by us after the Browser Tester's test file: once each of its tests has passed, the page as that test
+ * left it must still fit a phone. The smoke test only sees the app as it opens, and a list often sticks out
+ * only once something long is in it.
+ *
+ * Playwright takes a test's picture as soon as the test's own lines are done, before this runs, so the
+ * pictures on the page are not changed by it. It fails only if the page still sticks out after being opened
+ * again at that width: an app that sizes something when it loads is measured as a phone would load it, with
+ * whatever the test saved. So something the app does not save is not checked: it is gone once the page is
+ * opened again. Names of its own, so it cannot clash with the agent's.
+ */
+export const AFTER_USE_SOURCE = `
+import { test as foundryTest, expect as foundryExpect } from "@playwright/test";
+foundryTest.afterEach(async ({ context }, testInfo) => {
+  if (testInfo.status !== "passed") return;
+  const title = JSON.stringify(String(testInfo.title).slice(0, 80));
+  const notDone = (why) => console.log("phone-width check after the test " + title + " not done: " + why);
+  // the test's own page, found in its browser window: asking Playwright for "page" here would open a blank
+  // one for a test that made its own, and the blank page's picture would take the real one's place
+  const page = context.pages().filter((p) => !p.isClosed() && p.url().startsWith("http")).pop();
+  if (!page) return notDone("the test left no open page of the app");
+  const usual = page.viewportSize();
+  const measure = () => page.evaluate(() => {
+    const wide = document.documentElement.scrollWidth - window.innerWidth;
+    let worst = null;
+    for (const el of document.querySelectorAll("body *")) {
+      const right = el.getBoundingClientRect().right;
+      if (right > window.innerWidth + 1 && (!worst || right > worst.right)) worst = { el, right };
+    }
+    const name = (el) => el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (el.classList.length ? "." + [...el.classList].join(".") : "");
+    return { wide, widest: worst ? name(worst.el) : "" };
+  });
+  // a limit of our own: a page that stops answering would otherwise run into Playwright's limit for hooks,
+  // and that fails the test
+  const within = (ms, work) => {
+    let timer;
+    const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error("the page did not answer in time")), ms); });
+    return Promise.race([work, late]).finally(() => clearTimeout(timer));
+  };
+  let found;
+  try {
+    found = await within(9000, (async () => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      let seen = await measure();
+      if (seen.wide > 0) {
+        await page.reload({ timeout: 4000 });
+        // an app may draw what it saved a moment after it has loaded
+        await page.waitForTimeout(400);
+        // an address the app moved to may not open again: an empty page would pass for one that fits
+        if (!(await page.locator("h1").first().isVisible())) throw new Error("the app was not there once the page was opened again");
+        seen = await measure();
+      }
+      return seen;
+    })());
+  } catch (error) {
+    // the page could not be measured (it went elsewhere, would not open again, was closed): a test that
+    // passed is not failed for that, but the run's output says the check was not done
+    notDone(String((error && error.message) || error).split("\\n")[0]);
+    found = null;
+  }
+  try {
+    if (usual) await within(2000, page.setViewportSize(usual));
+  } catch {
+    // a closed page has no window to put back
+  }
+  if (!found) return;
+  // built here, not in the line that fails: Playwright prints that line with every failure
+  const message = "the page is " + found.wide + "px wider than a 390px phone screen after the test " + title + "; the element sticking out furthest is " + (found.widest || "not found") + ". This check is not part of the test file: the app is at fault, so do not change the test to get past it";
+  foundryExpect(found.wide, message).toBeLessThanOrEqual(0);
+});
+`;
+
+/** The agent's test file with our check after it. The agent's own lines are not touched. */
+export const withAfterUse = (spec: string) =>
+  (spec.endsWith("\n") ? spec : spec + "\n") + AFTER_USE_SOURCE;
+
 // Not agent-controlled: where Playwright looks, how it starts the app, and that it takes a picture of each test.
 export const RUN_CONFIG_SOURCE = `import { defineConfig } from "@playwright/test";
 export default defineConfig({
@@ -334,7 +410,7 @@ export function createSandboxBrowserRunner(): BrowserRunner {
             "site/index.html": bundleApp(files),
             "serve.cjs": SERVE_SOURCE,
             "e2e/smoke.spec.mjs": SMOKE_SOURCE,
-            [SPEC_PATH]: spec,
+            [SPEC_PATH]: withAfterUse(spec),
             [RUN_CONFIG]: RUN_CONFIG_SOURCE,
           },
           signal,
