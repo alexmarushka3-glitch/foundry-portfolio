@@ -45,7 +45,8 @@ export const MAX_SHOTS = 4;
 const MAX_SHOT_BYTES = 150_000;
 const OUTPUT_TAIL = 2_500;
 // Sorts after smoke.spec.mjs, so the smoke test runs first.
-const SPEC_PATH = "e2e/zz-feature.spec.mjs";
+const SPEC_NAME = "zz-feature";
+const SPEC_PATH = `e2e/${SPEC_NAME}.spec.mjs`;
 const RUN_CONFIG = "playwright.run.config.mjs";
 /** The snapshot's own project files, removed before the app's files go in. */
 const CLEAR = "rm -rf src public tests e2e site playwright.config.js README.md";
@@ -188,6 +189,7 @@ export default defineConfig({
   outputDir: "/tmp/pw-out",
   timeout: 15000,
   retries: 0,
+  forbidOnly: true,
   workers: 1,
   reporter: "list",
   use: { baseURL: "http://127.0.0.1:3000", screenshot: "on", viewport: { width: 640, height: 480 }, contextOptions: { reducedMotion: "reduce" } },
@@ -203,8 +205,9 @@ export default defineConfig({
 export const BROWSER_COMMAND =
   `timeout 70 npx playwright test -c ${RUN_CONFIG} > /tmp/pw-run.log 2>&1; code=$?; ` +
   `grep -a -E 'Error: (index\\.html must keep the base\\.css|the page is [0-9]+px wider than a 390px)' /tmp/pw-run.log | head -4; ` +
-  // the first list line of the agent's own test, from the whole log too: noFeatureTests goes by it
-  `grep -a -o -m1 'zz-feature[.]spec[.]mjs:[0-9]*' /tmp/pw-run.log; ` +
+  // the list line of the first of the agent's own tests that ran (a skipped one starts with "-"), from the
+  // whole log too: noFeatureTests goes by it
+  `grep -a -m1 -E '^ *[^- ][^ ]* +[0-9]+ .*${SPEC_NAME}[.]spec[.]mjs:[0-9]' /tmp/pw-run.log; ` +
   `tail -c 6000 /tmp/pw-run.log; exit $code`;
 
 const ESC = String.fromCharCode(27);
@@ -234,12 +237,16 @@ export function summarizeTestOutput(out: string, exitCode: number): string {
 }
 
 /**
- * True when the run's list shows no test from the Browser Tester's file (an empty file, or one with only
- * comments). Our smoke test alone then gives "1 passed", which must not count as the story walked in a browser.
+ * True when the run's list shows no test from the Browser Tester's file that ran (an empty file, one with only
+ * comments, or one whose tests are all skipped: a skipped test's line starts with "-"). Our smoke test alone
+ * then gives "1 passed", which must not count as the story walked in a browser.
  */
-export const noFeatureTests = (out: string) => !/zz-feature\.spec\.m?js:\d/.test(stripColour(out));
+export const noFeatureTests = (out: string) =>
+  !new RegExp(`^\\s*[^-\\s]\\S*\\s+\\d+\\s.*${SPEC_NAME}\\.spec\\.m?js:\\d`, "m").test(
+    stripColour(out),
+  );
 export const NO_FEATURE_TESTS_NOTE =
-  "The test file had no test in it, so nothing of the story was checked in the browser. Write at least one test that walks the story's steps and run it again.";
+  "The browser test file had no test that ran (none written, or all skipped), so nothing of the story was checked in the browser. This is about the test file, not the app: the Browser Tester must write at least one test that walks the story's steps and run it.";
 
 /** Pull the counts out of Playwright's list reporter. */
 export function summarizeBrowserOutput(out: string, exitCode: number): string {
