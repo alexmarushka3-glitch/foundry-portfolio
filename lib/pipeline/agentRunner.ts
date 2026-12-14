@@ -195,7 +195,11 @@ ${report.output}`,
               ctx.browser.runs += 1;
               ctx.browser.last = report;
               const stuck = report.ran ? afterUseFailures(report.output) : "";
-              if (stuck) ctx.browser.afterUse = stuck;
+              // every run's lines are kept: a second run may trip the check in another test
+              if (stuck)
+                ctx.browser.afterUse = [
+                  ...new Set([...(ctx.browser.afterUse?.split("\n") ?? []), ...stuck.split("\n")]),
+                ].join("\n");
             }
             report.shots.forEach((s) =>
               emit({ type: "shot", agent: spec.name, round, label: s.label, png: s.png }),
