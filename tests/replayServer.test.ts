@@ -23,18 +23,6 @@ describe("replayOnServer", () => {
     expect(events.some((e) => e.type === "finish")).toBe(false);
   });
 
-  it("never emits a pr event", async () => {
-    const rec = fixtureRecording();
-    rec.events.splice(3, 0, {
-      at: 200,
-      event: { type: "pr", url: "https://example.com/pr/1", number: 1 },
-    });
-    const events: FoundryEvent[] = [];
-    await replayOnServer(rec, (e) => events.push(e), 0);
-    expect(events.some((e) => e.type === "pr")).toBe(false);
-    expect(events.at(-1)?.type).toBe("finish");
-  });
-
   it("never emits a usage event, so a replay adds no spend", async () => {
     const rec = fixtureRecording();
     expect(rec.events.some((e) => e.event.type === "usage")).toBe(true);

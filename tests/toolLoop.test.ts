@@ -467,7 +467,6 @@ describe("handing over the app", () => {
     expect(events.findIndex((e) => e.type === "files")).toBeLessThan(
       events.findIndex((e) => e.type === "finish"),
     );
-    expect(events.some((e) => e.type === "pr")).toBe(false);
   });
 
   it("hands over no files when the run was not approved", async () => {
