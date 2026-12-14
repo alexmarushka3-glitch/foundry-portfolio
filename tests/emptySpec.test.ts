@@ -54,7 +54,7 @@ describe("a browser run whose test file holds no test", () => {
     expect(grep).not.toBeNull();
     expect(BROWSER_COMMAND.indexOf(grep![0])).toBeLessThan(BROWSER_COMMAND.indexOf("tail -c 6000"));
     const found = new RegExp(grep![1]).exec(BOTH)?.[0];
-    expect(found).toBe("e2e/zz-feature.spec.mjs:2");
+    expect(found).toBe("zz-feature.spec.mjs:2");
     // what the runner then gets: that line, and a tail with no list in it
     expect(noFeatureTests(`${found}\n${"console noise\n".repeat(500)}  2 passed (3.2s)\n`)).toBe(
       false,
