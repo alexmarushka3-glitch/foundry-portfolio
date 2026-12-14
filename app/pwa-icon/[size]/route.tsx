@@ -1,8 +1,8 @@
 import { ImageResponse } from "next/og";
 import Logo from "@/components/Logo";
 
-// The icon of an app added to a home screen from a hosted link: the Foundry mark, drawn at the size asked for. Only the
-// three sizes the manifest and iOS use are served.
+// The icon of an app added to a home screen from a hosted link, and of the site itself in app/manifest.ts: the Foundry
+// mark, drawn at the size asked for. Only the three sizes the manifests and iOS use are served.
 const SIZES = new Set([180, 192, 512]);
 
 export async function GET(_req: Request, ctx: { params: Promise<{ size: string }> }) {

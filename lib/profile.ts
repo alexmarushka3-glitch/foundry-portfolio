@@ -17,7 +17,7 @@ export const profile = {
   /** Who does what, shown as the caption under the pipeline drawing. */
   how: "One agent reads the starter kit, two plan, two build, two check the work (and can send it back), and one writes it up.",
   /** The strip under the hero. Said as what a live run includes: a simulation runs none of it. */
-  facts: ["Claude agents", "Real unit tests", "A real headless Chrome test", "No human review"],
+  facts: ["Claude agents", "Real unit tests", "A real headless Chromium test", "No human review"],
   /** One sentence under the demo. The verbs plans, builds and tests are picked out on the page. "Web app" once, then "it". */
   statement:
     "In a live run, Foundry plans a small web app, builds it, and tests it in a real browser. You can use it on the page or save it as one file.",
