@@ -179,6 +179,8 @@ body {
   color: var(--text);
   background: var(--page-art) no-repeat, var(--page);
   -webkit-text-size-adjust: 100%;
+  /* A web address or one very long word breaks where it must, and never runs past a phone's edge. */
+  overflow-wrap: anywhere;
 }
 /* The page comes in once when it opens, as one piece. Not its children one by one: a panel shown later
    or a list drawn again would come in again each time. */
@@ -686,7 +688,10 @@ button:where(.choice):disabled {
   font-size: 0.85rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  /* Short labels stay on one line: in a row the pill keeps its own width. Only a label wider
+     than its box wraps. */
+  flex: none;
+  max-width: 100%;
 }
 :where(.badge, .pill).good {
   background: color-mix(in srgb, var(--good) 12%, var(--surface));

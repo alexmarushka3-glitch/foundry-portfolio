@@ -148,6 +148,58 @@ test("@kit × keeps its full width beside a long name", async ({ page }) => {
   expect(await tooWide(page)).toBeLessThanOrEqual(0);
 });
 
+// A web address or one very long word has no place to break. Without `overflow-wrap` on the page it runs past
+// the edge of a phone screen (seen on Dec 14, 2026 in apps the agents built, typed into by a script).
+const UNBROKEN =
+  "https://example.com/" + "averyveryverylongunbrokenaddresswithoutanyspaces".repeat(2);
+for (const width of [320, 390]) {
+  test(`@kit one very long word typed into a sample does not push the page past ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const typed: string[] = [];
+    for (const name of ["tip", "habits", "cards", "quiz"]) {
+      await page.setContent(sample(name));
+      for (const box of await page.locator('input[type="text"], input:not([type]), textarea').all())
+        if (await box.isVisible()) await box.fill(UNBROKEN);
+      for (const button of await page.getByRole("button", { name: /^(add|save)/i }).all())
+        if (await button.isVisible()) await button.click();
+      if (await page.getByText(UNBROKEN).count()) typed.push(name);
+      expect(await tooWide(page), name).toBeLessThanOrEqual(0);
+    }
+    // the word did reach a page: a sample with a list took it
+    expect(typed).toContain("habits");
+  });
+}
+
+test("@kit a long word in the kit's own parts wraps, and ordinary words are left whole", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.setContent(
+    bundleApp(
+      appFiles({
+        "index.html": appFiles({})["index.html"].replace(
+          "</main>",
+          `<section class="card"><h2>${UNBROKEN}</h2><p id="plain">Ordinary words stay whole here</p>
+           <ul class="list"><li class="item"><span class="grow">${UNBROKEN}</span><button class="icon" aria-label="Remove">×</button></li><li class="item"><span class="grow">A fairly long ordinary title that needs more than one line on a phone screen</span><span class="pill" id="short">Due today</span></li></ul>
+           <p><span class="pill">${UNBROKEN}</span></p></section></main>`,
+        ),
+      }),
+    ),
+  );
+  expect(await tooWide(page)).toBeLessThanOrEqual(0);
+  // one line each: nothing in a short sentence, or in a short pill beside a long word, was broken to fit
+  for (const id of ["#plain", "#short"]) {
+    const lines = await page.locator(id).evaluate((el) => {
+      const style = getComputedStyle(el);
+      const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+      return (el.getBoundingClientRect().height - padding) / parseFloat(style.lineHeight);
+    });
+    expect(lines, id).toBeLessThan(1.5);
+  }
+});
+
 test("@kit the empty kit opens in the night look with no errors, and countTo ends on its number", async ({
   page,
 }) => {
