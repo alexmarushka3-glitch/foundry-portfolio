@@ -340,6 +340,57 @@ for (const rootPx of [20, 24, 32]) {
   }
 }
 
+// The line that names who built it hangs in the hero's bottom padding in two columns. That padding grows with the
+// browser's text size, so with larger text the line (and the name link's padded tap area) must still end above the
+// facts strip, stay inside the page, and never cover the buttons above it.
+for (const rootPx of [16, 20, 24, 32]) {
+  for (const width of [901, 1280, 1600, 1810]) {
+    test(`at ${width}px with the browser's text size at ${rootPx}px, the line that names who built it stays between the buttons and the facts strip`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize({ width, height: 900 });
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Page.setFontSizes", {
+        fontSizes: { standard: rootPx, fixed: Math.round(rootPx * 0.8125) },
+      });
+      await page.goto("/");
+      await page.evaluate(() => document.fonts.ready);
+      const m = await page.evaluate(() => {
+        const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+        const [by, tap, actions, facts] = [
+          box(".hero-by"),
+          box(".hero-by a"),
+          box(".hero-actions"),
+          box(".facts"),
+        ];
+        return {
+          root: parseFloat(getComputedStyle(document.documentElement).fontSize),
+          byTop: by.top,
+          byBottom: by.bottom,
+          byRight: by.right,
+          tapTop: tap.top,
+          tapBottom: tap.bottom,
+          actionsBottom: actions.bottom,
+          factsTop: facts.top,
+          scrollWidth: document.documentElement.scrollWidth,
+        };
+      });
+      expect(m.root, "the text-size setting took effect").toBe(rootPx);
+      expect(m.byTop).toBeGreaterThanOrEqual(m.actionsBottom);
+      expect(m.tapTop, "the tap area does not reach over the buttons").toBeGreaterThanOrEqual(
+        m.actionsBottom,
+      );
+      expect(m.byBottom).toBeLessThanOrEqual(m.factsTop);
+      expect(m.tapBottom, "the tap area ends above the facts strip").toBeLessThanOrEqual(
+        m.factsTop,
+      );
+      expect(m.byRight).toBeLessThanOrEqual(width);
+      expect(m.scrollWidth).toBeLessThanOrEqual(width);
+    });
+  }
+}
+
 // The nav's small logo and name would repeat the hero's while those are on screen, so they wait (NavBrand).
 for (const width of [1280, 390]) {
   test(`at ${width}px the nav logo and name are hidden while the hero's are on screen, and come back after scrolling past them`, async ({
