@@ -16,10 +16,14 @@ describe("the kit breaks a very long word", () => {
     expect(ruleBody("body")).toMatch(/overflow-wrap:\s*anywhere;/);
   });
 
-  it("keeps a short pill on one line without nowrap: it keeps its width and wraps only past its box", () => {
+  it("does not break a button's label to make room for its neighbours", () => {
+    expect(ruleBody("button")).toMatch(/overflow-wrap:\s*break-word;/);
+  });
+
+  it("keeps a pill on one line and cuts one that is wider than its box", () => {
     const pill = ruleBody(".badge,\n.pill");
-    expect(pill).not.toMatch(/white-space:\s*nowrap/);
-    expect(pill).toMatch(/flex:\s*none;/);
+    expect(pill).toMatch(/white-space:\s*nowrap;/);
     expect(pill).toMatch(/max-width:\s*100%;/);
+    expect(pill).toMatch(/overflow:\s*clip;/);
   });
 });

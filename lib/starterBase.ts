@@ -303,6 +303,9 @@ textarea,
 button {
   font: inherit;
   color: inherit;
+  /* a button's label is not broken to make room for the text beside it: only a word wider than the
+     button itself breaks */
+  overflow-wrap: break-word;
 }
 input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="submit"], [type="button"], [type="reset"], [type="file"], [type="color"])),
 select,
@@ -688,10 +691,10 @@ button:where(.choice):disabled {
   font-size: 0.85rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  /* Short labels stay on one line: in a row the pill keeps its own width. Only a label wider
-     than its box wraps. */
-  flex: none;
+  white-space: nowrap;
+  /* a label wider than its box is cut at the edge */
   max-width: 100%;
+  overflow: clip;
 }
 :where(.badge, .pill).good {
   background: color-mix(in srgb, var(--good) 12%, var(--surface));

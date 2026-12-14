@@ -172,25 +172,25 @@ for (const width of [320, 390]) {
   });
 }
 
-test("@kit a long word in the kit's own parts wraps, and ordinary words are left whole", async ({
+test("@kit a long word in the kit's own parts stays on the page, and short labels beside long text stay whole", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 800 });
+  await page.setViewportSize({ width: 320, height: 800 });
   await page.setContent(
     bundleApp(
       appFiles({
         "index.html": appFiles({})["index.html"].replace(
           "</main>",
           `<section class="card"><h2>${UNBROKEN}</h2><p id="plain">Ordinary words stay whole here</p>
-           <ul class="list"><li class="item"><span class="grow">${UNBROKEN}</span><button class="icon" aria-label="Remove">×</button></li><li class="item"><span class="grow">A fairly long ordinary title that needs more than one line on a phone screen</span><span class="pill" id="short">Due today</span></li></ul>
+           <ul class="list"><li class="item"><span class="grow">${UNBROKEN}</span><button class="icon" aria-label="Remove">×</button></li><li class="item"><span>A fairly long ordinary title that needs more than one line on a phone screen</span><span class="pill" id="short">Due today</span><button id="remove">Remove</button></li></ul>
            <p><span class="pill">${UNBROKEN}</span></p></section></main>`,
         ),
       }),
     ),
   );
   expect(await tooWide(page)).toBeLessThanOrEqual(0);
-  // one line each: nothing in a short sentence, or in a short pill beside a long word, was broken to fit
-  for (const id of ["#plain", "#short"]) {
+  // one line each: a short sentence, and a short pill and a button beside a long title that is not .grow
+  for (const id of ["#plain", "#short", "#remove"]) {
     const lines = await page.locator(id).evaluate((el) => {
       const style = getComputedStyle(el);
       const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
