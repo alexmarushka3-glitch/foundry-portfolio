@@ -5,13 +5,14 @@
 //
 //   npm run check:smoke
 //
-// Why it exists: the unit tests only read those two strings, and CI has no browser. On Dec 7, 2026 a setting
-// Playwright refuses was in the smoke file, and four paid runs failed on it before any app was looked at.
-// It checks five pages: the empty kit (must pass), a page wider than a phone (must fail, and say which element),
+// Why it exists: the unit tests cannot run a real browser (they read those strings, and run our after-use check
+// with a stand-in page), and CI has no browser. On Dec 7, 2026 a setting Playwright refuses was in the smoke
+// file, and four paid runs failed on it before any app was looked at.
+// It checks six pages: the empty kit (must pass), a page wider than a phone (must fail, and say which element),
 // a page without the base.css link (must fail, and say so), a page that only sticks out once its button was
 // pressed and stays that way when opened again (must fail after the feature test, naming it, with the test's
-// picture still taken at the usual size), and a page that sticks out after the press but not once opened again
-// (must pass). Files go to .shots/smoke-check/ (gitignored).
+// picture still taken at the usual size), a page that sticks out after the press but not once opened again
+// (must pass), and the fourth again in a test that opens its own page (must fail the same way, with one picture). Files go to .shots/smoke-check/ (gitignored).
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -44,6 +45,15 @@ test("feature: pressing the button", async ({ page }) => {
   await page.goto("/");
   await page.locator("#grow").click();
   await expect(page.locator("#late")).toBeVisible();
+});
+`;
+// the same test on a page the test opens itself, never asking Playwright for its own
+const PRESS_OWN_PAGE = `import { test, expect } from "@playwright/test";
+test("feature: pressing the button", async ({ context }) => {
+  const mine = await context.newPage();
+  await mine.goto("/");
+  await mine.locator("#grow").click();
+  await expect(mine.locator("#late")).toBeVisible();
 });
 `;
 const PAGES: {
@@ -81,6 +91,14 @@ const PAGES: {
     html: growsOnPress(false),
     pass: true,
     feature: PRESS,
+  },
+  {
+    // and still one picture: our check must not open a blank page whose picture takes the real one's place
+    name: "the same, in a test that opens its own page",
+    html: growsOnPress(true),
+    pass: false,
+    says: /the page is \d+px wider than a 390px phone screen after the test "feature: pressing the button"; the element sticking out furthest is div#late\.card/,
+    feature: PRESS_OWN_PAGE,
   },
 ];
 // the agent's own spec in a real run: here a plain one, so the run has two files like the real thing

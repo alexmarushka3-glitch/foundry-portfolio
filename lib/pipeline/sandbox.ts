@@ -118,12 +118,14 @@ test("the app loads with a heading and no errors", async ({ page }) => {
  */
 export const AFTER_USE_SOURCE = `
 import { test as foundryTest, expect as foundryExpect } from "@playwright/test";
-foundryTest.afterEach(async ({ page }, testInfo) => {
-  if (testInfo.status !== "passed" || page.isClosed() || !page.url().startsWith("http")) return;
+foundryTest.afterEach(async ({ context }, testInfo) => {
+  if (testInfo.status !== "passed") return;
   const title = JSON.stringify(String(testInfo.title).slice(0, 80));
   const notDone = (why) => console.log("phone-width check after the test " + title + " not done: " + why);
-  // this runs inside the test's own time: a slow test that passed is not timed out by it
-  if (testInfo.timeout > 0 && testInfo.timeout - testInfo.duration < 7000) return notDone("the test left too little of its time");
+  // the test's own page, found in its browser window: asking Playwright for "page" here would open a blank
+  // one for a test that made its own, and the blank page's picture would take the real one's place
+  const page = context.pages().filter((p) => !p.isClosed() && p.url().startsWith("http")).pop();
+  if (!page) return notDone("the test left no open page of the app");
   const usual = page.viewportSize();
   const measure = () => page.evaluate(() => {
     const wide = document.documentElement.scrollWidth - window.innerWidth;
@@ -135,16 +137,28 @@ foundryTest.afterEach(async ({ page }, testInfo) => {
     const name = (el) => el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (el.classList.length ? "." + [...el.classList].join(".") : "");
     return { wide, widest: worst ? name(worst.el) : "" };
   });
+  // a limit of our own: a page that stops answering would otherwise run into Playwright's limit for hooks,
+  // and that fails the test
+  const within = (ms, work) => {
+    let timer;
+    const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error("the page did not answer in time")), ms); });
+    return Promise.race([work, late]).finally(() => clearTimeout(timer));
+  };
   let found;
   try {
-    await page.setViewportSize({ width: 390, height: 844 });
-    found = await measure();
-    if (found.wide > 0) {
-      await page.reload({ timeout: 4000 });
-      // an app may draw what it saved a moment after it has loaded
-      await page.waitForTimeout(400);
-      found = await measure();
-    }
+    found = await within(9000, (async () => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      let seen = await measure();
+      if (seen.wide > 0) {
+        await page.reload({ timeout: 4000 });
+        // an app may draw what it saved a moment after it has loaded
+        await page.waitForTimeout(400);
+        // an address the app moved to may not open again: an empty page would pass for one that fits
+        if (!(await page.locator("h1").first().isVisible())) throw new Error("the app was not there once the page was opened again");
+        seen = await measure();
+      }
+      return seen;
+    })());
   } catch (error) {
     // the page could not be measured (it went elsewhere, would not open again, was closed): a test that
     // passed is not failed for that, but the run's output says the check was not done
@@ -152,12 +166,14 @@ foundryTest.afterEach(async ({ page }, testInfo) => {
     found = null;
   }
   try {
-    if (usual) await page.setViewportSize(usual);
+    if (usual) await within(2000, page.setViewportSize(usual));
   } catch {
     // a closed page has no window to put back
   }
   if (!found) return;
-  foundryExpect(found.wide, "the page is " + found.wide + "px wider than a 390px phone screen after the test " + title + "; the element sticking out furthest is " + found.widest + ". This check is not part of the test file: the app is at fault, so do not change the test to get past it").toBeLessThanOrEqual(0);
+  // built here, not in the line that fails: Playwright prints that line with every failure
+  const message = "the page is " + found.wide + "px wider than a 390px phone screen after the test " + title + "; the element sticking out furthest is " + (found.widest || "not found") + ". This check is not part of the test file: the app is at fault, so do not change the test to get past it";
+  foundryExpect(found.wide, message).toBeLessThanOrEqual(0);
 });
 `;
 

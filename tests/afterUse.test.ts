@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   AFTER_USE_SOURCE,
   kitFailures,
@@ -104,7 +104,7 @@ describe("the phone-width check after each of the agent's tests", () => {
 describe("the phone-width check, run", () => {
   type Size = { width: number; height: number };
   type Hook = (
-    fixtures: { page: unknown },
+    fixtures: { context: { pages: () => unknown[] } },
     testInfo: {
       status: string;
       expectedStatus: string;
@@ -133,7 +133,15 @@ describe("the phone-width check, run", () => {
   /** A page that reports the given overflows, one per measurement. */
   function fakePage(
     wides: number[],
-    opts: { url?: string; closed?: boolean; reload?: () => void } = {},
+    opts: {
+      url?: string;
+      closed?: boolean;
+      reload?: () => void;
+      /** no heading once opened again: the app is not there */
+      gone?: boolean;
+      /** the page never answers a measurement */
+      hangs?: boolean;
+    } = {},
   ) {
     const log: string[] = [];
     let size: Size = { width: 640, height: 480 };
@@ -148,8 +156,17 @@ describe("the phone-width check, run", () => {
           size = next;
           log.push(`size ${next.width}`);
         },
+        locator: (what: string) => ({
+          first: () => ({
+            isVisible: async () => {
+              log.push(`looks for ${what}`);
+              return !opts.gone;
+            },
+          }),
+        }),
         evaluate: async () => {
           log.push(`measure at ${size.width}`);
+          if (opts.hangs) await new Promise(() => {});
           const wide = wides.shift() ?? 0;
           return { wide, widest: wide > 0 ? "li.item" : "" };
         },
@@ -164,23 +181,38 @@ describe("the phone-width check, run", () => {
     };
   }
   const passed = { status: "passed", expectedStatus: "passed", title: "adds a card" };
+  /** The test's browser window, holding these pages. */
+  const ctx = (...pages: unknown[]) => ({ context: { pages: () => pages } });
+  /** Runs it and gives back what it printed. */
+  async function printed(run: () => Promise<unknown>): Promise<string[]> {
+    const said: string[] = [];
+    const real = console.log;
+    console.log = (...args: unknown[]) => void said.push(args.join(" "));
+    try {
+      await run();
+    } finally {
+      console.log = real;
+    }
+    return said;
+  }
 
   it("measures once at 390px and puts the window back when the page fits", async () => {
     const fake = fakePage([0]);
-    await load()({ page: fake.page }, passed);
+    await load()(ctx(fake.page), passed);
     expect(fake.log).toEqual(["size 390", "measure at 390", "size 640"]);
     expect(fake.size()).toEqual({ width: 640, height: 480 });
   });
 
   it("opens the page again when it sticks out, and passes if it then fits", async () => {
     const fake = fakePage([40, 0]);
-    await load()({ page: fake.page }, passed);
+    await load()(ctx(fake.page), passed);
     expect(fake.log).toEqual([
       "size 390",
       "measure at 390",
       'reload {"timeout":4000}',
       // an app may draw what it saved a moment after loading
       "wait 400",
+      "looks for h1",
       "measure at 390",
       "size 640",
     ]);
@@ -189,7 +221,7 @@ describe("the phone-width check, run", () => {
   it("tells the agent the app is at fault, and cuts a long test name", async () => {
     const fake = fakePage([40, 126]);
     const long = { ...passed, title: "t".repeat(300) };
-    const error = await load()({ page: fake.page }, long).catch((e: Error) => e);
+    const error = await load()(ctx(fake.page), long).catch((e: Error) => e);
     expect(error).toBeInstanceOf(Error);
     const message = (error as Error).message;
     expect(message).toContain(`after the test "${"t".repeat(80)}";`);
@@ -198,29 +230,76 @@ describe("the phone-width check, run", () => {
     expect(kitFailures(`    Error: ${message}\n`)).toBe(message);
   });
 
-  it("leaves a slow test alone and says so, since it runs inside the test's own time", async () => {
-    const said: unknown[] = [];
-    const real = console.log;
-    console.log = (...args: unknown[]) => void said.push(args.join(" "));
-    try {
-      const fake = fakePage([126, 126]);
-      await load()({ page: fake.page }, { ...passed, timeout: 15000, duration: 9000 });
-      expect(fake.log).toEqual([]);
-      // with time to spare it does measure
-      const quick = fakePage([0]);
-      await load()({ page: quick.page }, { ...passed, timeout: 15000, duration: 2000 });
-      expect(quick.log).toContain("measure at 390");
-    } finally {
-      console.log = real;
-    }
-    expect(said).toEqual([
-      'phone-width check after the test "adds a card" not done: the test left too little of its time',
+  it("measures a slow test too: Playwright gives hooks a time of their own", async () => {
+    const fake = fakePage([40, 126]);
+    await expect(
+      load()(ctx(fake.page), { ...passed, timeout: 15000, duration: 14000 }),
+    ).rejects.toThrow("the page is 126px wider");
+  });
+
+  it("measures the page the test itself opened, the last one of the app still open", async () => {
+    const blank = fakePage([0], { url: "about:blank" });
+    const first = fakePage([0]);
+    const mine = fakePage([40, 126]);
+    const shut = fakePage([0], { closed: true });
+    await expect(load()(ctx(blank.page, first.page, mine.page, shut.page), passed)).rejects.toThrow(
+      "the page is 126px wider",
+    );
+    expect(first.log).toEqual([]);
+    expect(blank.log).toEqual([]);
+    // it never asks Playwright for a page: that would open a blank one, and its picture
+    expect(AFTER_USE_SOURCE).toMatch(/afterEach\(async \(\{ context \}, testInfo\)/);
+  });
+
+  it("says so when the test left no page of the app open", async () => {
+    const hook = load();
+    expect(await printed(() => hook(ctx(), passed))).toEqual([
+      'phone-width check after the test "adds a card" not done: the test left no open page of the app',
     ]);
+    // but stays quiet about a test that did not pass
+    expect(await printed(() => hook(ctx(), { ...passed, status: "failed" }))).toEqual([]);
+  });
+
+  it("does not take an empty page for one that fits: the app must be there once opened again", async () => {
+    const fake = fakePage([126, 0], { gone: true });
+    const hook = load();
+    expect(await printed(() => hook(ctx(fake.page), passed))).toEqual([
+      'phone-width check after the test "adds a card" not done: the app was not there once the page was opened again',
+    ]);
+    expect(fake.size()).toEqual({ width: 640, height: 480 });
+  });
+
+  it("gives up on a page that stops answering, without failing the test", async () => {
+    vi.useFakeTimers();
+    try {
+      const fake = fakePage([126], { hangs: true });
+      const hook = load();
+      const run = printed(() => hook(ctx(fake.page), passed));
+      await vi.advanceTimersByTimeAsync(9000);
+      expect(await run).toEqual([
+        'phone-width check after the test "adds a card" not done: the page did not answer in time',
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says when it found no element to name", async () => {
+    const fake = fakePage([40, 1]);
+    fake.page.evaluate = async () => ({ wide: 1, widest: "" });
+    await expect(load()(ctx(fake.page), passed)).rejects.toThrow(
+      "the element sticking out furthest is not found. This check",
+    );
+  });
+
+  it("builds its message before the line that fails, which Playwright prints with every failure", () => {
+    const failing = AFTER_USE_SOURCE.split("\n").find((l) => l.includes("foundryExpect("));
+    expect(failing?.trim()).toBe("foundryExpect(found.wide, message).toBeLessThanOrEqual(0);");
   });
 
   it("fails, naming the test and the element, when it still sticks out after that, with the window put back", async () => {
     const fake = fakePage([40, 126]);
-    await expect(load()({ page: fake.page }, passed)).rejects.toThrow(
+    await expect(load()(ctx(fake.page), passed)).rejects.toThrow(
       'the page is 126px wider than a 390px phone screen after the test "adds a card"; the element sticking out furthest is li.item',
     );
     expect(fake.size()).toEqual({ width: 640, height: 480 });
@@ -234,7 +313,7 @@ describe("the phone-width check, run", () => {
     ["a closed page", passed, { closed: true }],
   ])("leaves %s alone", async (_name, info, opts) => {
     const fake = fakePage([126, 126], opts);
-    await load()({ page: fake.page }, info);
+    await load()(ctx(fake.page), info);
     expect(fake.log).toEqual([]);
   });
 
@@ -248,7 +327,7 @@ describe("the phone-width check, run", () => {
     const real = console.log;
     console.log = (...args: unknown[]) => void said.push(args.join(" "));
     try {
-      await expect(load()({ page: fake.page }, passed)).resolves.toBeUndefined();
+      await expect(load()(ctx(fake.page), passed)).resolves.toBeUndefined();
     } finally {
       console.log = real;
     }
